@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChefHat, Users, Printer, Play, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
+import { Flame, Users, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
+import { RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
 import { CookMode } from '@/components/CookMode';
@@ -122,193 +123,146 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
   const hero = heroImages[Math.min(activeImage, heroImages.length - 1)];
   const offeredLanguages = LANGUAGES.filter((l) => translations.some((tr) => tr.language_code === l.code));
 
+  const chip = (on: boolean) => `px-3 py-1.5 rounded-full text-sm font-sans font-semibold transition-colors ${
+    on
+      ? 'bg-sk-primary-fixed/50 dark:bg-primary/20 text-sk-primary dark:text-primary'
+      : 'text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary'
+  }`;
+
   return (
     <>
-    <div className="max-w-3xl mx-auto bg-white dark:bg-zinc-950 md:shadow-2xl rounded-3xl overflow-hidden print:shadow-none print:w-full border border-zinc-200 dark:border-zinc-800 break-inside-avoid">
-      {hero && (
-        <div>
-          <img src={hero.url} className="w-full h-64 md:h-96 object-cover" alt={title} />
-          {heroImages.length > 1 && (
-            <div className="print:hidden flex gap-2 p-4 overflow-x-auto bg-zinc-50 dark:bg-zinc-900/50">
-              {heroImages.map((img, idx) => (
-                <button
-                  key={img.url}
-                  onClick={() => setActiveImage(idx)}
-                  aria-label={t('Show photo {n}', { n: idx + 1 })}
-                  aria-current={idx === activeImage}
-                  className={`shrink-0 rounded-xl overflow-hidden border-2 transition-colors ${
-                    idx === activeImage ? 'border-sk-primary' : 'border-transparent hover:border-zinc-300 dark:hover:border-zinc-700'
-                  }`}
-                >
-                  <img src={img.url} className="w-16 h-16 object-cover" alt="" />
-                </button>
-              ))}
-            </div>
-          )}
+    {/* Drawn from the same parts as the recipe inside the app (RecipeParts):
+        the picture, serif title, one labelled Cook button, ingredient table,
+        nutrition tiles and numbered steps. It used to be a layout of its own,
+        whose title and buttons shared one row: on a phone the title pushed
+        Cook and Print off the right edge. */}
+    <article className="max-w-3xl mx-auto bg-white dark:bg-card rounded-3xl overflow-hidden shadow-ambient ring-1 ring-sk-outline-variant/30 dark:ring-border print:shadow-none print:ring-0 print:w-full break-inside-avoid">
+      <RecipeHero imageUrl={hero?.url} title={title} />
+      {heroImages.length > 1 && (
+        <div className="print:hidden flex gap-2 px-4 sm:px-6 md:px-10 pt-3 overflow-x-auto scrollbar-none">
+          {heroImages.map((img, idx) => (
+            <button
+              key={img.url}
+              onClick={() => setActiveImage(idx)}
+              aria-label={t('Show photo {n}', { n: idx + 1 })}
+              aria-current={idx === activeImage}
+              className={`shrink-0 rounded-xl overflow-hidden border-2 transition-colors ${
+                idx === activeImage ? 'border-sk-primary dark:border-primary' : 'border-transparent hover:border-sk-outline-variant'
+              }`}
+            >
+              <img src={img.url} className="w-14 h-14 object-cover" alt="" />
+            </button>
+          ))}
         </div>
       )}
 
-      <div className="p-8 md:p-12 space-y-8">
-        <div className="flex justify-between items-start gap-4">
-          <div>
-            <h1 className="text-4xl md:text-5xl font-black mb-4">{title}</h1>
-            {description && (
-              <p className="text-lg text-zinc-600 dark:text-zinc-400">{description}</p>
-            )}
-          </div>
-          <div className="print:hidden flex items-center gap-2 shrink-0">
+      <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
+        <header className="space-y-3">
+          <h1 className="font-serif text-2xl sm:text-3xl md:text-[2.25rem] font-bold tracking-tight text-sk-on-surface dark:text-foreground leading-tight break-words">
+            {title}
+          </h1>
+
+          {/* The actions on a row of their own, under the title. */}
+          <div className="print:hidden flex items-center gap-2 flex-wrap pt-1">
             <button
               onClick={() => setIsCookMode(true)}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-full bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-bold transition"
+              className="inline-flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-semibold font-sans text-sm transition-colors"
             >
-              <Play className="w-4 h-4" /> {t('Cook')}
+              <Flame className="w-4 h-4" /> {t('Cook')}
             </button>
             <button
               onClick={() => window.print()}
               aria-label={t('Print this recipe')}
-              className="p-3 rounded-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 transition text-zinc-600 dark:text-zinc-300"
+              title={t('Print this recipe')}
+              className="p-2.5 rounded-full text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary hover:bg-sk-surface-low dark:hover:bg-muted transition-colors"
             >
               <Printer className="w-5 h-5" />
             </button>
-          </div>
-        </div>
-
-        {/* Servings, units and language. All printed output keeps whatever the reader chose. */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-3 bg-sk-primary-fixed/40 text-sk-primary px-4 py-2 rounded-full font-bold">
-            <Users className="w-4 h-4" />
             <button
-              onClick={() => setServings((s) => Math.max(1, s - 1))}
-              disabled={servings <= 1}
-              aria-label={t('Fewer servings')}
-              className="print:hidden p-1 rounded-full hover:bg-sk-primary/10 disabled:opacity-40 transition"
+              onClick={() => setUnit((u) => (u === 'C' ? 'F' : 'C'))}
+              aria-label={unit === 'C' ? t('Show temperatures in Fahrenheit') : t('Show temperatures in Celsius')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary hover:bg-sk-surface-low dark:hover:bg-muted transition-colors"
             >
-              <Minus className="w-4 h-4" />
-            </button>
-            <span aria-live="polite">{t('Serves {n}', { n: servings })}</span>
-            <button
-              onClick={() => setServings((s) => s + 1)}
-              aria-label={t('More servings')}
-              className="print:hidden p-1 rounded-full hover:bg-sk-primary/10 transition"
-            >
-              <Plus className="w-4 h-4" />
+              <Thermometer className="w-4 h-4" /> °{unit}
             </button>
           </div>
 
-          {isScaled && (
-            <button
-              onClick={() => setServings(baseServings)}
-              className="print:hidden inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-sk-primary dark:text-zinc-400 transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> {t('Reset to {n}', { n: baseServings })}
-            </button>
-          )}
-
-          <button
-            onClick={() => setUnit((u) => (u === 'C' ? 'F' : 'C'))}
-            aria-label={unit === 'C' ? t('Show temperatures in Fahrenheit') : t('Show temperatures in Celsius')}
-            className="print:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-sk-primary hover:text-sk-primary dark:hover:text-primary transition"
-          >
-            <Thermometer className="w-3.5 h-3.5" /> °{unit}
-          </button>
+          {/* Servings and what is known about the recipe. Printed output keeps
+              whatever the reader chose. */}
+          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap pt-1">
+            <div className="inline-flex items-center gap-2 bg-sk-primary-fixed/30 dark:bg-primary/15 rounded-full px-2 py-1 text-sm font-sans font-semibold text-sk-primary dark:text-primary">
+              <Users className="w-4 h-4 ml-1" aria-hidden="true" />
+              <button
+                onClick={() => setServings((s) => Math.max(1, s - 1))}
+                disabled={servings <= 1}
+                aria-label={t('Fewer servings')}
+                className="print:hidden w-7 h-7 inline-flex items-center justify-center rounded-full bg-white/70 dark:bg-card/60 hover:bg-white dark:hover:bg-card disabled:opacity-40 transition-colors"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <span aria-live="polite" className="px-1">{t('Serves {n}', { n: servings })}</span>
+              <button
+                onClick={() => setServings((s) => s + 1)}
+                aria-label={t('More servings')}
+                className="print:hidden w-7 h-7 inline-flex items-center justify-center rounded-full bg-white/70 dark:bg-card/60 hover:bg-white dark:hover:bg-card transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {isScaled && (
+              <button
+                onClick={() => setServings(baseServings)}
+                className="print:hidden inline-flex items-center gap-1.5 text-sm font-sans font-medium text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> {t('Reset to {n}', { n: baseServings })}
+              </button>
+            )}
+            <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} />
+            <SourceLink sourceUrl={recipe.source_url} sourceName={recipe.source_name} />
+          </div>
 
           {offeredLanguages.length > 0 && (
-            <div className="print:hidden inline-flex items-center gap-1.5 flex-wrap">
-              <Languages className="w-3.5 h-3.5 text-zinc-400" />
-              <button
-                onClick={() => setLanguage(null)}
-                className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
-                  language === null
-                    ? 'bg-sk-primary-fixed/50 text-sk-primary'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-sk-primary dark:hover:text-primary'
-                }`}
-              >
-                {t('Original')}
-              </button>
+            <div className="print:hidden flex items-center gap-1 flex-wrap">
+              <Languages className="w-4 h-4 mr-1 text-sk-outline dark:text-muted-foreground" aria-hidden="true" />
+              <button onClick={() => setLanguage(null)} className={chip(language === null)}>{t('Original')}</button>
               {offeredLanguages.map((l) => (
-                <button
-                  key={l.code}
-                  onClick={() => setLanguage(l.code)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
-                    language === l.code
-                      ? 'bg-sk-primary-fixed/50 text-sk-primary'
-                      : 'text-zinc-500 dark:text-zinc-400 hover:text-sk-primary dark:hover:text-primary'
-                  }`}
-                >
+                <button key={l.code} onClick={() => setLanguage(l.code)} className={chip(language === l.code)}>
                   {l.flag} {l.label}
                 </button>
               ))}
             </div>
           )}
-        </div>
 
-        <div className="grid md:grid-cols-2 gap-12">
-          <div className="space-y-8">
-            <div>
-              <h2 className="text-2xl font-bold mb-4 flex items-center gap-2 border-b pb-2">
-                <ChefHat className="text-sk-primary w-6 h-6" /> {t('Ingredients')}
-              </h2>
-              <ul className="space-y-3">
-                {displayIngredients.map((i, idx) => (
-                  <li key={idx} className="flex items-start gap-2 border-b border-zinc-100 dark:border-zinc-800 pb-2">
-                    <div className="w-2 h-2 mt-2 rounded-full bg-sk-primary shrink-0" />
-                    {i.amount && <span className="font-bold text-sk-primary">{i.amount}</span>}
-                    <span className="text-zinc-800 dark:text-zinc-200">
-                      {i.name}
-                      {i.details ? <span className="text-zinc-500 dark:text-zinc-400">, {i.details}</span> : ''}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {description && (
+            <p className="font-serif text-base font-normal text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed pt-1 italic">
+              {description}
+            </p>
+          )}
+        </header>
 
-            {recipe.nutrition && (
-              <div>
-                <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-3">
-                  {t('Per serving')}
-                </h2>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { label: t('Calories'), value: Math.round(recipe.nutrition.calories), unit: 'kcal' },
-                    { label: t('Protein'), value: Math.round(recipe.nutrition.protein_g), unit: 'g' },
-                    { label: t('Carbs'), value: Math.round(recipe.nutrition.carbs_g), unit: 'g' },
-                    { label: t('Fat'), value: Math.round(recipe.nutrition.fat_g), unit: 'g' },
-                    { label: t('Fibre'), value: Math.round(recipe.nutrition.fiber_g), unit: 'g' },
-                  ].map((n) => (
-                    <div key={n.label} className="rounded-xl bg-zinc-50 dark:bg-zinc-900 px-3 py-2">
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400">{n.label}</div>
-                      <div className="font-bold text-zinc-800 dark:text-zinc-100">
-                        {n.value}<span className="text-xs font-medium text-zinc-500 ml-0.5">{n.unit}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {/* Deliberately not scaled: a per-serving figure is the same
-                    however many servings you cook. */}
-              </div>
-            )}
+        <div className="grid grid-cols-1 md:grid-cols-7 gap-8">
+          <div className="md:col-span-3 min-w-0">
+            <SectionLabel>{t('Ingredients')}</SectionLabel>
+            <IngredientTable ingredients={displayIngredients} />
+            {/* Per serving, so deliberately not scaled. */}
+            {recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
           </div>
-
-          <div>
-            <h2 className="text-2xl font-bold mb-4 border-b pb-2">{t('Instructions')}</h2>
-            <ol className="space-y-6 list-decimal list-outside ml-5">
-              {steps.map((step, idx) => (
-                <li key={idx} className="text-zinc-700 dark:text-zinc-300 pl-2 leading-relaxed font-medium">{step}</li>
-              ))}
-            </ol>
+          <div className="md:col-span-4 min-w-0">
+            <SectionLabel>{t('Instructions')}</SectionLabel>
+            <StepList steps={steps} />
           </div>
         </div>
       </div>
 
       <CookMode recipe={cookRecipe} isOpen={isCookMode} onClose={() => setIsCookMode(false)} />
-    </div>
+    </article>
 
     {/*
       The pitch. print:hidden throughout — someone printing this wants the
       recipe for the kitchen wall, not an advert for the app.
     */}
-    <aside className="print:hidden max-w-3xl mx-auto mt-10 space-y-8">
-      <div className="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-8 md:p-10 space-y-8">
+    <aside aria-label={t('About this app')} className="print:hidden max-w-3xl mx-auto mt-6 sm:mt-10 space-y-6">
+      <div className="bg-white dark:bg-card ring-1 ring-sk-outline-variant/30 dark:ring-border rounded-3xl p-5 sm:p-8 md:p-10 space-y-6 sm:space-y-8">
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <SpeisekammerLogo size={32} />
@@ -316,7 +270,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
               {APP_NAME}
             </h2>
           </div>
-          <p className="text-zinc-600 dark:text-zinc-400 leading-relaxed">
+          <p className="font-sans text-sm sm:text-base text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">
             {t('Someone sent you this from their recipe vault. It is where they keep every recipe worth cooking twice — pulled in from links, cookbook photos and PDFs, then searchable, scalable and ready for the week ahead.')}
             {signupOpen ? ` ${t('You can have one too.')}` : ''}
           </p>
@@ -331,9 +285,9 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
                 <span className="shrink-0 w-9 h-9 rounded-full bg-sk-primary-fixed/50 dark:bg-primary/15 flex items-center justify-center">
                   <Icon className="w-4 h-4 text-sk-primary dark:text-primary" />
                 </span>
-                <div className="space-y-0.5">
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">{itemTitle}</h3>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">{blurb}</p>
+                <div className="space-y-0.5 min-w-0">
+                  <h3 className="font-sans text-sm font-semibold text-sk-on-surface dark:text-foreground leading-snug">{itemTitle}</h3>
+                  <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{blurb}</p>
                 </div>
               </li>
             );
@@ -344,28 +298,28 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
           {signupOpen && (
             <a
               href="/"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-semibold transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-sans text-sm font-semibold text-center transition-colors"
             >
               {t('Create a free account')} <ArrowRight className="w-4 h-4" />
             </a>
           )}
           <a
             href="/about"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-zinc-200 dark:border-zinc-800 font-semibold text-zinc-700 dark:text-zinc-300 hover:border-sk-primary hover:text-sk-primary dark:hover:text-primary transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full ring-1 ring-sk-outline-variant dark:ring-border font-sans text-sm font-semibold text-center text-sk-on-surface dark:text-foreground hover:text-sk-primary dark:hover:text-primary transition-colors"
           >
             {t('See everything it does')}
           </a>
         </div>
       </div>
 
-      <p className="text-center text-xs text-zinc-500 dark:text-zinc-500 pb-4">
+      <p className="text-center text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground pb-[calc(1rem+var(--safe-bottom))]">
         {rich(t, '{app} is designed and built by <author>{name}</author>.', {
           author: (name) => (
             <a
               href={AUTHOR_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-zinc-700 dark:text-zinc-300 hover:text-sk-primary dark:hover:text-primary hover:underline"
+              className="font-semibold text-sk-on-surface dark:text-foreground hover:text-sk-primary dark:hover:text-primary hover:underline"
             >
               {name}
             </a>

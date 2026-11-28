@@ -42,18 +42,31 @@ export function SectionRule({ className = 'mb-6' }: { className?: string }) {
   return <div className={`h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent ${className}`} />;
 }
 
-/** Ingredients as tonal rows, amount first; no dividers. */
+/**
+ * An amount that may wrap, but never between its number and its unit: "800 g"
+ * stays whole, "4 Scheiben (à 180 g)" breaks before the bracket.
+ */
+function wrappableAmount(amount: string): string {
+  return amount.replace(/^(\S+) (\S+)/, '$1\u00A0$2');
+}
+
+/**
+ * Ingredients as tonal rows, amount first; no dividers. The amount column is
+ * a fixed share of the width and wraps: it was `nowrap`, and on a narrow
+ * phone a long amount pushed the names past the table's edge, where the
+ * rounded card cut them off.
+ */
 export function IngredientTable({ ingredients }: { ingredients: { amount?: string | null; name: string; details?: string | null }[] }) {
   return (
     <div className="rounded-xl overflow-hidden bg-sk-surface-low dark:bg-muted">
-      <table className="w-full text-sm">
+      <table className="w-full table-fixed text-sm">
         <tbody>
           {ingredients.map((ing, i) => (
             <tr key={i} className={i % 2 === 0 ? 'bg-sk-surface-low dark:bg-muted' : 'bg-white dark:bg-card/50'}>
-              <td className="py-2.5 px-4 font-semibold font-sans text-sk-primary dark:text-primary whitespace-nowrap w-1/3">
-                {ing.amount || '—'}
+              <td className="py-2.5 pl-4 pr-2 align-top font-semibold font-sans text-sk-primary dark:text-primary break-words w-[36%]">
+                {ing.amount ? wrappableAmount(ing.amount) : '—'}
               </td>
-              <td className="py-2.5 px-4 font-sans text-sk-on-surface dark:text-foreground">
+              <td className="py-2.5 pl-2 pr-4 align-top font-sans text-sk-on-surface dark:text-foreground break-words">
                 {ing.name}
                 {ing.details ? <span className="text-sk-on-surface-variant dark:text-muted-foreground">, {ing.details}</span> : ''}
               </td>

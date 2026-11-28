@@ -293,6 +293,7 @@ const create: Record<string, string> = {
 
   // Sign-up closed (signupOpen)
   'There is no account for this address. Speisekammer is invitation only for now: ask the person who told you about it.': 'Für diese Adresse gibt es kein Konto. Speisekammer ist vorerst nur auf Einladung zugänglich: Frag die Person, die dir davon erzählt hat.',
+  'About this app': 'Über diese App',
 };
 
 export default create;

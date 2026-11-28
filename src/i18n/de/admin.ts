@@ -539,6 +539,11 @@ const admin: Record<string, string> = {
     'Die Anleitung erscheint einmal von selbst, solange dein Vault noch leer ist, und steht immer in deinem Konto unter „Erste Schritte“.',
   'The About page has a Back button, lists sharing before planning, and describes connecting accounts as opening your vault to friends.':
     'Die Über-Seite hat einen Zurück-Knopf, nennt Teilen vor Planen und beschreibt das Verbinden von Konten als Teilen deines Vaults mit Freunden.',
+  'Shared recipes look like the app': 'Geteilte Rezepte sehen aus wie in der App',
+  'The page behind a public link is drawn like a recipe inside the app, and fits a phone: the title no longer pushes Cook and Print off the edge.':
+    'Die Seite hinter einem öffentlichen Link sieht aus wie ein Rezept in der App und passt aufs Handy: Der Titel schiebt Kochen und Drucken nicht mehr über den Rand.',
+  'Long ingredient amounts wrap inside the table instead of pushing the names off the side, in the app too.':
+    'Lange Mengenangaben brechen in der Tabelle um, statt die Zutaten über den Rand zu schieben, auch in der App.',
 };
 
 export default admin;
