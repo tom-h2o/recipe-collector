@@ -25,10 +25,17 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
-    id: '2026-12-28',
+    id: '2026-12-29',
     title: msg('Bake, not cook'),
     items: [
       msg('A recipe tagged Baking, such as a cake, now has a Bake button in place of Cook. The step-by-step mode behind it is the same.'),
+    ],
+  },
+  {
+    id: '2026-12-28',
+    title: msg('A finer S on the jar'),
+    items: [
+      msg('The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.'),
     ],
   },
   {
