@@ -133,38 +133,26 @@ later is only a change of the SMTP fields.
 **Either way**
 
 - [ ] Supabase → Authentication → **Rate Limits**: emails per hour to 30.
-- [ ] Supabase → Authentication → Emails → **Templates**: replace the default
-      wording of *Invite user*, *Magic Link* and *Reset Password*. They are
-      stored in Supabase, not in this repository. Suggested texts (the people
-      invited read German; the link variable must stay exactly as written):
+- [ ] Store the email templates. They are in this repository
+      (`supabase/templates/`, six emails, each in German and English, named
+      in `supabase/config.toml`). On your computer, in the project folder,
+      with an access token from supabase.com → Account → Access Tokens and
+      the project ref from Project Settings → General:
 
-  **Invite user** — subject: `Einladung zu Speisekammer`
-
-  ```html
-  <h2>Du bist eingeladen</h2>
-  <p>Speisekammer ist eine Rezeptsammlung für Familie und Freunde.
-     Mit diesem Link legst du dein Konto an und wählst ein Passwort:</p>
-  <p><a href="{{ .ConfirmationURL }}">Einladung annehmen</a></p>
-  <p>Der Link gilt 24 Stunden und nur einmal. Rezepte, Fotos und Seiten, die du
-     hinzufügst, werden zum Lesen an Anthropic und Google gesendet; mehr dazu
-     unter „Was mit deinen Daten passiert“ auf der Anmeldeseite.</p>
+  ```bash
+  SUPABASE_ACCESS_TOKEN=<token> SUPABASE_PROJECT_ID=<project ref> node scripts/push-email-templates.mjs --apply
   ```
 
-  **Magic Link** — subject: `Dein Anmeldelink für Speisekammer`
-
-  ```html
-  <p>Mit diesem Link meldest du dich bei Speisekammer an:</p>
-  <p><a href="{{ .ConfirmationURL }}">Anmelden</a></p>
-  <p>Wenn du das nicht warst, kannst du diese E-Mail ignorieren.</p>
-  ```
-
-  **Reset Password** — subject: `Neues Passwort für Speisekammer`
-
-  ```html
-  <p>Mit diesem Link wählst du ein neues Passwort:</p>
-  <p><a href="{{ .ConfirmationURL }}">Neues Passwort wählen</a></p>
-  <p>Wenn du das nicht warst, kannst du diese E-Mail ignorieren.</p>
-  ```
+      Without `--apply` it only lists what it would send. It changes the six
+      subjects and texts and nothing else. **Do not use `supabase config
+      push`** for this: it would also push this repository's local defaults
+      (sign-up open, no custom SMTP, localhost as the site URL) onto the live
+      project. After a change to a template, run the command again.
+      Not sent from here: the script was not run against the live project
+      from this repository, so check Authentication → Emails → Templates
+      afterwards, and send yourself a magic link.
+- [ ] The logo in the emails is loaded from `<Site URL>/icon-192.png`, so it
+      shows only once Site URL (section 3) is the app's address.
 
 ## 5. Run-through with a second account (about 15 minutes, on an iPhone)
 

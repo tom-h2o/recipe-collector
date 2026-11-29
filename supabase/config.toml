@@ -17,6 +17,37 @@ enabled = false
 enabled = true
 site_url = "http://localhost:5173"
 
+# The emails Supabase Auth sends, in German and English (one text for both:
+# an email cannot know which language its reader's app is set to). The files
+# are in supabase/templates/. Production gets them through
+# `node scripts/push-email-templates.mjs`, NOT through `supabase config push`:
+# this file is a minimal local config, and pushing it whole would also push its
+# defaults for everything it does not mention (sign-up open, no custom SMTP,
+# localhost as the site URL) onto the live project.
+[auth.email.template.invite]
+subject = "Einladung zu Speisekammer · Your invitation"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.confirmation]
+subject = "Bestätige deine E-Mail-Adresse · Confirm your email address"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.magic_link]
+subject = "Dein Anmeldelink für Speisekammer · Your sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.recovery]
+subject = "Neues Passwort für Speisekammer · Choose a new password"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "Neue E-Mail-Adresse bestätigen · Confirm your new email address"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Dein Bestätigungscode für Speisekammer · Your confirmation code"
+content_path = "./supabase/templates/reauthentication.html"
+
 [api]
 enabled = true
 port = 54321
