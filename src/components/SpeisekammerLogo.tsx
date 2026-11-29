@@ -24,9 +24,11 @@ interface Props {
   /** Without the S: for very small sizes. */
   plain?: boolean;
   className?: string;
+  /** The lid pops off and the jar wobbles (the header's easter egg, JarButton). */
+  open?: boolean;
 }
 
-export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-sk-primary dark:text-primary' }: Props) {
+export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-sk-primary dark:text-primary', open = false }: Props) {
   const mask = useId();
   return (
     <svg
@@ -36,7 +38,8 @@ export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-s
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className={className}
+      className={`jar ${className}`}
+      data-open={open || undefined}
     >
       {!plain && (
         <defs>
@@ -46,8 +49,8 @@ export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-s
           </mask>
         </defs>
       )}
-      <rect {...LID} />
-      <path d={BODY} mask={plain ? undefined : `url(#${mask})`} />
+      <rect {...LID} className="jar-lid" />
+      <path d={BODY} className="jar-body" mask={plain ? undefined : `url(#${mask})`} />
     </svg>
   );
 }

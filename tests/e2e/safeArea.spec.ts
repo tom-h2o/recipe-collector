@@ -63,8 +63,9 @@ test.describe('on an iPhone, nothing to tap sits under the status bar or the hom
     // rather than recipes scrolling past behind the clock.
     expect((await header.boundingBox())!.y).toBe(0);
     const buttons = header.getByRole('button');
-    // Suggest and Add recipe: the rest moved into the account sheet.
-    expect(await buttons.count()).toBe(2);
+    // The jar (a button since it opens, JarButton), Suggest and Add recipe:
+    // the rest moved into the account sheet.
+    expect(await buttons.count()).toBe(3);
     for (const button of await buttons.all()) await expectTappable(button);
 
     // Still true once the page has scrolled and the bar is stuck to the top.
