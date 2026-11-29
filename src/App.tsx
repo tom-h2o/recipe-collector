@@ -288,7 +288,7 @@ export default function App() {
     return (
       <>
         <ThemeSync />
-        <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 p-6 sm:p-10 font-sans print:p-0 print:bg-white text-zinc-900 dark:text-zinc-50">
+        <div className="min-h-screen bg-sk-surface dark:bg-zinc-950 px-3 py-4 sm:p-10 pt-[calc(1rem+var(--safe-top))] font-sans print:p-0 print:bg-white text-sk-on-surface dark:text-foreground">
           <Suspense fallback={<ViewFallback />}>
             <PublicRecipe recipe={publicRecipe} shareToken={shareTokenFromPath || null} />
           </Suspense>

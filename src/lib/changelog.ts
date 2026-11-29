@@ -25,6 +25,14 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
+    id: '2026-12-25',
+    title: msg('Shared recipes look like the app'),
+    items: [
+      msg('The page behind a public link is drawn like a recipe inside the app, and fits a phone: the title no longer pushes Cook and Print off the edge.'),
+      msg('Long ingredient amounts wrap inside the table instead of pushing the names off the side, in the app too.'),
+    ],
+  },
+  {
     id: '2026-12-24',
     title: msg('First steps, for someone new'),
     items: [
