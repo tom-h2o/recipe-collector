@@ -31,6 +31,13 @@ describe('the installed app', () => {
     expect(viteConfig).not.toMatch(/Recipe Vault'/);
   });
 
+  it('links every icon with one version number, so a changed icon is a new address', () => {
+    // Safari caches a site's icon for weeks whatever the cache headers say.
+    const versions = [...indexHtml.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="[^"?]+\?v=(\d+)"/g)].map((m) => m[1]);
+    expect(versions).toHaveLength(3);
+    expect(new Set(versions).size).toBe(1);
+  });
+
   it('uses the brand green for the theme, in both places that declare it', () => {
     const green = brandGreen();
     expect(green).toBe('#315f3b');
@@ -48,7 +55,7 @@ describe('the installed app', () => {
   it('gives iOS an apple-touch-icon, which is the only icon it reads', () => {
     // iOS ignores the manifest's icons for "Add to Home Screen" and takes this
     // link instead; without it the home screen falls back to a screenshot.
-    expect(indexHtml).toMatch(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/);
+    expect(indexHtml).toMatch(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png\?v=\d+" \/>/);
     expect(existsSync(join(ROOT, 'public', 'apple-touch-icon.png'))).toBe(true);
   });
 
