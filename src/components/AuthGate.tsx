@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, KeyRound, Sun, Moon } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Sun, Moon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -154,12 +154,15 @@ export function AuthGate({ children }: Props) {
       <div className="min-h-screen bg-sk-surface dark:bg-background flex items-center justify-center p-6">
         <div className="w-full max-w-sm space-y-8">
           <div className="text-center space-y-3">
-            <div className="flex items-center justify-center gap-3">
-              <KeyRound className="w-9 h-9 text-sk-primary dark:text-primary" />
-              <h1 className="font-serif text-3xl font-normal text-sk-on-surface dark:text-foreground">
-                {isInvite ? t('Welcome to Speisekammer') : t('Set New Password')}
-              </h1>
+            {/* The jar, as on the sign-in screen. A key stood here as a symbol
+                for "password", and read as the old key logo: for an invited
+                person this is the first screen of the app. */}
+            <div className="flex justify-center">
+              <SpeisekammerLogo size={48} />
             </div>
+            <h1 className="font-serif text-3xl font-normal text-sk-on-surface dark:text-foreground">
+              {isInvite ? t('Welcome to Speisekammer') : t('Set New Password')}
+            </h1>
             <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground">
               {isInvite
                 ? t('Your invitation worked. Choose a password, so you can sign in again later.')

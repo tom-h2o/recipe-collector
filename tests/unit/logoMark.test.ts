@@ -45,6 +45,14 @@ describe('the logo mark', () => {
     }
   });
 
+  it('shows no key on the sign-in and set-password screens', () => {
+    // The set-password screen carried a key icon beside its heading, meant as
+    // "password"; for an invited person it was the first thing of the app
+    // they saw, and it read as the old key logo.
+    const source = readFileSync(join(ROOT, 'src/components/AuthGate.tsx'), 'utf8');
+    expect(source).not.toMatch(/\bKey(Round|Square)?\b/);
+  });
+
   it('ships every icon file the script writes', () => {
     for (const file of script.matchAll(/join\(PUBLIC, '([^']+)'\)/g)) {
       expect(existsSync(join(ROOT, 'public', file[1])), file[1]).toBe(true);

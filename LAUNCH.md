@@ -155,9 +155,6 @@ later is only a change of the SMTP fields.
       project. After a change to a template, run the command again.
       Stored in the live project on 2026-11-29 and read back; no real email
       was triggered then, so send yourself a magic link to see one.
-- [ ] The logo in the emails is loaded from `<Site URL>/icon-192.png`, so it
-      shows only once Site URL (section 3) is the app's address.
-
 ## 5. Run-through with a second account (about 15 minutes, on an iPhone)
 
 Use an address that is not the admin's.

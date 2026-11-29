@@ -32,10 +32,9 @@ describe('the sign-in email templates', () => {
     expect(html).toContain('lang="en"');
     // "du", never "Sie", as in the app.
     expect(html).not.toMatch(/\bSie\b|\bIhre?[mnrs]?\b/);
-    // The logo comes from the app's own address; no other picture is loaded.
-    const images = [...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map((m) => m[1]);
-    expect(images).toEqual(['{{ .SiteURL }}/icon-192.png']);
-    expect(existsSync(join(ROOT, 'public/icon-192.png'))).toBe(true);
+    // No pictures: the first emails landed in spam, and a remote image is one
+    // of the things a filter counts against a sender it does not know yet.
+    expect(html).not.toMatch(/<img/i);
   });
 
   it('tells an invited person where their recipes are sent', () => {
