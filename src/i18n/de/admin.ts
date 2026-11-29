@@ -535,6 +535,9 @@ const admin: Record<string, string> = {
   'First steps, for someone new': 'Erste Schritte für alle, die neu sind',
   'A short guide shows a new person the first four things: putting the app on the Home Screen, adding a recipe, setting up the iPhone Shortcuts, and where cooking, planning and shopping are.':
     'Eine kurze Anleitung zeigt die ersten vier Dinge: die App auf den Home-Bildschirm legen, ein Rezept hinzufügen, die iPhone-Kurzbefehle einrichten und wo Kochen, Plan und Einkauf zu finden sind.',
+  'A finer S on the jar': 'Ein feineres S auf dem Glas',
+  'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
+    'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
   'The first tab says what is in it: Recipes. A vault no longer fitted an app named after a pantry, with a jar for a logo.':
     'Der erste Tab sagt jetzt, was drin ist: Rezepte. Ein Tresor passte nicht mehr zu einer App, die Speisekammer heißt und ein Einmachglas als Logo hat.',
