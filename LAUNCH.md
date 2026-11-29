@@ -133,6 +133,11 @@ later is only a change of the SMTP fields.
 **Either way**
 
 - [ ] Supabase → Authentication → **Rate Limits**: emails per hour to 30.
+- [x] Email links are valid for 24 hours (**Sign In / Providers → Email →
+      Email OTP Expiration**: 86400 seconds; it was one hour, too short for
+      an invitation read in the evening) and passwords need 8 characters at
+      Supabase too, as in the app (**Minimum password length**; it was 6).
+      Both set on 2026-11-29 through the Management API.
 - [ ] Store the email templates. They are in this repository
       (`supabase/templates/`, six emails, each in German and English, named
       in `supabase/config.toml`). On your computer, in the project folder,
@@ -148,9 +153,8 @@ later is only a change of the SMTP fields.
       push`** for this: it would also push this repository's local defaults
       (sign-up open, no custom SMTP, localhost as the site URL) onto the live
       project. After a change to a template, run the command again.
-      Not sent from here: the script was not run against the live project
-      from this repository, so check Authentication → Emails → Templates
-      afterwards, and send yourself a magic link.
+      Stored in the live project on 2026-11-29 and read back; no real email
+      was triggered then, so send yourself a magic link to see one.
 - [ ] The logo in the emails is loaded from `<Site URL>/icon-192.png`, so it
       shows only once Site URL (section 3) is the app's address.
 
