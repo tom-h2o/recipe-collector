@@ -54,7 +54,7 @@ describe('the installed app', () => {
 
   it('keeps maskable art separate from the normal icon', () => {
     // Android crops up to 20% off every edge of a maskable icon. Marking the
-    // full-size artwork 'any maskable' gets the key clipped on most launchers.
+    // full-size artwork 'any maskable' gets the jar clipped on most launchers.
     expect(viteConfig).toMatch(/purpose: 'maskable'/);
     expect(viteConfig).not.toMatch(/purpose: 'any maskable'/);
   });

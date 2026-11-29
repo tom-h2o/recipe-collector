@@ -25,6 +25,13 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
+    id: '2026-12-26',
+    title: msg('A new logo'),
+    items: [
+      msg('Speisekammer has a new mark: a preserving jar with an S on it, in place of the key. You will see it in the app, in the browser tab and, after adding the app to your Home Screen again, as its icon.'),
+    ],
+  },
+  {
     id: '2026-12-25',
     title: msg('Shared recipes look like the app'),
     items: [

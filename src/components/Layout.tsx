@@ -1,3 +1,4 @@
+import { SpeisekammerLogo } from '@/components/SpeisekammerLogo';
 import { useRef } from 'react';
 import { Plus, Wand2, Inbox, CalendarDays, ShoppingCart, BookOpen } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
@@ -70,14 +71,7 @@ export function Layout({ activeView, user, isAdmin, onOpenWhatsNew, hasUnreadRel
           {/* Branding. Free to shrink below lg only: from lg the desktop tabs
               take their full width as well, and the name gave way to them. */}
           <div className="flex min-w-0 lg:min-w-max items-center gap-2 sm:gap-3">
-            <svg className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" stroke="#315f3b" strokeWidth="2.5" fill="none"/>
-              <circle cx="11" cy="11" r="3" fill="#315f3b"/>
-              <line x1="16.5" y1="14.5" x2="30" y2="28" stroke="#315f3b" strokeWidth="2.5" strokeLinecap="round"/>
-              <line x1="23" y1="21.5" x2="26" y2="24.5" stroke="#315f3b" strokeWidth="2" strokeLinecap="round"/>
-              <line x1="26" y1="24.5" x2="29" y2="21.5" stroke="#315f3b" strokeWidth="2" strokeLinecap="round"/>
-              <path d="M7 4 Q11 1 15 5 Q11 8 7 4Z" fill="#bcefc0" opacity="0.8"/>
-            </svg>
+            <SpeisekammerLogo className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 text-sk-primary dark:text-primary" />
             <div className="flex min-w-0 flex-col leading-none">
               <h1 className="truncate font-serif text-lg min-[375px]:text-[1.375rem] sm:text-2xl font-normal tracking-tight text-sk-primary dark:text-primary">
                 Speisekammer
@@ -167,11 +161,7 @@ export function Layout({ activeView, user, isAdmin, onOpenWhatsNew, hasUnreadRel
 
           <footer className="pt-4 pb-2 flex justify-center">
             <span className="flex items-center gap-1.5 text-xs font-sans text-sk-outline dark:text-muted-foreground">
-              <svg className="w-3.5 h-3.5 text-sk-primary" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <circle cx="5" cy="5" r="3" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-                <circle cx="5" cy="5" r="1.2" fill="currentColor"/>
-                <line x1="7.5" y1="6.5" x2="13" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-              </svg>
+              <SpeisekammerLogo plain className="w-3.5 h-3.5 text-sk-primary dark:text-primary" />
               Speisekammer
             </span>
           </footer>

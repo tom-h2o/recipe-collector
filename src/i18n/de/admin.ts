@@ -544,6 +544,9 @@ const admin: Record<string, string> = {
     'Die Seite hinter einem öffentlichen Link sieht aus wie ein Rezept in der App und passt aufs Handy: Der Titel schiebt Kochen und Drucken nicht mehr über den Rand.',
   'Long ingredient amounts wrap inside the table instead of pushing the names off the side, in the app too.':
     'Lange Mengenangaben brechen in der Tabelle um, statt die Zutaten über den Rand zu schieben, auch in der App.',
+  'A new logo': 'Ein neues Logo',
+  'Speisekammer has a new mark: a preserving jar with an S on it, in place of the key. You will see it in the app, in the browser tab and, after adding the app to your Home Screen again, as its icon.':
+    'Speisekammer hat ein neues Zeichen: ein Einmachglas mit einem S darauf, anstelle des Schlüssels. Du siehst es in der App, im Browser-Tab und, wenn du die App neu zum Home-Bildschirm hinzufügst, als ihr Symbol.',
 };
 
 export default admin;

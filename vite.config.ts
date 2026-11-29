@@ -103,7 +103,7 @@ export default defineConfig({
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           // Separate maskable art: Android crops up to 20% off every edge to
-          // fit the launcher's shape, so the key is drawn smaller here. Marking
+          // fit the launcher's shape, so the jar is drawn smaller here. Marking
           // the normal icon 'any maskable' instead would get it clipped.
           { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
