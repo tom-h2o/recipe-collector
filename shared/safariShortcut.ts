@@ -1,5 +1,5 @@
 /**
- * The script the Safari Shortcut ("Speisekammer Web") runs with
+ * The script the Safari Shortcut ("In die Speisekammer (Link)") runs with
  * "Run JavaScript on Web Page", on the page the person has open.
  *
  * It returns the page's address and its HTML as JSON text, which the Shortcut
@@ -25,4 +25,4 @@ completion(JSON.stringify({ url: location.href, html: page.outerHTML.slice(0, 20
  * once, by one iCloud link, with people who use the app in either language.
  * It was "Save page to Speisekammer".
  */
-export const SAFARI_SHORTCUT_NAME = 'Speisekammer Web';
+export const SAFARI_SHORTCUT_NAME = 'In die Speisekammer (Link)';

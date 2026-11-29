@@ -15,6 +15,7 @@ import { decodeBase64, imageSize, sniffImageType, splitBase64Images, type Suppor
 import { stripImageMetadata } from './stripMetadata.js';
 import { decideKind, type ImageKind } from '../../shared/imageKind.js';
 import { SAFARI_SHORTCUT_NAME } from '../../shared/safariShortcut.js';
+import { serverMessageInGerman } from '../../shared/translateServerMessage.js';
 import { extractRecipeFromHtml } from './pageExtraction.js';
 import { cleanSharedUrl, fetchPage, findSharedUrl, isInstagramUrl, noRecipeOnPage, type PageRefusal, type SharedPage } from './sharedPage.js';
 
@@ -343,6 +344,20 @@ export function summarise(outcomes: ImportOutcome[]): string {
   return `Saved ${saved.length} of ${outcomes.length} recipes; ${failed.length} could not be read.`;
 }
 
+/**
+ * How a Shortcut is answered: `{ message }`, which it shows as its
+ * notification. In German unless the request says `lang: "en"`: the
+ * notification never passes through the app, so the app's language setting
+ * cannot reach it, and the people invited read German. The messages are
+ * written in English here, like every server message, and looked up in
+ * shared/serverMessagesDe.ts; one without an entry is shown in English.
+ */
+function replyTo(req: VercelRequest, res: VercelResponse) {
+  const lang = (req.body as { lang?: unknown } | undefined)?.lang;
+  const say = lang === 'en' ? (message: string) => message : serverMessageInGerman;
+  return (status: number, message: string) => res.status(status).json({ message: say(message) });
+}
+
 export interface ShortcutDeps {
   waitUntil: (promise: Promise<unknown>) => void;
   replyWithinMs: number;
@@ -356,7 +371,7 @@ async function contextFor(supabase: SupabaseClient, userId: string): Promise<Imp
 
 /** The Safari Shortcut: one web page, one recipe. Same timing rules as pictures. */
 async function handlePageImport(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string, deps: ShortcutDeps) {
-  const reply = (status: number, message: string) => res.status(status).json({ message });
+  const reply = replyTo(req, res);
   const page = readSharedPage((req.body ?? {}) as Record<string, unknown>);
   if (typeof page === 'string') return reply(400, page);
 
@@ -396,7 +411,7 @@ export function linkRefusalMessage(refusal: PageRefusal): string {
  * notification; the reading then finishes in the background like the others.
  */
 async function handleLinkImport(req: VercelRequest, res: VercelResponse, supabase: SupabaseClient, userId: string, deps: ShortcutDeps) {
-  const reply = (status: number, message: string) => res.status(status).json({ message });
+  const reply = replyTo(req, res);
   const body = (req.body ?? {}) as Record<string, unknown>;
   const url = findSharedUrl(body.url ?? body.link);
   if (!url) return reply(400, 'No link arrived. Share an Instagram post or a recipe page to the Shortcut.');
@@ -429,7 +444,7 @@ async function handleLinkImport(req: VercelRequest, res: VercelResponse, supabas
 
 /** POST /api/extract?via=shortcut */
 export async function handleShortcutImport(req: VercelRequest, res: VercelResponse, deps: ShortcutDeps = { waitUntil: vercelWaitUntil, replyWithinMs: REPLY_WITHIN_MS }) {
-  const reply = (status: number, message: string) => res.status(status).json({ message });
+  const reply = replyTo(req, res);
   try {
     const headerValue = req.headers[SHORTCUT_KEY_HEADER];
     const key = (Array.isArray(headerValue) ? headerValue[0] : headerValue ?? '').trim();

@@ -116,7 +116,13 @@ const recipe = (title: string) => ({
   ingredients: [{ amount: '1', name: 'onion', details: '' }], instructions: 'Cook.', image_url: '', source_name: '',
 });
 
-async function send(body: Record<string, unknown>, opts: { key?: string | null; replyWithinMs?: number } = {}) {
+/**
+ * The cases below read the server's own (English) wording, so they ask for it
+ * with lang "en" unless a case sets the language itself; the German a Shortcut
+ * gets by default has its own block at the end.
+ */
+async function send(sent: Record<string, unknown>, opts: { key?: string | null; replyWithinMs?: number } = {}) {
+  const body = 'lang' in sent ? sent : { lang: 'en', ...sent };
   const res = {
     statusCode: 0,
     body: undefined as { message: string } | undefined,
@@ -429,7 +435,7 @@ describe('a link from the link Shortcut (Instagram and any other app)', () => {
     h.fetchPublicUrl.mockResolvedValue(response(INSTAGRAM_LOGIN_HTML));
     const { res } = await send({ url: POST });
     expect(res.statusCode).toBe(422);
-    expect(res.body?.message).toBe('Instagram did not show this post to Speisekammer: it may be private, or Instagram asked for a login. Open it in Safari and share it to "Speisekammer Web" instead.');
+    expect(res.body?.message).toBe('Instagram did not show this post to Speisekammer: it may be private, or Instagram asked for a login. Open it in Safari and share it to "In die Speisekammer (Link)" instead.');
     expect(h.generateJson).not.toHaveBeenCalled();
     expect(h.db.imports).toHaveLength(0);
   });
@@ -438,7 +444,7 @@ describe('a link from the link Shortcut (Instagram and any other app)', () => {
     h.fetchPublicUrl.mockResolvedValue(response('Just a moment…', 403, { 'cf-mitigated': 'challenge' }));
     const { res } = await send({ url: 'https://www.rewe.de/rezepte/klassische-kuerbissuppe/' });
     expect(res.statusCode).toBe(422);
-    expect(res.body?.message).toBe('rewe.de does not let apps read its pages, so this recipe cannot be imported from the link. Open it in Safari and share it to "Speisekammer Web" instead.');
+    expect(res.body?.message).toBe('rewe.de does not let apps read its pages, so this recipe cannot be imported from the link. Open it in Safari and share it to "In die Speisekammer (Link)" instead.');
     expect(h.db.imports).toHaveLength(0);
   });
 
@@ -496,5 +502,30 @@ describe('the answer to the iPhone', () => {
     finishReading(recipe('Soup'));
     await waitUntil.mock.calls[0][0];
     expect(h.db.imports[0]).toMatchObject({ status: 'saved' });
+  });
+});
+
+
+describe('the notification is German unless the Shortcut asks for English', () => {
+
+  it('says in German what was saved', async () => {
+    const { res } = await send({ images: [CAMERA_JPEG], lang: undefined });
+    expect(res.statusCode).toBe(200);
+    expect(res.body?.message).toBe('Gespeichert: Pancakes');
+  });
+
+  it('says in German what is wrong with the key, and how many pictures are too many', async () => {
+    const noKey = await send({ images: [CAMERA_JPEG], lang: undefined }, { key: null });
+    expect(noKey.res.statusCode).toBe(401);
+    expect(noKey.res.body?.message).toMatch(/^Dieser Kurzbefehl hat keinen gültigen Schlüssel\./);
+
+    const tooMany = await send({ images: new Array(40).fill(CAMERA_JPEG), lang: undefined });
+    expect(tooMany.res.statusCode).toBe(400);
+    expect(tooMany.res.body?.message).toMatch(/^Es können höchstens \d+ Bilder auf einmal gesendet werden\.$/);
+  });
+
+  it('keeps the English for a Shortcut that sends lang "en"', async () => {
+    const { res } = await send({ images: [CAMERA_JPEG], lang: 'en' });
+    expect(res.body?.message).toBe('Saved: Pancakes');
   });
 });
