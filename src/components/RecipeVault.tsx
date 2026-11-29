@@ -1,3 +1,4 @@
+import { SpeisekammerLogo } from '@/components/SpeisekammerLogo';
 import { useEffect, useRef } from 'react';
 import { Search, X, FolderOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -198,14 +199,8 @@ export function RecipeVault({
           </div>
         ) : recipes.length === 0 && !isNarrowed ? (
           <div className="text-center py-32 bg-white dark:bg-card rounded-3xl shadow-ambient">
-            {/* Empty-vault Speisekammer key */}
-            <svg className="w-20 h-20 mx-auto mb-6 text-sk-primary-fixed dark:text-muted" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" fill="none" opacity="0.5"/>
-              <circle cx="11" cy="11" r="3" fill="currentColor" opacity="0.3"/>
-              <line x1="16.5" y1="14.5" x2="30" y2="28" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.4"/>
-              <line x1="23" y1="21.5" x2="26" y2="24.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4"/>
-              <line x1="26" y1="24.5" x2="29" y2="21.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4"/>
-            </svg>
+            {/* An empty jar: the mark without its S, faint. */}
+            <SpeisekammerLogo plain className="w-20 h-20 mx-auto mb-6 text-sk-primary-fixed dark:text-muted" />
             <p className="font-serif text-2xl font-normal text-sk-on-surface dark:text-foreground mb-2">{t('The vault is empty')}</p>
             <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground">
               {rich(t, 'Click <b>Add Recipe</b> or press <kbd>n</kbd> to get started!', {
