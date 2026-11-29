@@ -31,14 +31,14 @@ const PHONE_CONTROLS: (string | RegExp)[] = [
 const DESKTOP_CONTROLS: (string | RegExp)[] = [...PHONE_CONTROLS, /^Account menu/];
 
 /** The desktop tabs; Inbox carries a count after the label. */
-const TABS: RegExp[] = [/^Vault/, /Planner$/, /^Shopping$/, /^Inbox/];
+const TABS: RegExp[] = [/^Recipes/, /Planner$/, /^Shopping$/, /^Inbox/];
 
 const WHO = [
   { name: 'the admin', email: undefined },
   { name: 'everyone else', email: 'cook@example.com' },
 ] as const;
 
-/** The widest the tabs get: a two-digit Inbox. (The Vault tab no longer counts.) */
+/** The widest the tabs get: a two-digit Inbox. (The Recipes tab no longer counts.) */
 async function fillVaultAndInbox(page: Page) {
   const recipes = Array.from({ length: 120 }, (_, i) => ({ ...MOCK_RECIPES[i % MOCK_RECIPES.length], id: `recipe-${i}` }));
   await page.route('**/rest/v1/recipes?**', (route) =>
@@ -144,7 +144,7 @@ for (const who of WHO) {
       if (full) {
         await expect(page.locator('header').getByRole('button', { name: /^Inbox/ })).toContainText('12');
         // The number of recipes loaded so far is not a count of anything to do.
-        await expect(page.locator('header').getByRole('button', { name: /^Vault/ })).toHaveText('Vault');
+        await expect(page.locator('header').getByRole('button', { name: /^Recipes/ })).toHaveText('Recipes');
       }
       // The admin dashboard is in the account list, not a tab.
       await expect(page.locator('header').getByRole('button', { name: /^Admin$/ })).toHaveCount(0);
@@ -167,7 +167,7 @@ for (const who of WHO) {
     await open(page, 320, { email: who.email });
     const bar = page.getByRole('navigation');
     const tabs = bar.getByRole('button');
-    await expect(tabs).toHaveText(['Vault', 'Planner', 'Shopping', 'Inbox', /You$/]);
+    await expect(tabs).toHaveText(['Recipes', 'Planner', 'Shopping', 'Inbox', /You$/]);
     for (const box of await tabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { x: number; width: number; height: number }))) {
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);

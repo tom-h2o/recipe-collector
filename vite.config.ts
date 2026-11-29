@@ -92,7 +92,7 @@ export default defineConfig({
       manifest: {
         name: 'Speisekammer',
         short_name: 'Speisekammer',
-        description: 'Your curated recipe vault: collect recipes from links, photos and PDFs, then search, scale, plan and cook from them.',
+        description: 'Your recipes in one place: collect recipes from links, photos and PDFs, then search, scale, plan and cook from them.',
         theme_color: '#315f3b',
         background_color: '#fafafa',
         display: 'standalone',

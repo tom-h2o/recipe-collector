@@ -103,7 +103,7 @@ export function SuggestModal({ isOpen, onClose, onSelectRecipe, translationsCach
       open={isOpen}
       onClose={handleClose}
       title={t('What can I cook?')}
-      description={t('Type what you have, separated by commas. You get the recipes from your vault that fit best.')}
+      description={t('Type what you have, separated by commas. You get those of your recipes that fit best.')}
       initialFocus={input}
       className="sm:max-w-lg"
     >
@@ -132,7 +132,7 @@ export function SuggestModal({ isOpen, onClose, onSelectRecipe, translationsCach
       <div aria-live="polite">
         {isSuggesting && (
           <p className="mt-5 flex items-center gap-2 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t('Looking through your vault…')}
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t('Looking through your recipes…')}
           </p>
         )}
       </div>
@@ -147,7 +147,7 @@ export function SuggestModal({ isOpen, onClose, onSelectRecipe, translationsCach
             <>
               <p className="font-serif text-lg text-sk-on-surface dark:text-foreground">{t('Nothing fits yet')}</p>
               <p className="mt-1 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-                {t('No recipe in your vault matches these well. Try a staple or two more, or leave one out.')}
+                {t('None of your recipes matches these well. Try a staple or two more, or leave one out.')}
               </p>
             </>
           ) : (

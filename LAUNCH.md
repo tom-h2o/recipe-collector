@@ -175,8 +175,8 @@ Use an address that is not the admin's.
 - [ ] Supabase → Authentication → Users → **Invite user** with the second
       address. The email arrives within a minute, from your own sender.
 - [ ] The link opens "Welcome to Speisekammer" (Willkommen bei Speisekammer)
-      and asks for a password, then shows the empty vault with **First steps**
-      (Erste Schritte) open over it. Follow it once as a new person would. (If it opens the vault directly, tell Claude: the
+      and asks for a password, then shows the empty recipe list with **First steps**
+      (Erste Schritte) open over it. Follow it once as a new person would. (If it opens the recipe list directly, tell Claude: the
       invitation link then arrives in a form the app does not recognise.)
 - [ ] Sign out, sign in again with the password.
 - [ ] On the sign-in screen: no "Sign up", and the line about Anthropic and
@@ -206,7 +206,7 @@ Use an address that is not the admin's.
 - [ ] Settings → General → iPhone Shortcuts: make a key, tap **Add to
       Shortcuts** for both (Speisekammer Foto, Speisekammer Web), paste the
       key when asked, send a photo from Photos and a page from Safari. The
-      banner in the vault announces them. The Safari one needs iOS Settings →
+      banner above the recipes announces them. The Safari one needs iOS Settings →
       Apps → Shortcuts → Advanced → *Allow Running Scripts* once.
 
 **Cooking**
@@ -261,7 +261,7 @@ Use an address that is not the admin's.
 - **Search words are written when a recipe is tagged.** Editing a recipe's
   ingredients later does not refresh them; its own text is always searched.
 - **The first-steps guide has not been read by a real new person yet.** It
-  opens once over an empty vault and is under the account list (First steps /
+  opens once over an empty recipe list and is under the account list (First steps /
   Erste Schritte). Whether its wording is enough for the Shortcuts is what the
   first invited person will show.
 - **No Impressum or privacy policy**, only the data note on `/about`. Both are

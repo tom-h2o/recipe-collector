@@ -68,7 +68,7 @@ export function useRecipeShares(userId?: string | null, userEmail?: string | nul
       const data = await res.json();
       if (!res.ok) { toast.error(data.error ? translateMessage(data.error) : t('Failed to accept recipe.')); return null; }
       setInboxShares((prev) => prev.filter((s) => s.id !== share.id));
-      toast.success(t('"{title}" added to your vault!', { title: share.recipe_title }));
+      toast.success(t('"{title}" added to your recipes!', { title: share.recipe_title }));
       return data.newRecipeId ?? null;
     } catch {
       toast.error(t('Failed to accept recipe. Check your connection.'));

@@ -237,8 +237,8 @@ const account: Record<string, string> = {
   "Two Shortcuts put Speisekammer in your iPhone's share sheet: one for pictures in the Photos app, one for pages and links from Safari, Instagram or any other app. Recipes are saved right away and marked as new here. Both use the same key.":
     'Zwei Kurzbefehle bringen Speisekammer ins Teilen-Menü deines iPhones: einer für Bilder in der Fotos-App, einer für Seiten und Links aus Safari, Instagram oder jeder anderen App. Rezepte werden sofort gespeichert und hier als neu markiert. Beide nutzen denselben Schlüssel.',
   'Checking…': 'Wird geprüft…',
-  'No key yet. The Shortcuts need one to send recipes to your vault.':
-    'Noch kein Schlüssel. Die Kurzbefehle brauchen einen, um Rezepte in deinen Vault zu senden.',
+  'No key yet. The Shortcuts need one to send recipes to your account.':
+    'Noch kein Schlüssel. Die Kurzbefehle brauchen einen, um Rezepte an dein Konto zu senden.',
   'Create key': 'Schlüssel erstellen',
   'Key made {made}, last used {used}.': 'Schlüssel erstellt am {made}, zuletzt verwendet am {used}.',
   'Key made {made}, not used yet.': 'Schlüssel erstellt am {made}, noch nicht verwendet.',
@@ -249,8 +249,8 @@ const account: Record<string, string> = {
     'Schlüssel entfernen? Die Kurzbefehle funktionieren dann nicht mehr, bis du einen neuen erstellst.',
   'Remove key': 'Schlüssel entfernen',
   'Your key: copy it now. It is shown only this once.': 'Dein Schlüssel: Kopier ihn jetzt. Er wird nur dieses eine Mal angezeigt.',
-  'Anyone with this key can add recipes to your vault (nothing else). If it gets out, make a new one.':
-    'Wer diesen Schlüssel hat, kann Rezepte in deinen Vault legen (sonst nichts). Gerät er in fremde Hände, erstell einen neuen.',
+  'Anyone with this key can add recipes to your account (nothing else). If it gets out, make a new one.':
+    'Wer diesen Schlüssel hat, kann Rezepte zu deinem Konto hinzufügen (sonst nichts). Gerät er in fremde Hände, erstell einen neuen.',
   'Could not check the Shortcut key.': 'Der Schlüssel konnte nicht geprüft werden.',
   'The key could not be made. Please try again.': 'Der Schlüssel konnte nicht erstellt werden. Bitte versuche es noch einmal.',
   'The key could not be removed. Please try again.': 'Der Schlüssel konnte nicht entfernt werden. Bitte versuche es noch einmal.',

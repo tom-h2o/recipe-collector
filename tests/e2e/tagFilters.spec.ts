@@ -197,7 +197,7 @@ test('a search that finds nothing says so, instead of calling the vault empty', 
       : route.fallback());
   await page.getByPlaceholder(/Search recipes/).fill('gibtsnicht');
   await expect(page.getByText('No results found')).toBeVisible();
-  await expect(page.getByText('The vault is empty')).toHaveCount(0);
+  await expect(page.getByText('No recipes yet')).toHaveCount(0);
   expect(queries.length).toBeGreaterThan(0);
 });
 

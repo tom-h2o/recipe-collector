@@ -140,7 +140,7 @@ test.describe('signing in with a password', () => {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await expect(vault(page)).toBeVisible();
-    await expect(page.getByText('The vault is empty')).toHaveCount(0);
+    await expect(page.getByText('No recipes yet')).toHaveCount(0);
     expect(listRequests).toEqual(['Bearer password-token']);
   });
 

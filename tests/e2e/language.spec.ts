@@ -19,12 +19,12 @@ test.describe('on a German device', () => {
     await expect(page.getByText('Sign In', { exact: true })).toHaveCount(0);
   });
 
-  test('the tabs keep Vault and Inbox, and the planner is the Plan', async ({ page }) => {
+  test('the tabs are Rezepte, Plan, Einkauf and Inbox', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await installMockBackend(page);
     await page.goto('/');
     const nav = page.getByRole('banner');
-    await expect(nav.getByRole('button', { name: /Vault/ })).toBeVisible();
+    await expect(nav.getByRole('button', { name: /^Rezepte/ })).toBeVisible();
     await expect(nav.getByRole('button', { name: /^Plan/ })).toBeVisible();
     await expect(nav.getByRole('button', { name: /Einkauf/ })).toBeVisible();
     await expect(nav.getByRole('button', { name: /Inbox/ })).toBeVisible();

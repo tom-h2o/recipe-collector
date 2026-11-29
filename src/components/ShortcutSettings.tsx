@@ -86,7 +86,7 @@ export function ShortcutSettings({ open, isAdmin = false }: { open: boolean; isA
         {status === null && !error && <p className="text-xs text-zinc-500">{t('Checking…')}</p>}
         {status && !status.hasKey && (
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-zinc-700 dark:text-zinc-300">{t('No key yet. The Shortcuts need one to send recipes to your vault.')}</p>
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">{t('No key yet. The Shortcuts need one to send recipes to your account.')}</p>
             <Button type="button" onClick={() => void create()} disabled={busy} className="shrink-0 rounded-full">
               <KeyRound className="w-4 h-4 mr-1" /> {t('Create key')}
             </Button>
@@ -135,7 +135,7 @@ export function ShortcutSettings({ open, isAdmin = false }: { open: boolean; isA
               </Button>
             </div>
             <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80">
-              {t('Anyone with this key can add recipes to your vault (nothing else). If it gets out, make a new one.')}
+              {t('Anyone with this key can add recipes to your account (nothing else). If it gets out, make a new one.')}
             </p>
           </div>
         )}

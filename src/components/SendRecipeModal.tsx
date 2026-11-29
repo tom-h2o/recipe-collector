@@ -120,7 +120,7 @@ export function SendRecipeModal({ recipe, contacts, isOpen, onClose, onSend }: P
           )}
 
           <p className="text-xs text-zinc-400 dark:text-zinc-500">
-            {t('The recipient will see this recipe in their inbox and can choose to add it to their vault.')}
+            {t('The recipient will see this recipe in their inbox and can choose to add it to their recipes.')}
           </p>
 
           <div className="flex gap-2">

@@ -102,10 +102,10 @@ test.describe('the Inbox', () => {
 
     await expect(page.getByText('Omas Apfelkuchen')).toBeVisible();
     await expect(page.getByText('anna@example.com')).toBeVisible();
-    await page.getByRole('button', { name: 'Add to vault' }).click();
+    await page.getByRole('button', { name: 'Add to my recipes' }).click();
 
     await expect.poll(() => sent.share).toEqual([{ action: 'accept', shareId: SHARE.id }]);
-    await expect(page.getByText('"Omas Apfelkuchen" added to your vault!')).toBeVisible();
+    await expect(page.getByText('"Omas Apfelkuchen" added to your recipes!')).toBeVisible();
     await expect(page.getByText('Your inbox is empty')).toBeVisible();
     // The tab's badge follows.
     await expect(page.getByRole('button', { name: /^Inbox/ })).toHaveText(/^Inbox$/);
@@ -126,7 +126,7 @@ test.describe('the Inbox', () => {
       route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'This recipe is no longer available.' }) }));
     await openInbox(page);
 
-    await page.getByRole('button', { name: 'Add to vault' }).click();
+    await page.getByRole('button', { name: 'Add to my recipes' }).click();
     await expect(page.getByText('This recipe is no longer available.')).toBeVisible();
     await expect(page.getByText('Omas Apfelkuchen')).toBeVisible();
   });
@@ -159,13 +159,13 @@ test.describe('the Inbox', () => {
     expect(state.links).toEqual([]);
   });
 
-  test('has no "Back to Vault" link: the Vault tab is the way back', async ({ page }) => {
+  test('has no "Back to Vault" link: the first tab is the way back', async ({ page }) => {
     await installPeople(page);
     await openInbox(page);
     await expect(page.getByText('Back to Vault')).toHaveCount(0);
     await expect(page.getByTitle('Back to Vault')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Add to vault' }).click();
+    await page.getByRole('button', { name: 'Add to my recipes' }).click();
     await expect(page.getByText('Your inbox is empty')).toBeVisible();
     await expect(page.getByText('Back to Vault')).toHaveCount(0);
   });

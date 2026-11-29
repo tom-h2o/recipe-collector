@@ -232,7 +232,7 @@ export function AuthGate({ children }: Props) {
               </h1>
             </div>
             <p className="font-sans text-xs uppercase tracking-[0.15em] text-sk-on-surface-variant dark:text-muted-foreground">
-              {t('Your Curated Recipe Vault')}
+              {t('Your recipes, in one place')}
             </p>
             <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground mt-2">
               {t('Sign in to access your recipes')}

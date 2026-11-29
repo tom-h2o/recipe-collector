@@ -114,7 +114,7 @@ export function AboutPage({ signUpHref = '/' }: Props) {
         <section className="text-center space-y-6 bg-sk-surface-low dark:bg-card rounded-3xl p-10 sm:p-14">
           {signupOpen ? (
             <>
-              <h2 className="font-serif text-2xl sm:text-3xl font-normal">{t('Start your own vault')}</h2>
+              <h2 className="font-serif text-2xl sm:text-3xl font-normal">{t('Start your own Speisekammer')}</h2>
               <p className="text-sk-on-surface-variant dark:text-muted-foreground max-w-xl mx-auto leading-relaxed">
                 {t('Making an account takes a moment, and the first recipe takes about as long as pasting a link.')}
               </p>
