@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, KeyRound, Sun, Moon } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Sun, Moon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,8 +21,8 @@ type PasswordStep = 'signin' | 'forgot' | 'reset';
 
 export function AuthGate({ children }: Props) {
   const {
-    user, loading, isPasswordRecovery, isInvite,
-    signInWithEmail, signInWithPassword, signUpWithPassword,
+    user, loading, isPasswordRecovery, isInvite, pendingLink, linkExpired,
+    redeemLink, signInWithEmail, signInWithPassword, signUpWithPassword,
     sendPasswordReset, updatePassword, resendConfirmation,
   } = useAuth();
   const { isDark, toggle: toggleDark } = useDarkMode();
@@ -112,9 +112,30 @@ export function AuthGate({ children }: Props) {
     setIsSubmitting(true);
     setRecoveryError(null);
     try {
+      // A link from the email is redeemed only now, with the password already
+      // typed and long enough: the token is single use, and nothing that merely
+      // opens the page (a mail program checking links) may spend it.
+      if (pendingLink) {
+        if (newPassword.length < 8) { setRecoveryError(msg('Password must be at least 8 characters.')); return; }
+        const redeemed = await redeemLink();
+        if (redeemed.error) { setRecoveryError(redeemed.error); return; }
+      }
       const { error } = await updatePassword(newPassword);
       if (error) { setRecoveryError(error); return; }
       toast.success(isInvite ? t('Password set. Welcome to Speisekammer!') : t('Password updated! You are now signed in.'));
+    } catch (err) {
+      setRecoveryError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleRedeemLink() {
+    setIsSubmitting(true);
+    setRecoveryError(null);
+    try {
+      const { error } = await redeemLink();
+      if (error) setRecoveryError(error);
     } catch (err) {
       setRecoveryError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
     } finally {
@@ -146,23 +167,64 @@ export function AuthGate({ children }: Props) {
     );
   }
 
-  // Password recovery mode: the person opened the reset link from the email.
-  // Only with a session; an expired link signs nobody in, and the sign-in
-  // screen is the right place then.
-  if (isPasswordRecovery && user) {
+  // A sign-in or address-change link from the email: one button, because the
+  // link's token is spent only on a person's press (see recoveryLink.ts).
+  if (pendingLink && (pendingLink.type === 'email' || pendingLink.type === 'email_change')) {
+    const changing = pendingLink.type === 'email_change';
+    return (
+      <div className="min-h-screen bg-sk-surface dark:bg-background flex items-center justify-center p-6">
+        <div className="w-full max-w-sm space-y-8 text-center">
+          <div className="space-y-3">
+            <div className="flex justify-center">
+              <SpeisekammerLogo size={48} />
+            </div>
+            <h1 className="font-serif text-3xl font-normal text-sk-on-surface dark:text-foreground">
+              {changing ? t('Confirm your new email address') : t('Sign in to Speisekammer')}
+            </h1>
+            <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground">
+              {changing ? t('One tap confirms the new address for your account.') : t('One tap and you are in.')}
+            </p>
+          </div>
+          {recoveryError && (
+            <div role="alert" className="p-3 bg-destructive/8 border border-destructive/20 rounded-xl text-sm text-destructive text-left">
+              {translateMessage(recoveryError)}
+            </div>
+          )}
+          <Button
+            type="button"
+            onClick={handleRedeemLink}
+            disabled={isSubmitting}
+            className="w-full h-11 bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-semibold rounded-xl"
+          >
+            {isSubmitting ? t('One moment…') : changing ? t('Confirm new address') : t('Sign in')}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // Choosing a password: from an invitation or reset link of ours that is
+  // still to be redeemed (no session yet), or from one of Supabase's own
+  // links, which arrive already signed in. An expired link signs nobody in,
+  // and the sign-in screen is the right place then.
+  const choosingPassword = pendingLink?.type === 'invite' || pendingLink?.type === 'recovery' || (isPasswordRecovery && user);
+  if (choosingPassword) {
     return (
       <div className="min-h-screen bg-sk-surface dark:bg-background flex items-center justify-center p-6">
         <div className="w-full max-w-sm space-y-8">
           <div className="text-center space-y-3">
-            <div className="flex items-center justify-center gap-3">
-              <KeyRound className="w-9 h-9 text-sk-primary dark:text-primary" />
-              <h1 className="font-serif text-3xl font-normal text-sk-on-surface dark:text-foreground">
-                {isInvite ? t('Welcome to Speisekammer') : t('Set New Password')}
-              </h1>
+            {/* The jar, as on the sign-in screen. A key stood here as a symbol
+                for "password", and read as the old key logo: for an invited
+                person this is the first screen of the app. */}
+            <div className="flex justify-center">
+              <SpeisekammerLogo size={48} />
             </div>
+            <h1 className="font-serif text-3xl font-normal text-sk-on-surface dark:text-foreground">
+              {isInvite ? t('Welcome to Speisekammer') : t('Set New Password')}
+            </h1>
             <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground">
               {isInvite
-                ? t('Your invitation worked. Choose a password, so you can sign in again later.')
+                ? t('Choose a password, so you can sign in again later.')
                 : t('Choose a new password for your account.')}
             </p>
           </div>
@@ -252,6 +314,18 @@ export function AuthGate({ children }: Props) {
               </p>
             )}
           </div>
+
+          {/* A link from an email that no longer works. It used to land here
+              without a word, which looked like the invitation had led to the
+              wrong page. */}
+          {linkExpired && (
+            <div role="alert" className="mb-6 p-3 bg-sk-surface-low dark:bg-secondary border border-sk-outline/20 rounded-xl text-sm text-sk-on-surface dark:text-foreground">
+              <p className="font-semibold">{t('This link no longer works')}</p>
+              <p className="mt-1 text-sk-on-surface-variant dark:text-muted-foreground">
+                {t('It was already used, or it has expired. If you have an account, ask for a new link under “Magic Link”. If you were invited, ask the person who invited you to send the invitation again.')}
+              </p>
+            </div>
+          )}
 
           {/* Mode toggle */}
           <div className="flex bg-sk-surface-low rounded-full p-1 gap-1 mb-8">

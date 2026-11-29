@@ -61,7 +61,7 @@ export const shortcutUrlSchema = z.object({
     }
     return link;
   }),
-  /** photos: "Speisekammer Foto" (0071). safari: "Speisekammer Web", pages and links (0072). */
+  /** photos: "In die Speisekammer (Foto)" (0071). safari: "In die Speisekammer (Link)", pages and links (0072). */
   kind: z.enum(['photos', 'safari']).default('photos'),
 }).strict();
 

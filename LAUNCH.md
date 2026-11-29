@@ -68,9 +68,9 @@ records.
 - [ ] iPhone Shortcuts: both hold the old address in their *Get Contents of
       URL* step. Open the app on the new address, Settings → General → iPhone
       Shortcuts shows the address to use, and change it in both.
-- [ ] The app now calls them **Speisekammer Foto** and **Speisekammer Web**,
-      with the Photos menu labelled "1 Rezept · 1 recipe" / "1 pro Bild ·
-      1 per picture" and the key question "Speisekammer: Schlüssel · key".
+- [ ] The app now calls them **In die Speisekammer (Foto)** and **In die Speisekammer (Link)**,
+      with the Photos menu labelled "1 Rezept" / "1 Rezept pro
+      Bild" and the key question "Dein Speisekammer-Schlüssel".
       Rename the two Shortcuts on the iPhone to match, or the app names a
       Shortcut the phone does not show.
 - [ ] After either change: share both again with *Copy iCloud Link* and paste
@@ -133,6 +133,17 @@ later is only a change of the SMTP fields.
 **Either way**
 
 - [ ] Supabase → Authentication → **Rate Limits**: emails per hour to 30.
+- [ ] **After the app with the new link handling is deployed**, store the
+      templates again (the command above). Their links now go to the app
+      (`https://<app>/#token_hash=…`), which redeems them when the person
+      presses the button; Supabase's own links were used up by whatever opened
+      them first (a web.de invitation, 2026-11-29). In this order: stored
+      before the deploy, the links would open an app that does not know them.
+- [ ] Then invite a second address of your own at the provider the invited
+      person uses, and check: the email arrives (inbox or spam), the link
+      opens "Welcome to Speisekammer" with the password field, and choosing a
+      password signs you in. Open the link a second time afterwards: it must
+      say that the link no longer works.
 - [x] Email links are valid for 24 hours (**Sign In / Providers → Email →
       Email OTP Expiration**: 86400 seconds; it was one hour, too short for
       an invitation read in the evening) and passwords need 8 characters at
@@ -155,9 +166,6 @@ later is only a change of the SMTP fields.
       project. After a change to a template, run the command again.
       Stored in the live project on 2026-11-29 and read back; no real email
       was triggered then, so send yourself a magic link to see one.
-- [ ] The logo in the emails is loaded from `<Site URL>/icon-192.png`, so it
-      shows only once Site URL (section 3) is the app's address.
-
 ## 5. Run-through with a second account (about 15 minutes, on an iPhone)
 
 Use an address that is not the admin's.
@@ -196,7 +204,7 @@ Use an address that is not the admin's.
       sitting on the keyboard, the results fit the screen, and a recipe last
       read in another language is listed in that language.
 - [ ] Settings → General → iPhone Shortcuts: make a key, tap **Add to
-      Shortcuts** for both (Speisekammer Foto, Speisekammer Web), paste the
+      Shortcuts** for both (In die Speisekammer (Foto), In die Speisekammer (Link)), paste the
       key when asked, send a photo from Photos and a page from Safari. The
       banner above the recipes announces them. The Safari one needs iOS Settings →
       Apps → Shortcuts → Advanced → *Allow Running Scripts* once.

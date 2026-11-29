@@ -15,8 +15,20 @@ const account: Record<string, string> = {
   'Password updated! You are now signed in.': 'Passwort geändert! Du bist jetzt angemeldet.',
   'Welcome to Speisekammer': 'Willkommen bei Speisekammer',
   'Set New Password': 'Neues Passwort festlegen',
-  'Your invitation worked. Choose a password, so you can sign in again later.':
-    'Deine Einladung hat funktioniert. Wähle ein Passwort, damit du dich später wieder anmelden kannst.',
+  'Choose a password, so you can sign in again later.':
+    'Wähle ein Passwort, damit du dich später wieder anmelden kannst.',
+  'Password must be at least 8 characters.': 'Das Passwort braucht mindestens 8 Zeichen.',
+  'This link no longer works: it was already used, or it has expired.':
+    'Dieser Link funktioniert nicht mehr: Er wurde schon benutzt oder ist abgelaufen.',
+  'This link no longer works': 'Dieser Link funktioniert nicht mehr',
+  'It was already used, or it has expired. If you have an account, ask for a new link under “Magic Link”. If you were invited, ask the person who invited you to send the invitation again.':
+    'Er wurde schon benutzt oder ist abgelaufen. Wenn du ein Konto hast, fordere unter „Magic Link“ einen neuen an. Wenn du eingeladen wurdest, bitte die Person, die dich eingeladen hat, die Einladung noch einmal zu schicken.',
+  'Sign in to Speisekammer': 'Bei Speisekammer anmelden',
+  'One tap and you are in.': 'Ein Tipp, und du bist drin.',
+  'Confirm your new email address': 'Neue E-Mail-Adresse bestätigen',
+  'One tap confirms the new address for your account.': 'Ein Tipp bestätigt die neue Adresse für dein Konto.',
+  'Confirm new address': 'Neue Adresse bestätigen',
+  'One moment…': 'Einen Moment…',
   'Choose a new password for your account.': 'Wähle ein neues Passwort für dein Konto.',
   'New password': 'Neues Passwort',
   'Min. 8 characters': 'Mind. 8 Zeichen',
@@ -265,8 +277,8 @@ const account: Record<string, string> = {
     'Tippe in der App <b>Kurzbefehle</b> auf <b>+</b> und nenne den Kurzbefehl <b>{name}</b>.',
   'Open its details (ⓘ), turn on <b>Show in Share Sheet</b>, and let it receive <b>Images</b> only.':
     'Öffne seine Details (ⓘ), schalte <b>Im Share-Sheet anzeigen</b> ein und lass ihn nur <b>Bilder</b> empfangen.',
-  'Add <b>Count</b> (items in Shortcut Input), then <b>If</b> Count is greater than 1: <b>Choose from Menu</b> with “1 Rezept · 1 recipe” → <b>Text</b> <code>single</code>, and “1 pro Bild · 1 per picture” → <b>Text</b> <code>each</code>. Otherwise: <b>Text</b> <code>single</code>. After the If, add <b>Set Variable</b> <i>Mode</i> to the If Result.':
-    'Füge <b>Anzahl</b> hinzu (Objekte in der Kurzbefehleingabe), dann <b>Wenn</b> Anzahl größer als 1 ist: <b>Aus Menü auswählen</b> mit „1 Rezept · 1 recipe“ → <b>Text</b> <code>single</code> und „1 pro Bild · 1 per picture“ → <b>Text</b> <code>each</code>. Sonst: <b>Text</b> <code>single</code>. Füge nach dem Wenn <b>Variable festlegen</b> hinzu: <i>Mode</i> auf das Wenn-Ergebnis.',
+  'Add <b>Count</b> (items in Shortcut Input), then <b>If</b> Count is greater than 1: <b>Choose from Menu</b> with “1 Rezept” → <b>Text</b> <code>single</code>, and “1 Rezept pro Bild” → <b>Text</b> <code>each</code>. Otherwise: <b>Text</b> <code>single</code>. After the If, add <b>Set Variable</b> <i>Mode</i> to the If Result.':
+    'Füge <b>Anzahl</b> hinzu (Objekte in der Kurzbefehleingabe), dann <b>Wenn</b> Anzahl größer als 1 ist: <b>Aus Menü auswählen</b> mit „1 Rezept“ → <b>Text</b> <code>single</code> und „1 Rezept pro Bild“ → <b>Text</b> <code>each</code>. Sonst: <b>Text</b> <code>single</code>. Füge nach dem Wenn <b>Variable festlegen</b> hinzu: <i>Mode</i> auf das Wenn-Ergebnis.',
   'Add <b>Repeat with Each</b> item in Shortcut Input, and inside it: <b>Resize Image</b> to width 1280 (height automatic), <b>Convert Image</b> to JPEG (quality about 70%, keep metadata on), <b>Base64 Encode</b> with Line Breaks set to <b>None</b>.':
     'Füge <b>Wiederholen mit jedem</b> Objekt in der Kurzbefehleingabe hinzu und darin: <b>Bildgröße ändern</b> auf Breite 1280 (Höhe automatisch), <b>Bild konvertieren</b> in JPEG (Qualität etwa 70 %, Metadaten beibehalten an), <b>Base64-codieren</b> mit Zeilenumbrüche auf <b>Ohne</b>.',
   'After the repeat, add <b>Get Contents of URL</b> with the address above, Method <b>POST</b>, a header <code>X-Speisekammer-Key</code> with your key, and Request Body <b>JSON</b> with <code>images</code> = Repeat Results and <code>mode</code> = <i>Mode</i>.':
@@ -300,8 +312,8 @@ const account: Record<string, string> = {
   'Add to Shortcuts': 'Zu Kurzbefehle hinzufügen',
   'Opens the Shortcuts app with <b>{name}</b>. When it asks for the key, paste the one from above.':
     'Öffnet die App Kurzbefehle mit <b>{name}</b>. Wenn sie nach dem Schlüssel fragt, füg den von oben ein.',
-  'Build the Shortcut once with the steps below, with your key in a <b>Text</b> action at the top and that Text used in the header. Then <b>ⓘ</b> → <b>Setup</b> → <b>Add New Question</b> and pick that Text action, so each person is asked for their own key (Apple clears yours when you share). As the question, write “Speisekammer: Schlüssel · key”, which reads in German and English. Then <b>Share</b> → <b>Copy iCloud Link</b> and paste it here. It is saved at once, and everyone gets the Add to Shortcuts button.':
-    'Bau den Kurzbefehl einmal nach den Schritten unten, mit deinem Schlüssel in einer <b>Text</b>-Aktion ganz oben und diesem Text im Header. Dann <b>ⓘ</b> → <b>Konfiguration</b> → <b>Neue Frage hinzufügen</b> und diese Text-Aktion wählen, damit jede Person nach ihrem eigenen Schlüssel gefragt wird (Apple entfernt deinen beim Teilen). Schreib als Frage „Speisekammer: Schlüssel · key“, das liest sich auf Deutsch und Englisch. Dann <b>Teilen</b> → <b>iCloud-Link kopieren</b> und hier einfügen. Er wird sofort gespeichert, und alle bekommen die Taste „Zu Kurzbefehle hinzufügen“.',
+  'Build the Shortcut once with the steps below, with your key in a <b>Text</b> action at the top and that Text used in the header. Then <b>ⓘ</b> → <b>Setup</b> → <b>Add New Question</b> and pick that Text action, so each person is asked for their own key (Apple clears yours when you share). As the question, write “Dein Speisekammer-Schlüssel”. Then <b>Share</b> → <b>Copy iCloud Link</b> and paste it here. It is saved at once, and everyone gets the Add to Shortcuts button.':
+    'Bau den Kurzbefehl einmal nach den Schritten unten, mit deinem Schlüssel in einer <b>Text</b>-Aktion ganz oben und diesem Text im Header. Dann <b>ⓘ</b> → <b>Konfiguration</b> → <b>Neue Frage hinzufügen</b> und diese Text-Aktion wählen, damit jede Person nach ihrem eigenen Schlüssel gefragt wird (Apple entfernt deinen beim Teilen). Schreib als Frage „Dein Speisekammer-Schlüssel“. Dann <b>Teilen</b> → <b>iCloud-Link kopieren</b> und hier einfügen. Er wird sofort gespeichert, und alle bekommen die Taste „Zu Kurzbefehle hinzufügen“.',
   'Remove link': 'Link entfernen',
   'Save link': 'Link speichern',
   'Saved. Everyone sees Add to Shortcuts for this one.': 'Gespeichert. Alle sehen dafür jetzt „Zu Kurzbefehle hinzufügen“.',
