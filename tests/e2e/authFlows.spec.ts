@@ -34,6 +34,8 @@ interface Behaviour {
   signUpNeedsConfirmation?: boolean;
   /** What a password update answers. */
   updatePassword?: 'ok' | 'same-password';
+  /** What redeeming a link from one of our emails answers. */
+  verify?: 'ok' | 'expired';
 }
 
 const sessionFor = (accessToken: string) => ({
@@ -73,6 +75,11 @@ async function signedOut(page: Page, behaviour: Behaviour = {}, startAt = '/') {
         ? json(sessionFor('signup-token'))
         : json({ ...MOCK_USER, email: EMAIL, confirmation_sent_at: new Date().toISOString() });
     }
+    if (path === '/verify' && request.method() === 'POST') {
+      return behaviour.verify === 'expired'
+        ? route.fulfill(gotrueError(403, 'otp_expired', 'Email link is invalid or has expired'))
+        : json(sessionFor('link-token'));
+    }
     if (path === '/user' && request.method() === 'PUT') {
       if (behaviour.updatePassword === 'same-password') {
         return route.fulfill(gotrueError(422, 'same_password', 'New password should be different from the old password.'));
@@ -99,7 +106,7 @@ async function signedOut(page: Page, behaviour: Behaviour = {}, startAt = '/') {
 }
 
 /** The access tokens this file's sign-ins hand out. */
-const SESSION_TOKENS = ['password-token', 'signup-token', 'recovery-token', 'invite-token'];
+const SESSION_TOKENS = ['password-token', 'signup-token', 'recovery-token', 'invite-token', 'link-token'];
 
 const vault = (page: Page) => page.getByText('Classic Margherita Pizza');
 const signInScreen = (page: Page) => page.getByText('Sign in to access your recipes');
@@ -292,6 +299,98 @@ test.describe('a forgotten password', () => {
     await expect(page.getByRole('alert')).toContainText('New password should be different');
     await expect(page.getByRole('heading', { name: 'Set New Password' })).toBeVisible();
     await expect(vault(page)).toHaveCount(0);
+  });
+});
+
+/**
+ * The links in our own email templates carry a token for the app to redeem
+ * (`/#token_hash=…&type=…`), not a finished session. Supabase's default link
+ * was redeemed by whatever fetched it first: an invitation to a web.de address
+ * was opened twice within two seconds, and the person found the sign-in page.
+ */
+test.describe('a link from one of our emails', () => {
+  const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c';
+  const verifyCalls = (calls: AuthCall[]) => calls.filter((c) => c.path === '/verify');
+
+  test('an invitation: opening the page spends nothing, choosing a password redeems it', async ({ page }) => {
+    const calls = await signedOut(page, {}, `/#token_hash=${TOKEN}&type=invite`);
+
+    await expect(page.getByRole('heading', { name: 'Welcome to Speisekammer' })).toBeVisible();
+    await expect(vault(page)).toHaveCount(0);
+    // What a program that only opens the link gets: the page, and no redemption.
+    await page.waitForTimeout(800);
+    expect(verifyCalls(calls)).toHaveLength(0);
+    // The token is single use: it does not stay in the address.
+    expect(page.url()).not.toContain('token_hash');
+
+    await page.getByLabel('New password').fill('my first password');
+    await page.getByRole('button', { name: 'Set password' }).click();
+
+    await expect(vault(page)).toBeVisible();
+    expect(verifyCalls(calls)).toHaveLength(1);
+    expect(verifyCalls(calls)[0].body).toMatchObject({ token_hash: TOKEN, type: 'invite' });
+    const update = calls.find((c) => c.path === '/user' && c.method === 'PUT');
+    expect(update?.body).toMatchObject({ password: 'my first password' });
+    // Redeemed before the password was set, not after.
+    expect(calls.findIndex((c) => c.path === '/verify')).toBeLessThan(calls.findIndex((c) => c.path === '/user' && c.method === 'PUT'));
+  });
+
+  test('a password that is too short is refused before the link is spent', async ({ page }) => {
+    const calls = await signedOut(page, {}, `/#token_hash=${TOKEN}&type=invite`);
+    const field = page.getByLabel('New password');
+    await field.fill('short');
+    // Past the browser's own length check, as an older browser would be.
+    await field.evaluate((el) => el.removeAttribute('minlength'));
+    await page.getByRole('button', { name: 'Set password' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('at least 8 characters');
+    expect(verifyCalls(calls)).toHaveLength(0);
+  });
+
+  test('a password reset: the same, worded as a new password', async ({ page }) => {
+    const calls = await signedOut(page, {}, `/#token_hash=${TOKEN}&type=recovery`);
+    await expect(page.getByRole('heading', { name: 'Set New Password' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(verifyCalls(calls)).toHaveLength(0);
+
+    await page.getByLabel('New password').fill('a new long password');
+    await page.getByRole('button', { name: 'Set new password' }).click();
+
+    await expect(vault(page)).toBeVisible();
+    expect(verifyCalls(calls)[0].body).toMatchObject({ token_hash: TOKEN, type: 'recovery' });
+  });
+
+  test('a sign-in link: one button, and only the button signs in', async ({ page }) => {
+    const calls = await signedOut(page, {}, `/#token_hash=${TOKEN}&type=email`);
+    await expect(page.getByRole('heading', { name: 'Sign in to Speisekammer' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(verifyCalls(calls)).toHaveLength(0);
+
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(vault(page)).toBeVisible();
+    expect(verifyCalls(calls)[0].body).toMatchObject({ token_hash: TOKEN, type: 'email' });
+  });
+
+  test('a used or expired link says so on the sign-in screen', async ({ page }) => {
+    await signedOut(page, { verify: 'expired' }, `/#token_hash=${TOKEN}&type=invite`);
+    await page.getByLabel('New password').fill('my first password');
+    await page.getByRole('button', { name: 'Set password' }).click();
+
+    await expect(signInScreen(page)).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('This link no longer works');
+    await expect(vault(page)).toHaveCount(0);
+  });
+
+  test("Supabase's own redirect for a dead link says so too, instead of a bare sign-in screen", async ({ page }) => {
+    await signedOut(page, {}, '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+    await expect(signInScreen(page)).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('This link no longer works');
+  });
+
+  test('something that is not a token is not treated as a link', async ({ page }) => {
+    await signedOut(page, {}, '/#token_hash=<script>&type=invite');
+    await expect(signInScreen(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to Speisekammer' })).toHaveCount(0);
   });
 });
 

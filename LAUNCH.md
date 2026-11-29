@@ -133,6 +133,17 @@ later is only a change of the SMTP fields.
 **Either way**
 
 - [ ] Supabase → Authentication → **Rate Limits**: emails per hour to 30.
+- [ ] **After the app with the new link handling is deployed**, store the
+      templates again (the command above). Their links now go to the app
+      (`https://<app>/#token_hash=…`), which redeems them when the person
+      presses the button; Supabase's own links were used up by whatever opened
+      them first (a web.de invitation, 2026-11-29). In this order: stored
+      before the deploy, the links would open an app that does not know them.
+- [ ] Then invite a second address of your own at the provider the invited
+      person uses, and check: the email arrives (inbox or spam), the link
+      opens "Welcome to Speisekammer" with the password field, and choosing a
+      password signs you in. Open the link a second time afterwards: it must
+      say that the link no longer works.
 - [x] Email links are valid for 24 hours (**Sign In / Providers → Email →
       Email OTP Expiration**: 86400 seconds; it was one hour, too short for
       an invitation read in the evening) and passwords need 8 characters at

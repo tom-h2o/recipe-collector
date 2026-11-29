@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { isInviteHash, isRecoveryHash } from './recoveryLink'
+import { isExpiredLinkHash, isInviteHash, isRecoveryHash, readEmailLink, type EmailLink } from './recoveryLink'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -16,6 +16,22 @@ export const openedFromRecoveryLink = typeof window !== 'undefined' && isRecover
 
 /** Whether this page was opened from an invitation email. Same timing. */
 export const openedFromInviteLink = typeof window !== 'undefined' && isInviteHash(window.location.hash)
+
+/**
+ * A link from one of our emails, waiting to be redeemed by the person (see
+ * recoveryLink.ts). Taken out of the address at once: it is single use, and
+ * nothing later (a reload, a copied address, an error report) should carry it.
+ * If the page is reloaded before it was used, the link in the email still works.
+ */
+export const emailLink: EmailLink | null = typeof window !== 'undefined'
+  ? readEmailLink(window.location.hash, window.location.search)
+  : null
+if (emailLink) {
+  try { window.history.replaceState(null, '', window.location.pathname) } catch { /* the address stays */ }
+}
+
+/** Supabase redirected here because a link was already used or has expired. */
+export const openedFromExpiredLink = typeof window !== 'undefined' && isExpiredLinkHash(window.location.hash)
 
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',

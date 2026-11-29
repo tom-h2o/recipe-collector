@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { openedFromInviteLink, openedFromRecoveryLink, supabase } from '@/lib/supabase';
+import { emailLink, openedFromExpiredLink, openedFromInviteLink, openedFromRecoveryLink, supabase } from '@/lib/supabase';
+import type { EmailLink } from '@/lib/recoveryLink';
 import { describeClosedSignup, isSignupOpen } from '@/lib/signupOpen';
 import { clearPrivateCaches } from '@/lib/clearPrivateCaches';
 import { msg } from '@/i18n';
@@ -11,7 +12,11 @@ export function useAuth() {
   // From the link itself, not only the event: see src/lib/recoveryLink.ts.
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(openedFromRecoveryLink || openedFromInviteLink);
   // An invited person has no password yet; the same form, worded as a welcome.
-  const isInvite = openedFromInviteLink;
+  const [isInvite, setIsInvite] = useState(openedFromInviteLink || emailLink?.type === 'invite');
+  // A link from one of our emails that the person has not redeemed yet.
+  const [pendingLink, setPendingLink] = useState<EmailLink | null>(emailLink);
+  // A link that was used up or has expired: said on the sign-in screen.
+  const [linkExpired, setLinkExpired] = useState(openedFromExpiredLink);
 
   useEffect(() => {
     // onAuthStateChange is the single source of truth for initial state.
@@ -83,6 +88,31 @@ export function useAuth() {
     return { error: null };
   }
 
+  /**
+   * Redeems the link from the email: only now, on the person's own press, is
+   * the single-use token spent (see recoveryLink.ts). An invitation or a reset
+   * goes on to the set-password form, which the caller is already showing.
+   */
+  async function redeemLink(): Promise<{ error: string | null }> {
+    if (!pendingLink) return { error: null };
+    const { tokenHash, type } = pendingLink;
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    if (error) {
+      // Whatever the reason, this link will not work again.
+      setPendingLink(null);
+      setIsPasswordRecovery(false);
+      setLinkExpired(true);
+      return { error: msg('This link no longer works: it was already used, or it has expired.') };
+    }
+    if (type === 'invite' || type === 'recovery') {
+      setIsInvite(type === 'invite');
+      setIsPasswordRecovery(true);
+    }
+    setPendingLink(null);
+    setLinkExpired(false);
+    return { error: null };
+  }
+
   async function resendConfirmation(email: string): Promise<{ error: string | null }> {
     const { error } = await supabase.auth.resend({ type: 'signup', email });
     if (error) return { error: error.message };
@@ -95,8 +125,8 @@ export function useAuth() {
   }
 
   return {
-    user, loading, isPasswordRecovery, isInvite,
-    signInWithEmail, signInWithPassword, signUpWithPassword,
+    user, loading, isPasswordRecovery, isInvite, pendingLink, linkExpired,
+    redeemLink, signInWithEmail, signInWithPassword, signUpWithPassword,
     sendPasswordReset, updatePassword, resendConfirmation, signOut,
   };
 }

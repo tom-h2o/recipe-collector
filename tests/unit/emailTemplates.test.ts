@@ -25,8 +25,15 @@ describe('the sign-in email templates', () => {
       expect(html).toContain('{{ .Token }}');
       expect(html).not.toContain('{{ .ConfirmationURL }}');
     } else {
-      // The button, and the address written out for when the button fails.
-      expect(html.match(/\{\{ \.ConfirmationURL \}\}/g)!.length).toBeGreaterThanOrEqual(3);
+      // The link goes to the app with a token for it to redeem, never to
+      // Supabase's own address: that one is redeemed by whatever fetches it
+      // first (src/lib/recoveryLink.ts). The button, and the address written
+      // out for when the button fails.
+      expect(html).not.toContain('{{ .ConfirmationURL }}');
+      const links = html.match(/\{\{ \.SiteURL \}\}\/#token_hash=\{\{ \.TokenHash \}\}&amp;type=(\w+)/g) ?? [];
+      expect(links.length).toBeGreaterThanOrEqual(3);
+      const type = { invite: 'invite', confirmation: 'email', magic_link: 'email', recovery: 'recovery', email_change: 'email_change' }[name];
+      for (const link of links) expect(link.endsWith(`type=${type}`), link).toBe(true);
     }
     expect(html).toContain('lang="de"');
     expect(html).toContain('lang="en"');

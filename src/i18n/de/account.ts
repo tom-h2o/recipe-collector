@@ -15,8 +15,20 @@ const account: Record<string, string> = {
   'Password updated! You are now signed in.': 'Passwort geändert! Du bist jetzt angemeldet.',
   'Welcome to Speisekammer': 'Willkommen bei Speisekammer',
   'Set New Password': 'Neues Passwort festlegen',
-  'Your invitation worked. Choose a password, so you can sign in again later.':
-    'Deine Einladung hat funktioniert. Wähle ein Passwort, damit du dich später wieder anmelden kannst.',
+  'Choose a password, so you can sign in again later.':
+    'Wähle ein Passwort, damit du dich später wieder anmelden kannst.',
+  'Password must be at least 8 characters.': 'Das Passwort braucht mindestens 8 Zeichen.',
+  'This link no longer works: it was already used, or it has expired.':
+    'Dieser Link funktioniert nicht mehr: Er wurde schon benutzt oder ist abgelaufen.',
+  'This link no longer works': 'Dieser Link funktioniert nicht mehr',
+  'It was already used, or it has expired. If you have an account, ask for a new link under “Magic Link”. If you were invited, ask the person who invited you to send the invitation again.':
+    'Er wurde schon benutzt oder ist abgelaufen. Wenn du ein Konto hast, fordere unter „Magic Link“ einen neuen an. Wenn du eingeladen wurdest, bitte die Person, die dich eingeladen hat, die Einladung noch einmal zu schicken.',
+  'Sign in to Speisekammer': 'Bei Speisekammer anmelden',
+  'One tap and you are in.': 'Ein Tipp, und du bist drin.',
+  'Confirm your new email address': 'Neue E-Mail-Adresse bestätigen',
+  'One tap confirms the new address for your account.': 'Ein Tipp bestätigt die neue Adresse für dein Konto.',
+  'Confirm new address': 'Neue Adresse bestätigen',
+  'One moment…': 'Einen Moment…',
   'Choose a new password for your account.': 'Wähle ein neues Passwort für dein Konto.',
   'New password': 'Neues Passwort',
   'Min. 8 characters': 'Mind. 8 Zeichen',
