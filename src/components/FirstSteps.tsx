@@ -17,8 +17,9 @@ interface Props {
 
 /**
  * "First steps": what a newly invited person needs to be told once, in the
- * order they need it. Put the app on the Home Screen, add a first recipe, set
- * up the two iPhone Shortcuts, and where cooking, planning and shopping are.
+ * order they need it. Put the app on the Home Screen, set up the two iPhone
+ * Shortcuts, and where cooking, planning and shopping are; adding a recipe is
+ * the button it ends on.
  *
  * It is a page of the app rather than a PDF or a video because it is read on
  * the phone the steps are done on: its buttons open the add form and the
@@ -37,7 +38,7 @@ export function FirstSteps({ isOpen, onClose, onAddRecipe, onOpenSettings }: Pro
       open={isOpen}
       onClose={onClose}
       title={t('First steps')}
-      description={t('Four things, about five minutes. You can open this again any time from your account.')}
+      description={t('Three things, a few minutes. You can open this again any time from your account.')}
       className="sm:max-w-lg"
     >
       <ol className="space-y-5">
@@ -59,14 +60,7 @@ export function FirstSteps({ isOpen, onClose, onAddRecipe, onOpenSettings }: Pro
           )}
         </Step>
 
-        <Step n={2} icon={<Plus className="w-4 h-4" aria-hidden="true" />} title={t('Add your first recipe')}>
-          <p>{t('Paste a link, take photos of a cookbook page, choose a PDF or paste text. The app reads the recipe; you check it and save. Tags and nutrition follow by themselves.')}</p>
-          <Button type="button" onClick={then(onAddRecipe)} className="mt-2.5 h-9 rounded-full px-4 bg-sk-primary hover:bg-sk-primary-container text-white dark:text-primary-foreground border-0">
-            {t('Add a recipe')}
-          </Button>
-        </Step>
-
-        <Step n={3} icon={<Share className="w-4 h-4" aria-hidden="true" />} title={t('Send recipes straight from your iPhone')}>
+        <Step n={2} icon={<Share className="w-4 h-4" aria-hidden="true" />} title={t('Send recipes straight from your iPhone')}>
           <p>
             {rich(t, 'Two Shortcuts put Speisekammer into the iPhone’s <b>Share</b> menu: one for pictures in Photos, one for pages in Safari and links from Instagram and other apps.', { b })}
           </p>
@@ -80,7 +74,7 @@ export function FirstSteps({ isOpen, onClose, onAddRecipe, onOpenSettings }: Pro
           </Button>
         </Step>
 
-        <Step n={4} icon={<ChefHat className="w-4 h-4" aria-hidden="true" />} title={t('Cook, plan and shop')}>
+        <Step n={3} icon={<ChefHat className="w-4 h-4" aria-hidden="true" />} title={t('Cook, plan and shop')}>
           <p>
             {rich(t, 'Open a recipe and tap <b>Cook</b> for one step at a time, with timers. Put recipes on days under <b>Plan</b> <plan/>, and <b>Shopping</b> makes one list from the meals you tick.', {
               b,
@@ -91,8 +85,14 @@ export function FirstSteps({ isOpen, onClose, onAddRecipe, onOpenSettings }: Pro
         </Step>
       </ol>
 
-      <div className="mt-6 flex justify-end">
+      {/* Adding a recipe is the way out of the guide, not a step in it. As
+          step two its button closed the guide half-way, and a new person did
+          not find the way back to the steps after it. */}
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose} className="h-9 rounded-full px-5">{t('Got it##first steps')}</Button>
+        <Button type="button" onClick={then(onAddRecipe)} className="h-9 rounded-full px-4 bg-sk-primary hover:bg-sk-primary-container text-white dark:text-primary-foreground border-0">
+          <Plus className="w-4 h-4" aria-hidden="true" /> {t('Add a recipe')}
+        </Button>
       </div>
     </Sheet>
   );

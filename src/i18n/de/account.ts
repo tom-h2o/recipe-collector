@@ -368,16 +368,13 @@ const account: Record<string, string> = {
   'Report this problem': 'Dieses Problem melden',
   'Something went wrong displaying this recipe.': 'Beim Anzeigen dieses Rezepts ist etwas schiefgegangen.',
   'First steps': 'Erste Schritte',
-  'Four things, about five minutes. You can open this again any time from your account.': 'Vier Dinge, etwa fünf Minuten. Du findest das jederzeit wieder in deinem Konto.',
+  'Three things, a few minutes. You can open this again any time from your account.': 'Drei Dinge, ein paar Minuten. Du findest das jederzeit wieder in deinem Konto.',
   'Put the app on your Home Screen': 'Leg die App auf deinen Home-Bildschirm',
   'Done: you opened it from there.': 'Erledigt: Du hast sie von dort geöffnet.',
   'On an iPhone, open this page in <b>Safari</b>, tap <b>Share</b> <share/> and choose <b>Add to Home Screen</b>. Then open Speisekammer from there and sign in once more.':
     'Öffne diese Seite auf dem iPhone in <b>Safari</b>, tippe auf <b>Teilen</b> <share/> und wähle <b>Zum Home-Bildschirm</b>. Öffne Speisekammer danach von dort und melde dich noch einmal an.',
   'It then opens like any other app, full screen, and the screen stays on while you cook. On Android or a computer, the browser’s menu has “Install” or “Add to Home screen”.':
     'Danach öffnet sich die App wie jede andere im Vollbild, und der Bildschirm bleibt beim Kochen an. Auf Android oder am Computer steht im Menü des Browsers „Installieren“ oder „Zum Startbildschirm hinzufügen“.',
-  'Add your first recipe': 'Füg dein erstes Rezept hinzu',
-  'Paste a link, take photos of a cookbook page, choose a PDF or paste text. The app reads the recipe; you check it and save. Tags and nutrition follow by themselves.':
-    'Füg einen Link ein, fotografiere eine Kochbuchseite, wähle ein PDF oder füg Text ein. Die App liest das Rezept aus; du schaust kurz drüber und speicherst. Tags und Nährwerte kommen von selbst dazu.',
   'Send recipes straight from your iPhone': 'Rezepte direkt vom iPhone senden',
   'Two Shortcuts put Speisekammer into the iPhone’s <b>Share</b> menu: one for pictures in Photos, one for pages in Safari and links from Instagram and other apps.':
     'Zwei Kurzbefehle bringen Speisekammer ins <b>Teilen</b>-Menü des iPhones: einer für Bilder in Fotos, einer für Seiten in Safari und Links aus Instagram und anderen Apps.',

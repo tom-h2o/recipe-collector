@@ -22,7 +22,7 @@ test('opens by itself for someone whose vault is empty, once', async ({ page }) 
   await page.goto('/');
 
   await expect(guide(page)).toBeVisible();
-  for (const title of ['Put the app on your Home Screen', 'Add your first recipe', 'Send recipes straight from your iPhone', 'Cook, plan and shop']) {
+  for (const title of ['Put the app on your Home Screen', 'Send recipes straight from your iPhone', 'Cook, plan and shop']) {
     await expect(guide(page).getByRole('heading', { name: title })).toBeVisible();
   }
   // In a browser tab: how to get it onto the Home Screen.
