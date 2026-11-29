@@ -25,6 +25,13 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
+    id: '2026-12-28',
+    title: msg('A finer S on the jar'),
+    items: [
+      msg('The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.'),
+    ],
+  },
+  {
     id: '2026-12-27',
     title: msg('The Vault is now called Recipes'),
     items: [
