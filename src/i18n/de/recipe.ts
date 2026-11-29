@@ -152,6 +152,7 @@ const recipe: Record<string, string> = {
   'Hide ingredients': 'Zutaten ausblenden',
   'Show ingredients': 'Zutaten anzeigen',
   'Exit cook mode': 'Kochmodus beenden',
+  'Exit baking mode': 'Backmodus beenden',
   'For this step': 'Für diesen Schritt',
   'Go to step {n} of {total}': 'Zu Schritt {n} von {total}',
   '← Previous': '← Zurück',

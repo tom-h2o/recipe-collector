@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { LANGUAGES } from '@/lib/constants';
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, CAPABILITY_GROUPS, capabilityText } from '@/lib/appInfo';
 import { useT } from '@/i18n';
+import { cookButtonLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import { isSignupOpen } from '@/lib/signupOpen';
 import type { Ingredient, Recipe } from '@/types';
@@ -168,7 +169,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
               onClick={() => setIsCookMode(true)}
               className="inline-flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-semibold font-sans text-sm transition-colors"
             >
-              <Flame className="w-4 h-4" /> {t('Cook')}
+              <Flame className="w-4 h-4" /> {t(cookButtonLabel(recipe))}
             </button>
             <button
               onClick={() => window.print()}

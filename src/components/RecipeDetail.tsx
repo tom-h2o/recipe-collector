@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
+import { cookButtonLabel } from '@/lib/cookLabel';
 import { Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check} from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -540,7 +541,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                   onClick={() => setIsCookMode(true)}
                   className="inline-flex items-center gap-2 pl-4 pr-5 py-2.5 rounded-full bg-sk-primary hover:bg-sk-primary-container dark:bg-primary dark:hover:bg-primary/90 text-white dark:text-primary-foreground font-semibold font-sans text-sm transition-colors"
                 >
-                  <Flame className="w-4 h-4" /> {t('Cook')}
+                  <Flame className="w-4 h-4" /> {t(cookButtonLabel(recipe))}
                 </button>
 
                 <button

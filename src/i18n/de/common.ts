@@ -20,6 +20,7 @@ const common: Record<string, string> = {
   'Settings': 'Einstellungen',
   'Suggest': 'Vorschlag',
   'Cook': 'Kochen',
+  'Bake': 'Backen',
   'Cook mode': 'Kochmodus',
   'Collections': 'Sammlungen',
   'Collection': 'Sammlung',
