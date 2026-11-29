@@ -233,7 +233,7 @@ Use an address that is not the admin's.
 **Sharing and the rest**
 
 - [ ] Send a recipe to the admin's address; accept it there (Inbox → Add to
-      vault).
+      my recipes).
 - [ ] Settings → Connections: invite the admin's address, accept it there
       (Inbox or Settings → Connections). Each now sees the other's recipes
       and cannot edit them. Disconnect again if that was only a test.
