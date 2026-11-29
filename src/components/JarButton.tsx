@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { SpeisekammerLogo } from '@/components/SpeisekammerLogo';
 import { useT } from '@/i18n';
-import { greetingFor } from '@/lib/jarGreetings';
+import { greetingFor, hasSeenGreeting, markGreetingSeen } from '@/lib/jarGreetings';
 import { nextFact, SIGNATURE } from '@/lib/foodFacts';
 
 /** Taps that open the jar, each within TAP_GAP_MS of the one before. */
@@ -13,8 +13,8 @@ const TELL_AFTER_MS = 800;
 
 /**
  * The header's logo, and an easter egg: tapped five times in a row the lid
- * pops off and the jar tells a food fact (on a few days of the year under a
- * greeting, see jarGreetings). One tap does nothing, so nobody opens it by
+ * pops off and the jar tells a food fact (on a few days of the year, the
+ * first opening gives a greeting instead, see jarGreetings). One tap does nothing, so nobody opens it by
  * accident. It is a real button, so a keyboard and a screen reader can open
  * it too.
  */
@@ -39,11 +39,20 @@ export function JarButton({ className }: { className?: string }) {
     if (state.count < TAPS_TO_OPEN) return;
     state.count = 0;
 
-    const fact = nextFact(lastFact.current);
-    lastFact.current = fact.index;
-    const greeting = greetingFor(new Date());
-    const title = greeting ? t(greeting) : fact.text === SIGNATURE ? 'Speisekammer' : t('Did you know?');
-    const description = t(fact.text);
+    // On a day with a greeting, the first opening gives it; after that, facts.
+    const today = new Date();
+    const greeting = greetingFor(today);
+    let title: string;
+    let description: string | undefined;
+    if (greeting && !hasSeenGreeting(today)) {
+      markGreetingSeen(today);
+      title = t(greeting);
+    } else {
+      const fact = nextFact(lastFact.current);
+      lastFact.current = fact.index;
+      title = fact.text === SIGNATURE ? 'Speisekammer' : t('Did you know?');
+      description = t(fact.text);
+    }
 
     // The lid first, then the words: on a phone the notice lies over the
     // header, and shown at once it hid the jar it came out of.

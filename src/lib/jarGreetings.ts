@@ -2,9 +2,9 @@
  * Greetings for a few days of the year, and whether today's was shown.
  *
  * The jar in the header is an easter egg (JarButton): tapped five times it
- * opens and tells a food fact. On the days below it greets first, and the app
- * says the greeting once by itself, per day, device and account, because a
- * greeting only behind five taps would be seen by nobody.
+ * opens and tells a food fact. On the days below, the first time it is opened
+ * that day (per device) it gives the greeting instead; after that, facts
+ * again. Nothing greets by itself: the greeting is part of the secret.
  *
  * Days are the device's local days. Easter by the Gregorian computus; Advent
  * counted back from the Sunday on or before 24 December.
@@ -75,24 +75,27 @@ export function greetingFor(date: Date): string | null {
   return null;
 }
 
-/** YYYY-MM-DD of the device's local day. The test backend writes the same. */
+/** YYYY-MM-DD of the device's local day. */
 export function dayKey(date: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
-/** Unavailable storage counts as seen, or the greeting would come on every load. */
-export function hasSeenGreeting(userId: string, date: Date): boolean {
+/**
+ * Whether today's greeting was already given on this device. Unavailable
+ * storage counts as given: the jar then tells facts, as on any other day.
+ */
+export function hasSeenGreeting(date: Date): boolean {
   try {
-    return window.localStorage.getItem(`${KEY}:${userId}`) === dayKey(date);
+    return window.localStorage.getItem(KEY) === dayKey(date);
   } catch {
     return true;
   }
 }
 
-export function markGreetingSeen(userId: string, date: Date): void {
+export function markGreetingSeen(date: Date): void {
   try {
-    window.localStorage.setItem(`${KEY}:${userId}`, dayKey(date));
+    window.localStorage.setItem(KEY, dayKey(date));
   } catch {
     /* nothing to remember it in */
   }

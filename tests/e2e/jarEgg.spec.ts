@@ -3,7 +3,7 @@ import { installMockBackend } from './support/mockBackend';
 
 /**
  * The jar in the header is an easter egg: five taps in a row open it and it
- * tells a food fact. On a few days of the year the app greets once by itself.
+ * tells a food fact. On a few days of the year its first opening greets.
  */
 
 const jar = (page: Page) => page.getByRole('banner').getByRole('button', { name: 'Speisekammer jar' });
@@ -51,31 +51,25 @@ test('the jar fits the header on a 320 px phone', async ({ page }) => {
 test.describe('on a day with a greeting', () => {
   const christmas = new Date(2026, 11, 25, 10);
 
-  test('the app greets once, and not again that day', async ({ page }) => {
-    await page.clock.setFixedTime(christmas);
-    await installMockBackend(page);
-    await page.addInitScript(() => {
-      if (!window.sessionStorage.getItem('greeting-reset')) {
-        for (const key of Object.keys(window.localStorage)) {
-          if (key.startsWith('sk-greeting-seen')) window.localStorage.removeItem(key);
-        }
-        window.sessionStorage.setItem('greeting-reset', '1');
-      }
-    });
-    await page.goto('/');
-    await expect(notice(page)).toHaveText(/Merry Christmas!/);
-
-    await page.reload();
-    await expect(page.getByText('Classic Margherita Pizza').first()).toBeVisible();
+  test('nothing greets by itself', async ({ page }) => {
+    await open(page, christmas);
+    await page.waitForTimeout(1200);
     await expect(notice(page)).toHaveCount(0);
   });
 
-  test('the opened jar greets above its fact', async ({ page }) => {
+  test('the first opening gives the greeting, the next ones facts, also after a reload', async ({ page }) => {
     await open(page, christmas);
-    await expect(notice(page)).toHaveCount(0);
     for (let i = 0; i < 5; i++) await jar(page).click();
     await expect(notice(page).locator('[data-title]')).toHaveText('Merry Christmas!');
-    await expect(notice(page).locator('[data-description]')).not.toBeEmpty();
+    await expect(notice(page).locator('[data-description]')).toHaveCount(0);
+
+    for (let i = 0; i < 5; i++) await jar(page).click();
+    await expect(notice(page).locator('[data-title]')).toHaveText(/Did you know\?|Speisekammer/);
+
+    await page.reload();
+    await expect(page.getByText('Classic Margherita Pizza').first()).toBeVisible();
+    for (let i = 0; i < 5; i++) await jar(page).click();
+    await expect(notice(page).locator('[data-title]')).toHaveText(/Did you know\?|Speisekammer/);
   });
 });
 

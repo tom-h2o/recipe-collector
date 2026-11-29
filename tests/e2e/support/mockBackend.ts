@@ -157,13 +157,6 @@ export async function installMockBackend(page: Page, { verbose = false, theme, e
     ({ storageKey, user, themeChoice, seedSession, seen }) => {
       if (themeChoice) window.localStorage.setItem('theme', themeChoice);
       if (seen) window.localStorage.setItem(`sk-first-steps-seen:${user.id}`, '1');
-      // The day's greeting (jarGreetings) counts as said, or a spec run on a
-      // holiday would find a notice no other day has. jarEgg.spec.ts clears it.
-      {
-        const now = new Date();
-        const p = (n: number) => String(n).padStart(2, '0');
-        window.localStorage.setItem(`sk-greeting-seen:${user.id}`, `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`);
-      }
       if (!seedSession) return;
       window.localStorage.setItem(
         storageKey,

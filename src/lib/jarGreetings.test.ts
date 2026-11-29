@@ -44,15 +44,14 @@ describe('greetings by day', () => {
   });
 });
 
-describe('seen once a day', () => {
+describe('given once a day', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('is unseen until marked, and unseen again the next day', () => {
+  it('is not given until marked, and not given again the next day', () => {
     const today = new Date(2026, 11, 25, 9);
-    expect(hasSeenGreeting('u1', today)).toBe(false);
-    markGreetingSeen('u1', today);
-    expect(hasSeenGreeting('u1', today)).toBe(true);
-    expect(hasSeenGreeting('u2', today)).toBe(false);
-    expect(hasSeenGreeting('u1', new Date(2026, 11, 26, 9))).toBe(false);
+    expect(hasSeenGreeting(today)).toBe(false);
+    markGreetingSeen(today);
+    expect(hasSeenGreeting(today)).toBe(true);
+    expect(hasSeenGreeting(new Date(2026, 11, 26, 9))).toBe(false);
   });
 });

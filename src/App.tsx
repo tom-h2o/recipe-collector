@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Toaster, toast } from 'sonner';
-import { greetingFor, hasSeenGreeting, markGreetingSeen } from '@/lib/jarGreetings';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 import { useRecipes } from '@/hooks/useRecipes';
@@ -232,17 +231,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsFirstStepsOpen(true);
   }, [userId, vaultIsEmpty, isPublicSharePath, isAboutPath]);
-
-  // A greeting on a few days of the year (jarGreetings), said once per day,
-  // device and account. The jar in the header says it again when opened.
-  useEffect(() => {
-    if (!userId || isPublicSharePath || isAboutPath) return;
-    const today = new Date();
-    const greeting = greetingFor(today);
-    if (!greeting || hasSeenGreeting(userId, today)) return;
-    markGreetingSeen(userId, today);
-    toast(t(greeting), { id: 'jar', duration: 7000 });
-  }, [userId, isPublicSharePath, isAboutPath, t]);
 
   function openForm(recipe?: Recipe) {
     setEditingRecipe(recipe ?? null);
