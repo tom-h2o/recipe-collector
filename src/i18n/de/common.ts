@@ -3,14 +3,13 @@
  * again in another file of this folder (src/i18n/i18n.test.ts fails on two
  * different translations of one key).
  *
- * House rules: "du", never "Sie". "Vault" and "Inbox" keep their English
- * names; the planner is "Plan" (it was "Wochenplan" until the owner asked
+ * House rules: "du", never "Sie". "Inbox" keeps its English name; the recipe list is "Rezepte" (it was
+ * "Vault" in both languages until the jar replaced the key as the logo); the planner is "Plan" (it was "Wochenplan" until the owner asked
  * for the shorter name), shopping is "Einkauf", the pantry list
  * is "Vorrat". Typographic quotes are „…“.
  */
 const common: Record<string, string> = {
   // Navigation and names
-  'Vault': 'Vault',
   'Inbox': 'Inbox',
   'Planner': 'Plan',
   'Meal Planner': 'Plan',

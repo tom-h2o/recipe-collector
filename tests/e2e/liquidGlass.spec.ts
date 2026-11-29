@@ -63,8 +63,8 @@ test.describe('the phone tab bar', () => {
       expect(Math.abs(at.width - tab.width)).toBeLessThan(2);
     };
 
-    await expect(nav.getByRole('button', { name: 'Vault' })).toHaveAttribute('aria-current', 'page');
-    await under('Vault');
+    await expect(nav.getByRole('button', { name: 'Recipes', exact: true })).toHaveAttribute('aria-current', 'page');
+    await under('Recipes');
 
     await nav.getByRole('button', { name: 'Planner' }).click();
     await expect(nav.getByRole('button', { name: 'Planner' })).toHaveAttribute('aria-current', 'page');
@@ -86,7 +86,7 @@ test.describe('the desktop tab bar', () => {
   for (const width of [1024, 1280]) {
     test(`keeps every tab on one line and the header inside the window at ${width}px`, async ({ page }) => {
       await open(page, { width, height: 800 });
-      const tabs = page.locator('header button').filter({ hasText: /Vault|Planner|Shopping|Inbox|Admin/ });
+      const tabs = page.locator('header button').filter({ hasText: /Recipes|Planner|Shopping|Inbox|Admin/ });
       for (const tab of await tabs.all()) {
         expect((await tab.boundingBox())!.height).toBeLessThan(44);
       }

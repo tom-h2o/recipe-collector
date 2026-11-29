@@ -115,7 +115,7 @@ describe('PublicRecipe', () => {
 describe('PublicRecipe: the pitch to a guest', () => {
   it('explains what the app is and credits its author', () => {
     render(<PublicRecipe recipe={recipe} />);
-    expect(screen.getByText(/Someone sent you this from their recipe vault/i)).toBeInTheDocument();
+    expect(screen.getByText(/Someone sent you this from their Speisekammer/i)).toBeInTheDocument();
     expect(screen.getByText('Thomas Holder')).toBeInTheDocument();
   });
 

@@ -25,7 +25,7 @@ interface Props {
 }
 
 const MOBILE_TABS = [
-  { view: 'vault' as const, icon: BookOpen, label: msg('Vault') },
+  { view: 'vault' as const, icon: BookOpen, label: msg('Recipes') },
   { view: 'planner' as const, icon: CalendarDays, label: msg('Planner') },
   { view: 'shopping' as const, icon: ShoppingCart, label: msg('Shopping') },
   { view: 'inbox' as const, icon: Inbox, label: msg('Inbox') },
@@ -77,7 +77,7 @@ export function Layout({ activeView, user, isAdmin, onOpenWhatsNew, hasUnreadRel
                 Speisekammer
               </h1>
               <span className="hidden sm:block text-[10px] font-sans font-medium uppercase tracking-[0.15em] text-sk-on-surface-variant dark:text-muted-foreground">
-                {t('Recipe Vault')}
+                {t('Recipe collection')}
               </span>
             </div>
           </div>
@@ -104,7 +104,7 @@ export function Layout({ activeView, user, isAdmin, onOpenWhatsNew, hasUnreadRel
                       : 'text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary'
                   }`}
                 >
-                  {view === 'vault' ? t('Vault')
+                  {view === 'vault' ? t('Recipes')
                     : view === 'planner'
                       // Labels stay on one line, so the long one is shortened
                       // where the header is narrow rather than left to wrap.

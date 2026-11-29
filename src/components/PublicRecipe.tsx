@@ -106,7 +106,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
   const steps = instructions.split(/\n+/).map((s) => s.trim()).filter(Boolean);
 
   // Browsers name a "Save as PDF" file after the tab, so without this a guest's
-  // export arrives called "Speisekammer — Your Curated Recipe Vault.pdf".
+  // export arrives called "Speisekammer — Your recipes, in one place.pdf".
   usePrintTitle(title);
 
   // Cook mode reads off the recipe, so hand it the scaled, translated,
@@ -271,7 +271,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
             </h2>
           </div>
           <p className="font-sans text-sm sm:text-base text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">
-            {t('Someone sent you this from their recipe vault. It is where they keep every recipe worth cooking twice — pulled in from links, cookbook photos and PDFs, then searchable, scalable and ready for the week ahead.')}
+            {t('Someone sent you this from their Speisekammer. It is where they keep every recipe worth cooking twice — pulled in from links, cookbook photos and PDFs, then searchable, scalable and ready for the week ahead.')}
             {signupOpen ? ` ${t('You can have one too.')}` : ''}
           </p>
         </div>

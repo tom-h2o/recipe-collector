@@ -78,7 +78,7 @@ describe('AboutPage', () => {
     const headings = CAPABILITY_GROUPS.map((g) => g.heading);
     expect(headings.indexOf('Share it')).toBeLessThan(headings.indexOf('Plan the week'));
     render(<AboutPage />);
-    expect(screen.getByText('Open your vault to friends')).toBeInTheDocument();
+    expect(screen.getByText('Open your recipes to friends')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/partner|housemate/i);
   });
 

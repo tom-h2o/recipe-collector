@@ -25,6 +25,14 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
+    id: '2026-12-27',
+    title: msg('The Vault is now called Recipes'),
+    items: [
+      msg('The first tab says what is in it: Recipes. A vault no longer fitted an app named after a pantry, with a jar for a logo.'),
+      msg('Nothing has moved. Wherever the app said “your vault”, it now says “your recipes”.'),
+    ],
+  },
+  {
     id: '2026-12-26',
     title: msg('A new logo'),
     items: [
@@ -44,8 +52,8 @@ export const RELEASES: ReleaseNote[] = [
     title: msg('First steps, for someone new'),
     items: [
       msg('A short guide shows a new person the first four things: putting the app on the Home Screen, adding a recipe, setting up the iPhone Shortcuts, and where cooking, planning and shopping are.'),
-      msg('It opens once by itself while your vault is still empty, and is always under your account as “First steps”.'),
-      msg('The About page has a Back button, lists sharing before planning, and describes connecting accounts as opening your vault to friends.'),
+      msg('It opens once by itself while you have no recipes yet, and is always under your account as “First steps”.'),
+      msg('The About page has a Back button, lists sharing before planning, and describes connecting accounts as opening your recipes to friends.'),
     ],
   },
   {
@@ -53,7 +61,7 @@ export const RELEASES: ReleaseNote[] = [
     title: msg('“What can I cook?” on a phone'),
     items: [
       msg('The suggestions fit the screen: long recipe names are cut short instead of running off the edge, and each shows two lines of ingredients.'),
-      msg('Suggested recipes appear in the language you last read them in, like in the vault.'),
+      msg('Suggested recipes appear in the language you last read them in, like in your recipe list.'),
       msg('When the keyboard opens, the sheet stays attached and sits on top of it instead of jumping to the middle of the screen.'),
     ],
   },
@@ -65,7 +73,7 @@ export const RELEASES: ReleaseNote[] = [
       msg('A recipe you have translated is also found by the words of its translation, in any language.'),
       msg('Tags are found by their German names too: “vegetarisch” finds Vegetarian.'),
       msg('The top bar has a larger name and an Add button that says what it does.'),
-      msg('The account sheet opens straight with your name, and the Inbox no longer carries a “Back to Vault” link: the Vault tab is the way back.'),
+      msg('The account sheet opens straight with your name, and the Inbox no longer carries a “Back” link: the first tab is the way back.'),
     ],
   },
   {
@@ -116,7 +124,7 @@ export const RELEASES: ReleaseNote[] = [
       msg('Send feedback: the account menu has a new entry for reporting a fault or sending an idea.'),
       msg('“Save as new recipe” after AI Scale is gone. It did not work, and scaling the same recipe again costs nothing extra.'),
       msg('Speisekammer is by invitation for now, and the sign-in screen says what happens to your data.'),
-      msg('After signing in, your recipes are there at once. The vault used to look empty until you tapped a filter or searched.'),
+      msg('After signing in, your recipes are there at once. The list used to look empty until you tapped a filter or searched.'),
     ],
   },
   {
@@ -190,7 +198,7 @@ export const RELEASES: ReleaseNote[] = [
     id: '2026-12-10',
     title: msg('The iPhone Shortcuts answer at once'),
     items: [
-      msg('Sending a picture or a Safari page now says “Got it” as soon as it has arrived, instead of waiting while the recipe is read. The recipe appears in the vault about a minute later, marked New.'),
+      msg('Sending a picture or a Safari page now says “Got it” as soon as it has arrived, instead of waiting while the recipe is read. The recipe appears among your recipes about a minute later, marked New.'),
     ],
   },
   {
@@ -198,7 +206,7 @@ export const RELEASES: ReleaseNote[] = [
     id: '2026-12-09',
     title: msg('Filter by more, and combine filters'),
     items: [
-      msg('Above the vault: Diet, Cuisine, Meal, Main ingredient and More each open a menu, so every tag can be filtered by. Pick from several to combine them, for example Vegetarian and Italian.'),
+      msg('Above your recipes: Diet, Cuisine, Meal, Main ingredient and More each open a menu, so every tag can be filtered by. Pick from several to combine them, for example Vegetarian and Italian.'),
       msg('New tags: German, Chicken, Meat, Fish & Seafood, Pasta, Salad, Casserole and Meal Prep. New recipes get them automatically; for an older one, use ⋯ → Regenerate tags.'),
     ],
   },
@@ -323,7 +331,7 @@ export const RELEASES: ReleaseNote[] = [
     id: '2026-11-25',
     title: msg('Sending a recipe keeps it open'),
     items: [
-      msg('When you send a recipe to a friend, the recipe now stays open behind the email form. Before, it closed as soon as the form appeared, so after sending or cancelling you were back in the vault and had to find the recipe again.'),
+      msg('When you send a recipe to a friend, the recipe now stays open behind the email form. Before, it closed as soon as the form appeared, so after sending or cancelling you were back in the list and had to find the recipe again.'),
     ],
   },
   {
@@ -374,7 +382,7 @@ export const RELEASES: ReleaseNote[] = [
       msg('A shared link pasted into WhatsApp, Slack or a message now shows the recipe’s name and photo instead of a bare address. Shared recipes are kept out of search engines.'),
       msg('Guests can now see all of a recipe’s photos, its nutrition, switch between any languages you had already translated it into, and flip between °C and °F.'),
       msg('Saving a shared recipe as a PDF now names the file after the recipe.'),
-      msg('Recipes with a live public link are marked in your vault, and there is a new "Shared" filter to see them all at once.'),
+      msg('Recipes with a live public link are marked in your list, and there is a new "Shared" filter to see them all at once.'),
       msg('Polish is no longer offered as a translation language.'),
       msg('The language picker now ticks the languages a recipe has already been translated into — those open instantly and cost nothing — and lets you delete any of them you no longer want.'),
       msg('The options menu behind the three dots no longer runs off the side of the screen on a narrow phone, where half its labels used to be cut off.'),
@@ -411,7 +419,7 @@ export const RELEASES: ReleaseNote[] = [
     title: msg('Ratings you each own, and a faster brain'),
     items: [
       msg('You and anyone you are connected with can now rate the same recipe separately. Your stars are yours; theirs appear underneath.'),
-      msg('Filtering the vault by a connected person actually works. Picking someone used to leave every recipe on screen.'),
+      msg('Filtering your recipes by a connected person actually works. Picking someone used to leave every recipe on screen.'),
       msg('Each AI task can run on its own model. Put tagging and shopping lists on the cheap one and keep extraction on the capable one, in Settings.'),
       msg('Settings can be saved again. Changing your model or temperature unit had been silently failing.'),
       msg('Recipe extraction now uses Google’s current Gemini release automatically, so it keeps improving without an update.'),

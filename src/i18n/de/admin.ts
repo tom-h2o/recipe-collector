@@ -274,8 +274,8 @@ const admin: Record<string, string> = {
     '„Als neues Rezept speichern“ nach dem KI-Skalieren gibt es nicht mehr. Es hat nicht funktioniert, und dasselbe Rezept noch einmal zu skalieren kostet nichts extra.',
   'Speisekammer is by invitation for now, and the sign-in screen says what happens to your data.':
     'Speisekammer ist vorerst nur auf Einladung zugänglich, und die Anmeldeseite sagt, was mit deinen Daten passiert.',
-  'After signing in, your recipes are there at once. The vault used to look empty until you tapped a filter or searched.':
-    'Nach dem Anmelden sind deine Rezepte sofort da. Bisher wirkte der Vault leer, bis du einen Filter angetippt oder gesucht hast.',
+  'After signing in, your recipes are there at once. The list used to look empty until you tapped a filter or searched.':
+    'Nach dem Anmelden sind deine Rezepte sofort da. Bisher wirkte die Liste leer, bis du einen Filter angetippt oder gesucht hast.',
   'The top bar fits the screen': 'Die Kopfleiste passt auf den Bildschirm',
   'On phones 360 pixels wide, many Android phones among them, the bar at the top no longer runs past the edge of the screen, so the page no longer slides sideways when you swipe.':
     'Auf Handys mit 360 Pixeln Breite – darunter viele Android-Geräte – ragt die Leiste oben nicht mehr über den Bildschirmrand. Die Seite rutscht beim Wischen also nicht mehr zur Seite.',
@@ -319,18 +319,18 @@ const admin: Record<string, string> = {
     'Die ganze Liste hat einen eigenen Button „Zutaten“. Auf dem Handy fährt sie von unten herein, sodass der Schritt sichtbar bleibt.',
   'The delete confirmation has bigger buttons.': 'Die Löschbestätigung hat größere Buttons.',
   'The iPhone Shortcuts answer at once': 'Die iPhone-Kurzbefehle antworten sofort',
-  'Sending a picture or a Safari page now says “Got it” as soon as it has arrived, instead of waiting while the recipe is read. The recipe appears in the vault about a minute later, marked New.':
-    'Wenn du ein Bild oder eine Safari-Seite schickst, kommt jetzt sofort „Got it“, sobald alles angekommen ist – statt zu warten, bis das Rezept gelesen ist. Das Rezept erscheint etwa eine Minute später im Vault, als „Neu“ markiert.',
+  'Sending a picture or a Safari page now says “Got it” as soon as it has arrived, instead of waiting while the recipe is read. The recipe appears among your recipes about a minute later, marked New.':
+    'Wenn du ein Bild oder eine Safari-Seite schickst, kommt jetzt sofort „Got it“, sobald alles angekommen ist – statt zu warten, bis das Rezept gelesen ist. Das Rezept erscheint etwa eine Minute später bei deinen Rezepten, als „Neu“ markiert.',
   'Filter by more, and combine filters': 'Nach mehr filtern und Filter kombinieren',
-  'Above the vault: Diet, Cuisine, Meal, Main ingredient and More each open a menu, so every tag can be filtered by. Pick from several to combine them, for example Vegetarian and Italian.':
-    'Über dem Vault öffnen Ernährung, Küche, Gericht, Hauptzutat und Mehr jeweils ein Menü, sodass sich nach jedem Tag filtern lässt. Wähle aus mehreren, um sie zu kombinieren – zum Beispiel vegetarisch und italienisch.',
+  'Above your recipes: Diet, Cuisine, Meal, Main ingredient and More each open a menu, so every tag can be filtered by. Pick from several to combine them, for example Vegetarian and Italian.':
+    'Über deinen Rezepten öffnen Ernährung, Küche, Gericht, Hauptzutat und Mehr jeweils ein Menü, sodass sich nach jedem Tag filtern lässt. Wähle aus mehreren, um sie zu kombinieren – zum Beispiel vegetarisch und italienisch.',
   'New tags: German, Chicken, Meat, Fish & Seafood, Pasta, Salad, Casserole and Meal Prep. New recipes get them automatically; for an older one, use ⋯ → Regenerate tags.':
     'Neue Tags: Deutsch, Hähnchen, Fleisch, Fisch & Meeresfrüchte, Pasta, Salat, Auflauf und Meal Prep. Neue Rezepte bekommen sie automatisch; bei einem älteren nutze ⋯ → Tags neu erstellen.',
   'A calmer way to add recipes': 'Rezepte hinzufügen, ruhiger',
   'Adding a recipe starts with a choice: from a website, photos, a PDF or text, or Enter it manually for the full editor.':
     'Ein Rezept hinzuzufügen beginnt mit einer Auswahl: von einer Website, aus Fotos, einem PDF oder Text – oder „Selbst eingeben“ für den vollständigen Editor.',
   'While a recipe is read, the key opens the vault and puts it in. No more second message in the corner.':
-    'Während ein Rezept gelesen wird, öffnet der Schlüssel den Vault und legt es hinein. Keine zweite Meldung in der Ecke mehr.',
+    'Während ein Rezept gelesen wird, öffnet der Schlüssel den Tresor und legt es hinein. Keine zweite Meldung in der Ecke mehr.',
   'Filters and tags have a cleaner look, with icons instead of emoji, and the ingredients on each card are a simple list.':
     'Filter und Tags sehen aufgeräumter aus, mit Icons statt Emoji, und die Zutaten auf jeder Karte sind eine schlichte Liste.',
   'The key now shows in the browser tab.': 'Der Schlüssel ist jetzt im Browser-Tab zu sehen.',
@@ -400,8 +400,8 @@ const admin: Record<string, string> = {
   'The language picker is tidier. The small crosses on the languages are gone; deleting a translation is rare, so it has moved into the menu behind the three dots.':
     'Die Sprachauswahl ist aufgeräumter. Die kleinen Kreuze an den Sprachen sind weg; eine Übersetzung zu löschen kommt selten vor, deshalb ist es ins Menü hinter den drei Punkten gewandert.',
   'Sending a recipe keeps it open': 'Beim Senden bleibt das Rezept offen',
-  'When you send a recipe to a friend, the recipe now stays open behind the email form. Before, it closed as soon as the form appeared, so after sending or cancelling you were back in the vault and had to find the recipe again.':
-    'Wenn du ein Rezept an jemanden sendest, bleibt es jetzt hinter dem E-Mail-Formular geöffnet. Bisher schloss es sich, sobald das Formular erschien – nach dem Senden oder Abbrechen warst du wieder im Vault und musstest das Rezept neu suchen.',
+  'When you send a recipe to a friend, the recipe now stays open behind the email form. Before, it closed as soon as the form appeared, so after sending or cancelling you were back in the list and had to find the recipe again.':
+    'Wenn du ein Rezept an jemanden sendest, bleibt es jetzt hinter dem E-Mail-Formular geöffnet. Bisher schloss es sich, sobald das Formular erschien – nach dem Senden oder Abbrechen warst du wieder in der Liste und musstest das Rezept neu suchen.',
   'Translations keep their steps': 'Übersetzungen behalten ihre Schritte',
   'A translated recipe could come back with several steps run together into one point. Each step is now translated on its own, and a translation whose number of steps does not match the recipe is thrown away and asked for again instead of being saved.':
     'Ein übersetztes Rezept konnte mit mehreren Schritten zurückkommen, die zu einem einzigen Punkt zusammengezogen waren. Jeder Schritt wird jetzt einzeln übersetzt, und eine Übersetzung, deren Schrittzahl nicht zum Rezept passt, wird verworfen und neu angefordert, statt gespeichert zu werden.',
@@ -439,8 +439,8 @@ const admin: Record<string, string> = {
     'Gäste sehen jetzt alle Fotos eines Rezepts und seine Nährwerte, können zwischen allen Sprachen wechseln, in die du es schon übersetzt hattest, und zwischen °C und °F umschalten.',
   'Saving a shared recipe as a PDF now names the file after the recipe.':
     'Wer ein geteiltes Rezept als PDF sichert, bekommt jetzt eine Datei, die nach dem Rezept benannt ist.',
-  'Recipes with a live public link are marked in your vault, and there is a new "Shared" filter to see them all at once.':
-    'Rezepte mit aktivem öffentlichem Link sind in deinem Vault markiert, und ein neuer Filter „Geteilt“ zeigt sie alle auf einmal.',
+  'Recipes with a live public link are marked in your list, and there is a new "Shared" filter to see them all at once.':
+    'Rezepte mit aktivem öffentlichem Link sind in deiner Liste markiert, und ein neuer Filter „Geteilt“ zeigt sie alle auf einmal.',
   'Polish is no longer offered as a translation language.':
     'Polnisch wird nicht mehr als Übersetzungssprache angeboten.',
   'The language picker now ticks the languages a recipe has already been translated into — those open instantly and cost nothing — and lets you delete any of them you no longer want.':
@@ -482,8 +482,8 @@ const admin: Record<string, string> = {
     'Bewertungen, die jedem selbst gehören, und ein schnelleres Gehirn',
   'You and anyone you are connected with can now rate the same recipe separately. Your stars are yours; theirs appear underneath.':
     'Du und alle, mit denen du verknüpft bist, könnt dasselbe Rezept jetzt getrennt bewerten. Deine Sterne gehören dir; die der anderen stehen darunter.',
-  'Filtering the vault by a connected person actually works. Picking someone used to leave every recipe on screen.':
-    'Den Vault nach einer verknüpften Person zu filtern funktioniert jetzt wirklich. Bisher blieben bei der Auswahl alle Rezepte stehen.',
+  'Filtering your recipes by a connected person actually works. Picking someone used to leave every recipe on screen.':
+    'Die Rezepte nach einer verknüpften Person zu filtern funktioniert jetzt wirklich. Bisher blieben bei der Auswahl alle Rezepte stehen.',
   'Each AI task can run on its own model. Put tagging and shopping lists on the cheap one and keep extraction on the capable one, in Settings.':
     'Jede KI-Aufgabe kann auf einem eigenen Modell laufen. Leg in den Einstellungen Tags und Einkaufslisten auf das günstige und lass das Auslesen auf dem leistungsfähigen.',
   'Settings can be saved again. Changing your model or temperature unit had been silently failing.':
@@ -523,22 +523,27 @@ const admin: Record<string, string> = {
     'Tags werden auch über ihre deutschen Namen gefunden: „vegetarisch“ findet Vegetarian.',
   'The top bar has a larger name and an Add button that says what it does.':
     'Die obere Leiste hat einen größeren Namen und eine Taste „Neu“, die sagt, was sie tut.',
-  'The account sheet opens straight with your name, and the Inbox no longer carries a “Back to Vault” link: the Vault tab is the way back.':
-    'Das Konto-Menü beginnt direkt mit deinem Namen, und in der Inbox gibt es keinen Link „Zurück zum Vault“ mehr: Der Vault-Tab führt zurück.',
+  'The account sheet opens straight with your name, and the Inbox no longer carries a “Back” link: the first tab is the way back.':
+    'Das Konto-Menü beginnt direkt mit deinem Namen, und in der Inbox gibt es keinen „Zurück“-Link mehr: Der erste Tab führt zurück.',
   '“What can I cook?” on a phone': '„Was kann ich kochen?“ auf dem Handy',
   'The suggestions fit the screen: long recipe names are cut short instead of running off the edge, and each shows two lines of ingredients.':
     'Die Vorschläge passen auf den Bildschirm: Lange Rezeptnamen werden gekürzt, statt über den Rand zu laufen, und jeder zeigt zwei Zeilen Zutaten.',
-  'Suggested recipes appear in the language you last read them in, like in the vault.':
-    'Vorgeschlagene Rezepte erscheinen in der Sprache, in der du sie zuletzt gelesen hast, wie im Vault.',
+  'Suggested recipes appear in the language you last read them in, like in your recipe list.':
+    'Vorgeschlagene Rezepte erscheinen in der Sprache, in der du sie zuletzt gelesen hast, wie in deiner Rezeptliste.',
   'When the keyboard opens, the sheet stays attached and sits on top of it instead of jumping to the middle of the screen.':
     'Wenn die Tastatur aufgeht, bleibt das Fenster direkt über ihr, statt in die Mitte des Bildschirms zu springen.',
   'First steps, for someone new': 'Erste Schritte für alle, die neu sind',
   'A short guide shows a new person the first four things: putting the app on the Home Screen, adding a recipe, setting up the iPhone Shortcuts, and where cooking, planning and shopping are.':
     'Eine kurze Anleitung zeigt die ersten vier Dinge: die App auf den Home-Bildschirm legen, ein Rezept hinzufügen, die iPhone-Kurzbefehle einrichten und wo Kochen, Plan und Einkauf zu finden sind.',
-  'It opens once by itself while your vault is still empty, and is always under your account as “First steps”.':
-    'Die Anleitung erscheint einmal von selbst, solange dein Vault noch leer ist, und steht immer in deinem Konto unter „Erste Schritte“.',
-  'The About page has a Back button, lists sharing before planning, and describes connecting accounts as opening your vault to friends.':
-    'Die Über-Seite hat einen Zurück-Knopf, nennt Teilen vor Planen und beschreibt das Verbinden von Konten als Teilen deines Vaults mit Freunden.',
+  'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'The first tab says what is in it: Recipes. A vault no longer fitted an app named after a pantry, with a jar for a logo.':
+    'Der erste Tab sagt jetzt, was drin ist: Rezepte. Ein Tresor passte nicht mehr zu einer App, die Speisekammer heißt und ein Einmachglas als Logo hat.',
+  'Nothing has moved. Wherever the app said “your vault”, it now says “your recipes”.':
+    'Es ist alles am selben Platz. Wo bisher „dein Vault“ stand, steht jetzt „deine Rezepte“.',
+  'It opens once by itself while you have no recipes yet, and is always under your account as “First steps”.':
+    'Die Anleitung erscheint einmal von selbst, solange du noch keine Rezepte hast, und steht immer in deinem Konto unter „Erste Schritte“.',
+  'The About page has a Back button, lists sharing before planning, and describes connecting accounts as opening your recipes to friends.':
+    'Die Über-Seite hat einen Zurück-Knopf, nennt Teilen vor Planen und beschreibt das Verbinden von Konten als Teilen deiner Rezepte mit Freunden.',
   'Shared recipes look like the app': 'Geteilte Rezepte sehen aus wie in der App',
   'The page behind a public link is drawn like a recipe inside the app, and fits a phone: the title no longer pushes Cook and Print off the edge.':
     'Die Seite hinter einem öffentlichen Link sieht aus wie ein Rezept in der App und passt aufs Handy: Der Titel schiebt Kochen und Drucken nicht mehr über den Rand.',

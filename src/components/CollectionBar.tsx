@@ -159,7 +159,7 @@ export function CollectionBar({ collections, memberships, activeCollectionId, on
         title={deleting ? t('Delete “{name}”?', { name: deleting.name }) : t('Collections')}
         description={deleting
           ? (countOf(deleting.id) > 0
-            ? tn(countOf(deleting.id), 'Only the collection goes. Its recipe stays in your vault.', 'Only the collection goes. Its {n} recipes stay in your vault.')
+            ? tn(countOf(deleting.id), 'Only the collection goes. Its recipe stays with your recipes.', 'Only the collection goes. Its {n} recipes stay with your recipes.')
             : t('It has no recipes in it.'))
           : t('Rename or delete a collection. Recipes are never deleted with it.')}
       >

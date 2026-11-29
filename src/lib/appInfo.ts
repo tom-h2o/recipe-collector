@@ -18,7 +18,7 @@ import { msg, type Translate, type Vars } from '@/i18n';
  * parts that must not quietly disappear — the author credit above all.
  */
 export const APP_NAME = 'Speisekammer';
-export const APP_TAGLINE = msg('Your Curated Recipe Vault');
+export const APP_TAGLINE = msg('Your recipes, in one place');
 
 export const AUTHOR_NAME = 'Thomas Holder';
 export const AUTHOR_URL = 'https://github.com/tom-h2o';
@@ -135,7 +135,7 @@ export const CAPABILITY_GROUPS: CapabilityGroup[] = [
     items: [
       { icon: Share2, title: msg('A link anyone can open'), blurb: msg('Exactly the sort of link that brought you here: no account, no app, and you can switch it off again whenever you like.') },
       { icon: Send, title: msg('Send to another cook'), blurb: msg('Send a recipe straight to someone else who uses the app; it lands in their inbox to accept or decline.') },
-      { icon: HeartHandshake, title: msg('Open your vault to friends'), blurb: msg('Connect with friends or family and browse each other’s recipes. Keep a copy of any you like; theirs stay theirs, yours stay yours.') },
+      { icon: HeartHandshake, title: msg('Open your recipes to friends'), blurb: msg('Connect with friends or family and browse each other’s recipes. Keep a copy of any you like; theirs stay theirs, yours stay yours.') },
     ],
   },
   {

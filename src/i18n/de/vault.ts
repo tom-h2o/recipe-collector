@@ -9,7 +9,7 @@ const vault: Record<string, string> = {
   'Delete Recipe?': 'Rezept löschen?',
   'Are you sure you want to delete <b>"{title}"</b>? This action cannot be undone.':
     'Möchtest du <b>„{title}“</b> wirklich löschen? Das lässt sich nicht rückgängig machen.',
-  'Recipe Vault': 'Rezept-Vault',
+  'Recipe collection': 'Rezeptsammlung',
   'Suggest a recipe': 'Rezept vorschlagen lassen',
 
   // ── Vault (RecipeVault) ────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ const vault: Record<string, string> = {
   'Mine': 'Meine',
   'The recipes could not be loaded': 'Die Rezepte konnten nicht geladen werden',
   'Nothing is lost. Check the connection and try again.': 'Es ist nichts verloren. Prüfe die Verbindung und versuche es noch einmal.',
-  'The vault is empty': 'Der Vault ist leer',
+  'No recipes yet': 'Noch keine Rezepte',
   'Click <b>Add Recipe</b> or press <kbd>n</kbd> to get started!':
     'Klicke auf <b>Rezept hinzufügen</b> oder drücke <kbd>n</kbd>, um loszulegen!',
   '{name} is empty': '{name} ist leer',
@@ -53,8 +53,8 @@ const vault: Record<string, string> = {
   'Creating…': 'Wird angelegt…',
   'Create': 'Anlegen',
   'Delete “{name}”?': '„{name}“ löschen?',
-  'Only the collection goes. Its recipe stays in your vault.': 'Nur die Sammlung wird gelöscht. Das Rezept darin bleibt in deinem Vault.',
-  'Only the collection goes. Its {n} recipes stay in your vault.': 'Nur die Sammlung wird gelöscht. Die {n} Rezepte darin bleiben in deinem Vault.',
+  'Only the collection goes. Its recipe stays with your recipes.': 'Nur die Sammlung wird gelöscht. Das Rezept darin bleibt bei deinen Rezepten.',
+  'Only the collection goes. Its {n} recipes stay with your recipes.': 'Nur die Sammlung wird gelöscht. Die {n} Rezepte darin bleiben bei deinen Rezepten.',
   'It has no recipes in it.': 'Die Sammlung enthält keine Rezepte.',
   'Rename or delete a collection. Recipes are never deleted with it.':
     'Sammlung umbenennen oder löschen. Rezepte werden dabei nie gelöscht.',
@@ -108,7 +108,7 @@ const vault: Record<string, string> = {
   '{n} pages could not be read.': '{n} Seiten konnten nicht gelesen werden.',
 
   // ── Reading a recipe (VaultAnimation) ──────────────────────────────────────
-  'In the vault': 'Im Vault',
+  'Saved##recipe read': 'Gespeichert',
   'Long recipes can take up to a minute.': 'Lange Rezepte können bis zu einer Minute dauern.',
 
   // ── Filter chips and tags (src/lib/tags.ts; stored values stay English) ────

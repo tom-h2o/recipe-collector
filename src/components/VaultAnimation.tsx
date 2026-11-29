@@ -43,7 +43,7 @@ export function VaultAnimation({ title, phases, done = false, doneText, onCancel
     return () => { clearInterval(step); clearTimeout(wait); };
   }, [done, phases.length]);
 
-  const line = done ? (doneText ?? t('In the vault')) : phases[Math.min(phase, phases.length - 1)];
+  const line = done ? (doneText ?? t('Saved##recipe read')) : phases[Math.min(phase, phases.length - 1)];
 
   return (
     <div className="vault-anim flex flex-col items-center gap-5 px-8 text-center" data-done={done || undefined}>

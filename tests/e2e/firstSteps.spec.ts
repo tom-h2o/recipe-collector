@@ -35,7 +35,7 @@ test('opens by itself for someone whose vault is empty, once', async ({ page }) 
 
   // Not again on the next visit.
   await page.reload();
-  await expect(page.getByText(/vault is empty/i)).toBeVisible();
+  await expect(page.getByText("No recipes yet")).toBeVisible();
   await expect(guide(page)).toHaveCount(0);
 });
 

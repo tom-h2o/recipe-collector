@@ -201,7 +201,7 @@ export function RecipeVault({
           <div className="text-center py-32 bg-white dark:bg-card rounded-3xl shadow-ambient">
             {/* An empty jar: the mark without its S, faint. */}
             <SpeisekammerLogo plain className="w-20 h-20 mx-auto mb-6 text-sk-primary-fixed dark:text-muted" />
-            <p className="font-serif text-2xl font-normal text-sk-on-surface dark:text-foreground mb-2">{t('The vault is empty')}</p>
+            <p className="font-serif text-2xl font-normal text-sk-on-surface dark:text-foreground mb-2">{t('No recipes yet')}</p>
             <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground">
               {rich(t, 'Click <b>Add Recipe</b> or press <kbd>n</kbd> to get started!', {
                 b: (s) => <strong>{s}</strong>,

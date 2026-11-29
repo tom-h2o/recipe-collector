@@ -176,13 +176,13 @@ const recipe: Record<string, string> = {
   // ── Sending a recipe, and the inbox ────────────────────────────────────────
   'Send recipe': 'Rezept senden',
   'Recipient email': 'E-Mail der Empfängerin oder des Empfängers',
-  'The recipient will see this recipe in their inbox and can choose to add it to their vault.':
-    'Das Rezept erscheint in der Inbox der Person, die es dann in ihren Vault übernehmen kann.',
+  'The recipient will see this recipe in their inbox and can choose to add it to their recipes.':
+    'Das Rezept erscheint in der Inbox der Person, die es dann zu ihren Rezepten hinzufügen kann.',
   'Failed to send recipe.': 'Das Rezept konnte nicht gesendet werden.',
   'Recipe sent to {email}!': 'Rezept an {email} gesendet!',
   'Failed to send recipe. Check your connection.': 'Das Rezept konnte nicht gesendet werden. Prüfe deine Verbindung.',
   'Failed to accept recipe.': 'Das Rezept konnte nicht übernommen werden.',
-  '"{title}" added to your vault!': '„{title}“ ist jetzt in deinem Vault!',
+  '"{title}" added to your recipes!': '„{title}“ ist jetzt bei deinen Rezepten!',
   'Failed to accept recipe. Check your connection.': 'Das Rezept konnte nicht übernommen werden. Prüfe deine Verbindung.',
   'Failed to reject recipe.': 'Das Rezept konnte nicht abgelehnt werden.',
   'Your inbox is empty': 'Deine Inbox ist leer',
@@ -194,7 +194,7 @@ const recipe: Record<string, string> = {
     '<b>{email}</b> möchte sich mit dir verknüpfen. Dann könntet ihr beide die Rezepte des anderen ansehen und Kopien speichern — die ganze Sammlung, nicht einzelne Rezepte. Bearbeiten kann keiner die Rezepte des anderen.',
   'Connect': 'Verknüpfen',
   'From <b>{email}</b>': 'Von <b>{email}</b>',
-  'Add to vault': 'In den Vault',
+  'Add to my recipes': 'Zu meinen Rezepten',
 };
 
 export default recipe;
