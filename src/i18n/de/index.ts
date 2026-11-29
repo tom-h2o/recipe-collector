@@ -7,6 +7,7 @@
  *   create   adding a recipe, suggestions, Plan, Einkauf, the public pages
  *   account  sign-in, the account menu, Settings, feedback, load failures
  *   admin    the admin dashboard and the release notes
+ *   facts    the jar's food facts and greetings
  *   server   messages the server writes in English (errors, import failures)
  *
  * `common` goes last so that its wording wins wherever a key was repeated.
@@ -18,9 +19,10 @@ import create from './create';
 import account from './account';
 import admin from './admin';
 import server from './server';
+import facts from './facts';
 
 export const fragments: Record<string, Record<string, string>> = {
-  vault, recipe, create, account, admin, server, common,
+  vault, recipe, create, account, admin, facts, server, common,
 };
 
 export const de: Record<string, string> = Object.assign({}, ...Object.values(fragments));
