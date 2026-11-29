@@ -14,9 +14,23 @@ async function openRecipe(page: import('@playwright/test').Page) {
   return page.getByRole('dialog');
 }
 
-test('cooking is the one labelled action', async ({ page }) => {
+test('cooking is the one labelled action, and it says Bake for a baked recipe', async ({ page }) => {
+  // The pizza carries the Baking tag.
   const dialog = await openRecipe(page);
+  await expect(dialog.getByRole('button', { name: 'Bake', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cook', exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Bake', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exit baking mode' })).toBeVisible();
+});
+
+test('a recipe without the Baking tag is cooked', async ({ page }) => {
+  await installMockBackend(page);
+  await page.goto('/');
+  await page.getByText('Avocado Toast').click();
+  const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Cook', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cook', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exit cook mode' })).toBeVisible();
 });
 
 test('the bar holds a handful of actions, not nine', async ({ page }) => {

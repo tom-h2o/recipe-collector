@@ -536,6 +536,9 @@ const admin: Record<string, string> = {
   'A short guide shows a new person the first four things: putting the app on the Home Screen, adding a recipe, setting up the iPhone Shortcuts, and where cooking, planning and shopping are.':
     'Eine kurze Anleitung zeigt die ersten vier Dinge: die App auf den Home-Bildschirm legen, ein Rezept hinzufügen, die iPhone-Kurzbefehle einrichten und wo Kochen, Plan und Einkauf zu finden sind.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Bake, not cook': 'Backen statt Kochen',
+  'A recipe tagged Baking, such as a cake, now has a Bake button in place of Cook. The step-by-step mode behind it is the same.':
+    'Ein Rezept mit dem Tag Backen, zum Beispiel ein Kuchen, hat jetzt den Button „Backen“ statt „Kochen“. Dahinter steckt derselbe Schritt-für-Schritt-Modus.',
   'The first tab says what is in it: Recipes. A vault no longer fitted an app named after a pantry, with a jar for a logo.':
     'Der erste Tab sagt jetzt, was drin ist: Rezepte. Ein Tresor passte nicht mehr zu einer App, die Speisekammer heißt und ein Einmachglas als Logo hat.',
   'Nothing has moved. Wherever the app said “your vault”, it now says “your recipes”.':

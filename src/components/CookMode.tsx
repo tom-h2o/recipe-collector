@@ -9,6 +9,7 @@ import { isPhoneWidth, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { parseDurations } from '@/lib/parseDurations';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientsInStep } from '@/lib/stepIngredients';
+import { exitCookModeLabel } from '@/lib/cookLabel';
 import type { Recipe, RecipeTranslation } from '@/types';
 import { useT } from '@/i18n';
 
@@ -157,7 +158,7 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                   <span>{t('Ingredients')}</span>
                 </button>
                 <span className="text-sm font-semibold text-white/50">{cookStep + 1}/{steps.length}</span>
-                <button onClick={handleClose} aria-label={t('Exit cook mode')} className="p-2 rounded-full hover:bg-white/10 transition-colors">
+                <button onClick={handleClose} aria-label={t(exitCookModeLabel(recipe))} className="p-2 rounded-full hover:bg-white/10 transition-colors">
                   <X className="w-5 h-5" />
                 </button>
               </div>

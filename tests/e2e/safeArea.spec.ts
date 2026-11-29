@@ -108,8 +108,8 @@ test.describe('on an iPhone, nothing to tap sits under the status bar or the hom
   test('cook mode can be left, stepped through, and its ingredients closed', async ({ page }) => {
     await openVault(page);
     await page.getByText('Classic Margherita Pizza').first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Cook', exact: true }).click();
-    const exit = page.getByRole('button', { name: 'Exit cook mode' });
+    await page.getByRole('dialog').getByRole('button', { name: 'Bake', exact: true }).click();
+    const exit = page.getByRole('button', { name: 'Exit baking mode' });
     await expect(exit).toBeVisible();
     await settle(page);
 

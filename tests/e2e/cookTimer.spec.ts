@@ -5,7 +5,8 @@ async function openCookMode(page: import('@playwright/test').Page) {
   await installMockBackend(page);
   await page.goto('/');
   await page.getByText('Classic Margherita Pizza').click();
-  await page.getByRole('button', { name: 'Cook', exact: true }).click();
+  // The pizza is tagged Baking, so its button says Bake.
+  await page.getByRole('button', { name: 'Bake', exact: true }).click();
 }
 
 test('offers a timer for a duration the step mentions', async ({ page }) => {
