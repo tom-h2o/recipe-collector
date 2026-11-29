@@ -539,6 +539,9 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Bake, not cook': 'Backen statt Kochen',
+  'A recipe tagged Baking, such as a cake, now has a Bake button in place of Cook. The step-by-step mode behind it is the same.':
+    'Ein Rezept mit dem Tag Backen, zum Beispiel ein Kuchen, hat jetzt den Button „Backen“ statt „Kochen“. Dahinter steckt derselbe Schritt-für-Schritt-Modus.',
   'The first tab says what is in it: Recipes. A vault no longer fitted an app named after a pantry, with a jar for a logo.':
     'Der erste Tab sagt jetzt, was drin ist: Rezepte. Ein Tresor passte nicht mehr zu einer App, die Speisekammer heißt und ein Einmachglas als Logo hat.',
   'Nothing has moved. Wherever the app said “your vault”, it now says “your recipes”.':

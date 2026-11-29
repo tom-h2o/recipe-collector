@@ -157,14 +157,14 @@ test.describe('a sheet is closed by pulling it down', () => {
   test('cook mode\'s ingredient list too', async ({ page }) => {
     await open(page);
     await page.locator('.recipe-card').first().getByText('Classic Margherita Pizza').click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Cook', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Bake', exact: true }).click();
     await page.getByRole('button', { name: 'Show ingredients' }).click();
     const list = page.getByRole('region', { name: 'Ingredients' });
     await expect(list).toBeVisible();
     await pull(page, list, 160);
     await expect(list).toHaveCount(0);
     // Cook mode itself stays open.
-    await expect(page.getByRole('button', { name: 'Exit cook mode' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Exit baking mode' })).toBeVisible();
   });
 
   test('on a computer a centred dialog is not pulled', async ({ browser }) => {
