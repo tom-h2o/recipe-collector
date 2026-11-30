@@ -9,6 +9,7 @@ import { useDarkMode } from '@/hooks/useDarkMode';
 import { SpeisekammerLogo } from '@/components/SpeisekammerLogo';
 import { isSignupOpen } from '@/lib/signupOpen';
 import { DATA_NOTE_SHORT } from '@/lib/appInfo';
+import { describeAuthError } from '@/lib/authErrors';
 import { msg, translateMessage, useT } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
@@ -71,7 +72,7 @@ export function AuthGate({ children }: Props) {
         }
       }
     } catch (err) {
-      setLoginError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
+      setLoginError(describeAuthError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -100,7 +101,7 @@ export function AuthGate({ children }: Props) {
       if (error) { setResetError(error); return; }
       setResetSent(true);
     } catch (err) {
-      setResetError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
+      setResetError(describeAuthError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -124,7 +125,7 @@ export function AuthGate({ children }: Props) {
       if (error) { setRecoveryError(error); return; }
       toast.success(isInvite ? t('Password set. Welcome to Speisekammer!') : t('Password updated! You are now signed in.'));
     } catch (err) {
-      setRecoveryError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
+      setRecoveryError(describeAuthError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -137,7 +138,7 @@ export function AuthGate({ children }: Props) {
       const { error } = await redeemLink();
       if (error) setRecoveryError(error);
     } catch (err) {
-      setRecoveryError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
+      setRecoveryError(describeAuthError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -153,7 +154,7 @@ export function AuthGate({ children }: Props) {
       if (error) { setMagicError(error); return; }
       setMagicSent(true);
     } catch (err) {
-      setMagicError(err instanceof Error ? err.message : msg('Something went wrong. Please try again.'));
+      setMagicError(describeAuthError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -209,6 +210,11 @@ export function AuthGate({ children }: Props) {
   // and the sign-in screen is the right place then.
   const choosingPassword = pendingLink?.type === 'invite' || pendingLink?.type === 'recovery' || (isPasswordRecovery && user);
   if (choosingPassword) {
+    // Whose password this is. From the link when it is still to be redeemed
+    // (never from a session then: someone else may be signed in on this
+    // device, and the link signs them out); from the session after one of
+    // Supabase's own links, which arrive signed in.
+    const accountEmail = pendingLink ? pendingLink.email : user?.email;
     return (
       <div className="min-h-screen bg-sk-surface dark:bg-background flex items-center justify-center p-6">
         <div className="w-full max-w-sm space-y-8">
@@ -229,6 +235,23 @@ export function AuthGate({ children }: Props) {
             </p>
           </div>
           <form onSubmit={handleSetNewPassword} className="space-y-4">
+            {accountEmail && (
+              <div className="space-y-1.5">
+                <Label htmlFor="account-email" className="font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground text-xs uppercase tracking-widest">
+                  {t('Password for')}
+                </Label>
+                {/* Read-only, and named as the username, so a password manager
+                    stores the new password under this address. */}
+                <Input
+                  id="account-email"
+                  type="email"
+                  value={accountEmail}
+                  readOnly
+                  autoComplete="username"
+                  className="bg-sk-surface-low dark:bg-muted border-0 text-sk-on-surface dark:text-foreground font-medium cursor-default focus-visible:ring-0"
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="new-password" className="font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground text-xs uppercase tracking-widest">
                 {t('New password')}

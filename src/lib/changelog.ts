@@ -24,6 +24,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2026-12-30',
+    title: msg('Invitations that say whose they are'),
+    items: [
+      msg('When you choose a password from an invitation or a reset email, the form now shows the email address it is for.'),
+      msg('If your phone cannot reach the server for a moment, the app says so instead of calling the link expired, and you can simply try again.'),
+    ],
+  },
+  {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-29',
     title: msg('Bake, not cook'),

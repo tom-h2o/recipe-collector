@@ -50,6 +50,13 @@ export type EmailLinkType = 'invite' | 'recovery' | 'email' | 'email_change';
 export interface EmailLink {
   tokenHash: string;
   type: EmailLinkType;
+  /**
+   * The address the link was sent to, for the set-password form to show
+   * (`&email=` in the invitation and reset templates). Display only: the token
+   * alone decides which account is signed in, so a changed address in the
+   * link changes nothing but the text. Links in older emails have none.
+   */
+  email?: string;
 }
 
 const LINK_TYPES: Record<string, EmailLinkType> = {
@@ -68,9 +75,23 @@ export function readEmailLink(hash: string, search = ''): EmailLink | null {
     const tokenHash = params.get('token_hash');
     const type = LINK_TYPES[params.get('type') ?? ''];
     // Supabase's token hashes are hex or base64url; anything else is not one.
-    if (tokenHash && type && /^[A-Za-z0-9_-]{16,}$/.test(tokenHash)) return { tokenHash, type };
+    if (tokenHash && type && /^[A-Za-z0-9_-]{16,}$/.test(tokenHash)) {
+      const email = readAddress(params.get('email'));
+      return email ? { tokenHash, type, email } : { tokenHash, type };
+    }
   }
   return null;
+}
+
+/**
+ * An address as the template wrote it. Supabase may or may not encode it, and
+ * a `+` that was not encoded comes out of URLSearchParams as a space; an
+ * address never holds a space, so it is turned back.
+ */
+function readAddress(value: string | null): string | undefined {
+  const email = value?.trim().replace(/ /g, '+');
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return undefined;
+  return email;
 }
 
 /**
