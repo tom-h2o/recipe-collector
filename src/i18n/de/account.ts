@@ -18,6 +18,9 @@ const account: Record<string, string> = {
   'Choose a password, so you can sign in again later.':
     'Wähle ein Passwort, damit du dich später wieder anmelden kannst.',
   'Password must be at least 8 characters.': 'Das Passwort braucht mindestens 8 Zeichen.',
+  'No connection to the server. Check your connection and try again.':
+    'Keine Verbindung zum Server. Prüfe deine Verbindung und versuche es noch einmal.',
+  'Password for': 'Passwort für',
   'This link no longer works: it was already used, or it has expired.':
     'Dieser Link funktioniert nicht mehr: Er wurde schon benutzt oder ist abgelaufen.',
   'This link no longer works': 'Dieser Link funktioniert nicht mehr',

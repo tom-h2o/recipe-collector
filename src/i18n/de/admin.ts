@@ -539,6 +539,11 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Invitations that say whose they are': 'Einladungen, die sagen, für wen sie sind',
+  'When you choose a password from an invitation or a reset email, the form now shows the email address it is for.':
+    'Wenn du über eine Einladung oder eine Mail zum Zurücksetzen ein Passwort wählst, zeigt das Formular jetzt, für welche E-Mail-Adresse es ist.',
+  'If your phone cannot reach the server for a moment, the app says so instead of calling the link expired, and you can simply try again.':
+    'Erreicht dein Handy den Server kurz nicht, sagt die App das, statt den Link für abgelaufen zu erklären, und du kannst es einfach noch einmal versuchen.',
   'Bake, not cook': 'Backen statt Kochen',
   'A recipe tagged Baking, such as a cake, now has a Bake button in place of Cook. The step-by-step mode behind it is the same.':
     'Ein Rezept mit dem Tag Backen, zum Beispiel ein Kuchen, hat jetzt den Button „Backen“ statt „Kochen“. Dahinter steckt derselbe Schritt-für-Schritt-Modus.',

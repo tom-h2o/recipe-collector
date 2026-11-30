@@ -29,13 +29,13 @@ interface AuthCall {
 
 interface Behaviour {
   /** What a password sign-in answers. */
-  signIn?: 'ok' | 'wrong-password' | 'unconfirmed';
+  signIn?: 'ok' | 'wrong-password' | 'unconfirmed' | 'offline';
   /** Whether sign-up needs the emailed link first (the project's setting). */
   signUpNeedsConfirmation?: boolean;
   /** What a password update answers. */
   updatePassword?: 'ok' | 'same-password';
   /** What redeeming a link from one of our emails answers. */
-  verify?: 'ok' | 'expired';
+  verify?: 'ok' | 'expired' | 'offline-once';
 }
 
 const sessionFor = (accessToken: string) => ({
@@ -54,6 +54,7 @@ const gotrueError = (status: number, errorCode: string, msg: string) =>
 async function signedOut(page: Page, behaviour: Behaviour = {}, startAt = '/') {
   await installMockBackend(page, { signedIn: false, email: EMAIL });
   const calls: AuthCall[] = [];
+  let verifyAttempts = 0;
   // Registered after installMockBackend, so it answers first.
   await page.route('**/auth/v1/**', async (route) => {
     const request = route.request();
@@ -67,6 +68,9 @@ async function signedOut(page: Page, behaviour: Behaviour = {}, startAt = '/') {
       const outcome = behaviour.signIn ?? 'ok';
       if (outcome === 'wrong-password') return route.fulfill(gotrueError(400, 'invalid_credentials', 'Invalid login credentials'));
       if (outcome === 'unconfirmed') return route.fulfill(gotrueError(400, 'email_not_confirmed', 'Email not confirmed'));
+      // The request never reaches the server, as on an iPhone that cannot get
+      // through: the browser's fetch fails, and Safari says "Load failed".
+      if (outcome === 'offline') return route.abort('internetdisconnected');
       return json(sessionFor('password-token'));
     }
     if (path === '/signup') {
@@ -76,6 +80,8 @@ async function signedOut(page: Page, behaviour: Behaviour = {}, startAt = '/') {
         : json({ ...MOCK_USER, email: EMAIL, confirmation_sent_at: new Date().toISOString() });
     }
     if (path === '/verify' && request.method() === 'POST') {
+      verifyAttempts += 1;
+      if (behaviour.verify === 'offline-once' && verifyAttempts === 1) return route.abort('internetdisconnected');
       return behaviour.verify === 'expired'
         ? route.fulfill(gotrueError(403, 'otp_expired', 'Email link is invalid or has expired'))
         : json(sessionFor('link-token'));
@@ -166,6 +172,16 @@ test.describe('signing in with a password', () => {
     await alert.getByRole('button', { name: /Reset password/ }).click();
     await expect(page.getByLabel('Email address')).toHaveValue(EMAIL);
     await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();
+  });
+
+  test('without a connection it says so, not the browser\'s "Load failed"', async ({ page }) => {
+    await signedOut(page, { signIn: 'offline' });
+    await page.getByLabel('Email address').fill(EMAIL);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+    await expect(page.getByRole('alert')).toContainText('No connection to the server');
+    await expect(page.getByRole('alert')).not.toContainText(/failed|supabase/i);
   });
 
   test('typing again clears the error', async ({ page }) => {
@@ -385,6 +401,58 @@ test.describe('a link from one of our emails', () => {
     await signedOut(page, {}, '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
     await expect(signInScreen(page)).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('This link no longer works');
+  });
+
+  test('the form names the address the invitation was sent to', async ({ page }) => {
+    await signedOut(page, {}, `/#token_hash=${TOKEN}&type=invite&email=charlotte%40example.de`);
+    const address = page.getByLabel('Password for');
+    await expect(address).toHaveValue('charlotte@example.de');
+    await expect(address).not.toBeEditable();
+    // Named as the username, so a password manager files the new password under it.
+    await expect(address).toHaveAttribute('autocomplete', 'username');
+    expect(page.url()).not.toContain('charlotte');
+  });
+
+  test('a link from an older email, without the address, shows no address', async ({ page }) => {
+    await signedOut(page, {}, `/#token_hash=${TOKEN}&type=invite`);
+    await expect(page.getByRole('heading', { name: 'Welcome to Speisekammer' })).toBeVisible();
+    await expect(page.getByLabel('Password for')).toHaveCount(0);
+  });
+
+  test('without a connection the link is kept, and pressing again works', async ({ page }) => {
+    // 2026-11-30: an iPhone could not reach Supabase, nothing arrived at the
+    // server, and the app said the invitation had expired.
+    const calls = await signedOut(page, { verify: 'offline-once' }, `/#token_hash=${TOKEN}&type=invite&email=charlotte%40example.de`);
+    await page.getByLabel('New password').fill('my first password');
+    await page.getByRole('button', { name: 'Set password' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('No connection to the server');
+    await expect(page.getByRole('alert')).not.toContainText('no longer works');
+    await expect(page.getByRole('heading', { name: 'Welcome to Speisekammer' })).toBeVisible();
+    await expect(page.getByLabel('Password for')).toHaveValue('charlotte@example.de');
+
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(vault(page)).toBeVisible();
+    expect(verifyCalls(calls)).toHaveLength(2);
+    expect(verifyCalls(calls)[1].body).toMatchObject({ token_hash: TOKEN, type: 'invite' });
+  });
+
+  test('a link opened in a tab where the app already runs is noticed', async ({ page }) => {
+    // Only the part after `#` differs from the app's address, so the page does
+    // not load again and the check at load never sees it.
+    const calls = await signedOut(page);
+    await expect(signInScreen(page)).toBeVisible();
+    await page.evaluate((token) => { window.location.hash = `token_hash=${token}&type=invite&email=charlotte%40example.de`; }, TOKEN);
+
+    await expect(page.getByRole('heading', { name: 'Welcome to Speisekammer' })).toBeVisible();
+    await expect(page.getByLabel('Password for')).toHaveValue('charlotte@example.de');
+    expect(page.url()).not.toContain('token_hash');
+    expect(verifyCalls(calls)).toHaveLength(0);
+
+    await page.getByLabel('New password').fill('my first password');
+    await page.getByRole('button', { name: 'Set password' }).click();
+    await expect(vault(page)).toBeVisible();
+    expect(verifyCalls(calls)[0].body).toMatchObject({ token_hash: TOKEN, type: 'invite' });
   });
 
   test('something that is not a token is not treated as a link', async ({ page }) => {

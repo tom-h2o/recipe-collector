@@ -66,3 +66,23 @@ describe('a link from one of our own emails', () => {
     expect(isExpiredLinkHash('#your-data')).toBe(false);
   });
 });
+
+describe('the address in a link from one of our emails', () => {
+  const TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c';
+
+  it('is read when the template wrote it, encoded or not', () => {
+    expect(readEmailLink(`#token_hash=${TOKEN}&type=invite&email=charlotte@example.de`))
+      .toEqual({ tokenHash: TOKEN, type: 'invite', email: 'charlotte@example.de' });
+    expect(readEmailLink(`#token_hash=${TOKEN}&type=recovery&email=charlotte%40example.de`)?.email).toBe('charlotte@example.de');
+  });
+
+  it('keeps a plus that was not encoded', () => {
+    expect(readEmailLink(`#token_hash=${TOKEN}&type=invite&email=tom+test@example.de`)?.email).toBe('tom+test@example.de');
+  });
+
+  it('leaves out what is not an address, and older links have none', () => {
+    expect(readEmailLink(`#token_hash=${TOKEN}&type=invite&email=nobody`)).toEqual({ tokenHash: TOKEN, type: 'invite' });
+    expect(readEmailLink(`#token_hash=${TOKEN}&type=invite&email=`)).toEqual({ tokenHash: TOKEN, type: 'invite' });
+    expect(readEmailLink(`#token_hash=${TOKEN}&type=invite`)).toEqual({ tokenHash: TOKEN, type: 'invite' });
+  });
+});

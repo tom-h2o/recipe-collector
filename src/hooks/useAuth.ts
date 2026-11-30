@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { emailLink, openedFromExpiredLink, openedFromInviteLink, openedFromRecoveryLink, supabase } from '@/lib/supabase';
+import { emailLink, openedFromExpiredLink, openedFromInviteLink, openedFromRecoveryLink, supabase, takeEmailLinkFromAddress } from '@/lib/supabase';
+import { isExpiredLinkHash } from '@/lib/recoveryLink';
+import { describeAuthError, isConnectionError } from '@/lib/authErrors';
 import type { EmailLink } from '@/lib/recoveryLink';
 import { describeClosedSignup, isSignupOpen } from '@/lib/signupOpen';
 import { clearPrivateCaches } from '@/lib/clearPrivateCaches';
@@ -43,6 +45,37 @@ export function useAuth() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    // A link from an email can arrive in a tab where the app already runs:
+    // the address changes only after the `#`, so nothing loads again and the
+    // check at load (src/lib/supabase.ts) never sees it. A page restored from
+    // the back-forward cache does not run its scripts again either.
+    function readAddress() {
+      if (isExpiredLinkHash(window.location.hash)) {
+        try { window.history.replaceState(null, '', window.location.pathname); } catch { /* stays */ }
+        setPendingLink(null);
+        setLinkExpired(true);
+        return;
+      }
+      const link = takeEmailLinkFromAddress();
+      if (!link) return;
+      setPendingLink(link);
+      setIsInvite(link.type === 'invite');
+      setLinkExpired(false);
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) readAddress();
+    }
+    window.addEventListener('hashchange', readAddress);
+    window.addEventListener('popstate', readAddress);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('hashchange', readAddress);
+      window.removeEventListener('popstate', readAddress);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
+
   async function signInWithEmail(email: string): Promise<{ error: string | null }> {
     const { error } = await supabase.auth.signInWithOtp({
       email,
@@ -50,13 +83,13 @@ export function useAuth() {
       // the app is invitation only it must never make an account.
       options: { emailRedirectTo: window.location.origin, shouldCreateUser: isSignupOpen() },
     });
-    if (error) return { error: describeClosedSignup(error.message) };
+    if (error) return { error: isConnectionError(error) ? describeAuthError(error) : describeClosedSignup(error.message) };
     return { error: null };
   }
 
   async function signInWithPassword(email: string, password: string): Promise<{ error: string | null }> {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
+    if (error) return { error: describeAuthError(error) };
     if (!data.session) return { error: msg('Sign in failed — please try again or use a magic link.') };
     return { error: null };
   }
@@ -67,7 +100,7 @@ export function useAuth() {
       password,
       options: { emailRedirectTo: window.location.origin },
     });
-    if (error) return { error: describeClosedSignup(error.message) };
+    if (error) return { error: isConnectionError(error) ? describeAuthError(error) : describeClosedSignup(error.message) };
     // session is null when email confirmation is required
     const needsConfirmation = !data.session;
     return { error: null, needsConfirmation };
@@ -77,13 +110,13 @@ export function useAuth() {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: window.location.origin,
     });
-    if (error) return { error: error.message };
+    if (error) return { error: describeAuthError(error) };
     return { error: null };
   }
 
   async function updatePassword(newPassword: string): Promise<{ error: string | null }> {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) return { error: error.message };
+    if (error) return { error: describeAuthError(error) };
     setIsPasswordRecovery(false);
     return { error: null };
   }
@@ -97,8 +130,14 @@ export function useAuth() {
     if (!pendingLink) return { error: null };
     const { tokenHash, type } = pendingLink;
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    if (error && isConnectionError(error)) {
+      // The server was never reached, so the token is unspent: keep the link
+      // and let the person press again. Calling it expired here is what told
+      // someone on 2026-11-30 that a working invitation had run out.
+      return { error: describeAuthError(error) };
+    }
     if (error) {
-      // Whatever the reason, this link will not work again.
+      // The server refused it: this link will not work again.
       setPendingLink(null);
       setIsPasswordRecovery(false);
       setLinkExpired(true);
@@ -115,7 +154,7 @@ export function useAuth() {
 
   async function resendConfirmation(email: string): Promise<{ error: string | null }> {
     const { error } = await supabase.auth.resend({ type: 'signup', email });
-    if (error) return { error: error.message };
+    if (error) return { error: describeAuthError(error) };
     return { error: null };
   }
 

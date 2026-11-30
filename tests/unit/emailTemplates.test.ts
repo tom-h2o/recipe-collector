@@ -34,6 +34,10 @@ describe('the sign-in email templates', () => {
       expect(links.length).toBeGreaterThanOrEqual(3);
       const type = { invite: 'invite', confirmation: 'email', magic_link: 'email', recovery: 'recovery', email_change: 'email_change' }[name];
       for (const link of links) expect(link.endsWith(`type=${type}`), link).toBe(true);
+      // Where a password is chosen, the link names the address, so the form
+      // can show whose password it is (readEmailLink; display only).
+      const withAddress = html.match(/&amp;type=\w+&amp;email=\{\{ \.Email \}\}/g) ?? [];
+      expect(withAddress.length, name).toBe(name === 'invite' || name === 'recovery' ? links.length : 0);
     }
     expect(html).toContain('lang="de"');
     expect(html).toContain('lang="en"');
