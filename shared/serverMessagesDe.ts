@@ -102,6 +102,13 @@ const server: Record<string, string> = {
     'Das ist zu lang, um es in einem Durchgang zu lesen (die Grenze liegt bei {limit} Zeichen). Füge nur das Rezept ein.',
   'Unsupported language': 'Diese Sprache wird nicht unterstützt',
 
+  // Ask about this recipe (api/scale.ts, action "ask")
+  'Please type a question.': 'Bitte gib eine Frage ein.',
+  'That question is too long.': 'Diese Frage ist zu lang.',
+  'Too many follow-up questions. Start a new conversation.': 'Zu viele Nachfragen. Fang ein neues Gespräch an.',
+  'The AI gave no usable answer. Please try again.': 'Die KI hat keine brauchbare Antwort gegeben. Bitte versuche es noch einmal.',
+  'Could not get an answer. Please try again.': 'Es kam keine Antwort. Bitte versuche es noch einmal.',
+
   // Translating (api/translate.ts, translationGuard.ts)
   'Recipe not found.': 'Rezept nicht gefunden.',
   'This recipe needs a title, ingredients and steps before it can be translated.':

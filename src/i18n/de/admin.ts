@@ -539,6 +539,11 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Ask about a recipe': 'Fragen zum Rezept',
+  'Under the ingredients of every recipe there is now "Ask about this recipe". Missing an ingredient, only have it frozen, a step went wrong? Ask, and the AI answers for this recipe and the servings you have set.':
+    'Unter den Zutaten jedes Rezepts steht jetzt „Frag zu diesem Rezept“. Fehlt eine Zutat, hast du sie nur gefroren, ist ein Schritt schiefgegangen? Frag einfach, und die KI antwortet für genau dieses Rezept und die eingestellten Portionen.',
+  'You can ask follow-up questions. The conversation is not saved: it is gone when you close the recipe. Each question counts as one AI call.':
+    'Du kannst nachfragen. Das Gespräch wird nicht gespeichert: Es ist weg, sobald du das Rezept schließt. Jede Frage zählt als ein KI-Aufruf.',
   'Invitations that say whose they are': 'Einladungen, die sagen, für wen sie sind',
   'When you choose a password from an invitation or a reset email, the form now shows the email address it is for.':
     'Wenn du über eine Einladung oder eine Mail zum Zurücksetzen ein Passwort wählst, zeigt das Formular jetzt, für welche E-Mail-Adresse es ist.',
