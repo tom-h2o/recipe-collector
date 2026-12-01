@@ -183,6 +183,37 @@ export const scaleSchema = z.object({
   targetServings: z.number().int().positive().max(1000),
 });
 
+/**
+ * A question about one recipe ("Ask about this recipe", a branch of
+ * /api/scale). The recipe itself is read from the database, never from the
+ * request; the request carries only the question, what the reader sees (the
+ * servings on screen, the app's language) and the conversation so far.
+ *
+ * The earlier turns come from the browser, which keeps them only while the
+ * recipe is open: nothing is stored. They are bounded like everything else the
+ * allowance does not measure, since it counts calls, not their size.
+ */
+export const MAX_QUESTION = 500;
+export const MAX_ANSWER = 4000;
+/** Earlier questions sent along with a follow-up. The browser stops at this many. */
+export const MAX_FOLLOW_UPS = 5;
+
+export const askRecipeSchema = z.object({
+  action: z.literal('ask'),
+  recipeId: z.string().uuid('recipeId must be a UUID'),
+  question: z.string().trim().min(1, 'Please type a question.').max(MAX_QUESTION, 'That question is too long.'),
+  servings: z.number().int().positive().max(1000).optional(),
+  language: z.enum(['en', 'de', 'fr', 'es']).optional().default('en'),
+  history: z.array(z.object({
+    question: z.string().max(MAX_QUESTION),
+    answer: z.string().max(MAX_ANSWER),
+  })).max(MAX_FOLLOW_UPS, 'Too many follow-up questions. Start a new conversation.').optional().default([]),
+});
+
+export const askResultSchema = z.object({
+  answer: z.string().trim().min(1).max(MAX_ANSWER * 2),
+});
+
 export const findImageSchema = z.object({
   title: z.string().min(1, 'title is required').max(MAX_TITLE),
   description: z.string().max(MAX_DESCRIPTION).optional(),

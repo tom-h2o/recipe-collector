@@ -207,6 +207,9 @@ const vault: Record<string, string> = {
   'Recipe scaling': 'Rezept umrechnen',
   'Adjusting quantities for a different number of servings. Mostly arithmetic with unit conversions.':
     'Mengen an eine andere Portionenzahl anpassen. Vor allem Rechnen mit Einheitenumrechnung.',
+  'Questions about a recipe': 'Fragen zum Rezept',
+  'Answering a question about the open recipe: a substitute, frozen instead of fresh, a step that went wrong. A judgement about food, sometimes about food safety, so it runs on Sonnet.':
+    'Eine Frage zum geöffneten Rezept beantworten: ein Ersatz, gefroren statt frisch, ein Schritt, der schiefging. Ein Urteil übers Essen, manchmal über Lebensmittelsicherheit, deshalb läuft es auf Sonnet.',
   'Merging the meal plan into one list and grouping it by aisle. Repetitive and well within a cheap model.':
     'Den Plan zu einer Liste zusammenführen und nach Abteilungen ordnen. Routinearbeit, die ein günstiges Modell gut schafft.',
 

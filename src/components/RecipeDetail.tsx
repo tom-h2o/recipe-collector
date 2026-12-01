@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
 import { cookButtonLabel } from '@/lib/cookLabel';
-import { Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check} from 'lucide-react';
+import { Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
@@ -11,6 +11,7 @@ import { convertTemperaturesInText } from '@/lib/temperatureUtils';
 import { MEAL_TYPES, DEFAULT_MEAL_TYPE, LANGUAGES, TAG_GROUPS } from '@/lib/constants';
 import type { Recipe, RecipeTranslation, Collection, LinkedPerson } from '@/types';
 import { CookMode } from '@/components/CookMode';
+import { AskRecipeSheet } from '@/components/AskRecipeSheet';
 import { Button } from '@/components/ui/button';
 import { RecipeGallery } from '@/components/RecipeGallery';
 import { useRecipeRatings } from '@/hooks/useRecipeRatings';
@@ -196,6 +197,9 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [planMeal, setPlanMeal] = useState<string>(DEFAULT_MEAL_TYPE);
   const [isAddingToPlan, setIsAddingToPlan] = useState(false);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
+  // "Ask about this recipe": the sheet, and the conversation inside it, which
+  // lasts as long as the recipe stays open (the sheet is keyed by its id).
+  const [showAsk, setShowAsk] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [showTagEditor, setShowTagEditor] = useState(false);
   const [notesValue, setNotesValue] = useState(recipe?.notes || '');
@@ -204,6 +208,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
 
   // Sync notes when a different recipe is opened
   useEffect(() => { setNotesValue(recipe?.notes || ''); }, [recipe?.id, recipe?.notes]);
+  useEffect(() => { setShowAsk(false); }, [recipe?.id]);
 
   /**
    * Shows the stored translation for the recipe's display language.
@@ -905,6 +910,23 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               <div className="md:col-span-3">
                 <SectionLabel>{t('Ingredients')}</SectionLabel>
                 <IngredientTable ingredients={displayIngredients} />
+                {/*
+                  Under the ingredients, where "I don't have this" comes up.
+                  Not in the action bar above: it holds Cook and three icons on
+                  purpose, and a sixth control is what recipeActions.spec.ts
+                  keeps out.
+                */}
+                <button
+                  type="button"
+                  onClick={() => setShowAsk(true)}
+                  className="mt-4 w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left bg-sk-primary-fixed/25 hover:bg-sk-primary-fixed/45 dark:bg-primary/10 dark:hover:bg-primary/20 transition-colors print:hidden"
+                >
+                  <MessageCircleQuestion className="w-5 h-5 shrink-0 text-sk-primary dark:text-primary" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold font-sans text-sk-primary dark:text-primary">{t('Ask about this recipe')}</span>
+                    <span className="block text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{t('Missing something? Only have it frozen?')}</span>
+                  </span>
+                </button>
                 {/* Per serving, so deliberately not multiplied by `scale`. */}
                 {recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
               </div>
@@ -1071,6 +1093,14 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           </div>
         </div>
         </div>{/* end overflow-y-auto */}
+        {/* Nested, like the send form: see `nestedDialogs` above. */}
+        <AskRecipeSheet
+          key={recipe.id}
+          open={showAsk}
+          onClose={() => setShowAsk(false)}
+          recipeId={recipe.id}
+          servings={recipe.servings ? scaledServings : undefined}
+        />
         {nestedDialogs}
       </DialogContent>
 

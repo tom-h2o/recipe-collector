@@ -16,6 +16,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   nutrition: msg('Nutrition, after saving'),
   translate: msg('Translation'),
   scale: msg('Scaling'),
+  ask: msg('Questions about a recipe'),
   suggest: msg('What can I cook?'),
   shopping: msg('Shopping list from the plan'),
   'find-image': msg('Cover picture search'),

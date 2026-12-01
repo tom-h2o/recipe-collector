@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
+  askResponseSchema,
   extractedRecipeResponseSchema,
   nutritionResponseSchema,
   translationResponseSchema,
 } from '../../api/_lib/responseSchemas';
 import {
+  askResultSchema,
   extractedRecipeSchema,
   nutritionResultSchema,
   translationResultSchema,
@@ -37,6 +39,11 @@ describe('Gemini schemas match the Zod schemas that validate their output', () =
   it('nutrition', () => {
     expect(Object.keys(nutritionResponseSchema.properties ?? {}).sort())
       .toEqual(zodKeys(nutritionResultSchema as never));
+  });
+
+  it('an answer about a recipe', () => {
+    expect(Object.keys(askResponseSchema.properties ?? {}).sort())
+      .toEqual(zodKeys(askResultSchema as never));
   });
 
   it('translation', () => {

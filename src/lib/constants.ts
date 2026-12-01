@@ -156,6 +156,12 @@ export const AI_TASKS: AiTaskInfo[] = [
     recommended: 'claude-haiku-5-5',
   },
   {
+    task: 'ask',
+    label: msg('Questions about a recipe'),
+    description: msg('Answering a question about the open recipe: a substitute, frozen instead of fresh, a step that went wrong. A judgement about food, sometimes about food safety, so it runs on Sonnet.'),
+    recommended: 'claude-sonnet-5-5',
+  },
+  {
     task: 'shopping',
     label: msg('Shopping list'),
     description: msg('Merging the meal plan into one list and grouping it by aisle. Repetitive and well within a cheap model.'),

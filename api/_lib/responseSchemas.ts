@@ -137,3 +137,13 @@ export const translationResponseSchema: Schema = {
   required: ['title', 'description', 'instructions', 'ingredients'],
   propertyOrdering: ['detectedSourceLanguage', 'title', 'description', 'instructions', 'ingredients'],
 };
+
+/** "Ask about this recipe": one answer, as plain text with paragraphs. */
+export const askResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    answer: { type: Type.STRING },
+  },
+  required: ['answer'],
+  propertyOrdering: ['answer'],
+};

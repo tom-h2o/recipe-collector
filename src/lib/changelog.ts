@@ -24,6 +24,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2026-12-31',
+    title: msg('Ask about a recipe'),
+    items: [
+      msg('Under the ingredients of every recipe there is now "Ask about this recipe". Missing an ingredient, only have it frozen, a step went wrong? Ask, and the AI answers for this recipe and the servings you have set.'),
+      msg('You can ask follow-up questions. The conversation is not saved: it is gone when you close the recipe. Each question counts as one AI call.'),
+    ],
+  },
+  {
     id: '2026-12-30',
     title: msg('Invitations that say whose they are'),
     items: [
