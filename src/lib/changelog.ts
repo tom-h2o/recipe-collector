@@ -24,6 +24,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    // Ids must increase with each release (see 2026-12-02 below).
+    id: '2027-01-01',
+    title: msg('Panels you can pull away'),
+    items: [
+      msg('On a phone, every panel that rises from the bottom can now be pulled down anywhere to close it, once you are at its top. Further down, pulling scrolls back up as before.'),
+      msg('The title and the ✕ stay in place while you scroll, so you no longer have to scroll back up to close a long answer.'),
+    ],
+  },
+  {
     id: '2026-12-31',
     title: msg('Ask about a recipe'),
     items: [

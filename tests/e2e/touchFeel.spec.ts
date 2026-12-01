@@ -101,6 +101,26 @@ async function pull(page: Page, sheet: Locator, distance: number) {
   await page.mouse.up();
 }
 
+/** Whether an element's content is taller than the element. */
+const scrollable = (el: Locator) => el.evaluate((node) => node.scrollHeight > node.clientHeight + 1);
+
+/**
+ * A finger on the screen, through the browser's own touch input (so the page
+ * gets real touch events and the browser may scroll): down at (x, y), moved by
+ * `distance` (downwards, or to the right with `sideways`), and lifted.
+ */
+async function touchDrag(page: Page, x: number, y: number, distance: number, { sideways = false } = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (moved: number) => [{ x: sideways ? x + moved : x, y: sideways ? y : y + moved }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let moved = 10; moved <= distance; moved += 10) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(moved) });
+    await page.waitForTimeout(25);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
 test.describe('a sheet is closed by pulling it down', () => {
   test('pulled far enough it closes; pulled a little it settles back', async ({ page }) => {
     await open(page);
@@ -138,12 +158,12 @@ test.describe('a sheet is closed by pulling it down', () => {
     await expect(sheet).toBeVisible();
   });
 
-  test('its ✕ still works, and its content is not a grab zone', async ({ page }) => {
+  test('its ✕ still works, and with a mouse its content is not a grab zone', async ({ page }) => {
     await open(page);
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     await settle(page);
-    // Dragging on the tags is scrolling, not closing.
+    // A mouse dragging on the content selects or scrolls; only a finger pulls it.
     const tag = (await sheet.getByRole('button', { name: 'Vegan', exact: true }).boundingBox())!;
     await page.mouse.move(tag.x + 4, tag.y - 6);
     await page.mouse.down();
@@ -152,6 +172,78 @@ test.describe('a sheet is closed by pulling it down', () => {
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toHaveCount(0);
+  });
+
+  test('its head stays at the top while the content scrolls', async ({ page }) => {
+    // A short phone (an iPhone SE with Safari's bars), so the Filters sheet scrolls.
+    await page.setViewportSize({ width: 390, height: 520 });
+    await open(page);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await settle(page);
+    const body = sheet.locator('[data-sheet-body]');
+    const close = sheet.getByRole('button', { name: 'Close' });
+    const closeBefore = (await close.boundingBox())!.y;
+    expect(await scrollable(body), 'the Filters sheet scrolls on this phone').toBe(true);
+
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    // The whole sheet used to scroll, ✕ and grab zone with it.
+    expect(Math.round((await close.boundingBox())!.y)).toBe(Math.round(closeBefore));
+    await close.click();
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test('a finger pulls it down by its content, once that is scrolled to the top', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await settle(page);
+    const before = (await sheet.boundingBox())!.y;
+    const tag = sheet.getByRole('button', { name: 'Vegan', exact: true });
+    const box = (await tag.boundingBox())!;
+
+    // A little: it settles back, and the tag the finger started on is not chosen.
+    await touchDrag(page, box.x + box.width / 2, box.y + box.height / 2, 40);
+    await expect(sheet).toBeVisible();
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y)).toBe(Math.round(before));
+    await expect(tag).not.toHaveAttribute('aria-pressed', 'true');
+
+    // Far enough: it closes.
+    await touchDrag(page, box.x + box.width / 2, box.y + box.height / 2, 160);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator('.recipe-card').first()).toBeVisible();
+  });
+
+  test('a finger further down the content scrolls it instead', async ({ page }) => {
+    // A short phone (an iPhone SE with Safari's bars), so the Filters sheet scrolls.
+    await page.setViewportSize({ width: 390, height: 520 });
+    await open(page);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await settle(page);
+    const body = sheet.locator('[data-sheet-body]');
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const scrolled = await body.evaluate((el) => el.scrollTop);
+    expect(scrolled).toBeGreaterThan(0);
+    const box = (await body.boundingBox())!;
+
+    await touchDrag(page, box.x + box.width / 2, box.y + 40, 160);
+    await page.waitForTimeout(300);
+    await expect(sheet).toBeVisible();
+    // The sheet never moved; the content scrolled back towards its top.
+    await expect.poll(() => body.evaluate((el) => (el.closest('[data-sheet]') as HTMLElement).style.translate)).toBe('');
+    expect(await body.evaluate((el) => el.scrollTop)).toBeLessThan(scrolled);
+  });
+
+  test('a sideways drag on the content does not move it', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await settle(page);
+    const box = (await sheet.getByRole('button', { name: 'Vegan', exact: true }).boundingBox())!;
+    await touchDrag(page, box.x + 4, box.y + 4, 120, { sideways: true });
+    await expect(sheet).toBeVisible();
   });
 
   test('cook mode\'s ingredient list too', async ({ page }) => {
