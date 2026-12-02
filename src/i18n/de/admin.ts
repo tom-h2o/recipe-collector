@@ -539,6 +539,11 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Panels you can pull away': 'Fenster zum Wegziehen',
+  'On a phone, every panel that rises from the bottom can now be pulled down anywhere to close it, once you are at its top. Further down, pulling scrolls back up as before.':
+    'Auf dem Handy lässt sich jetzt jedes Fenster, das von unten hochkommt, an beliebiger Stelle nach unten wegziehen, sobald du ganz oben bist. Weiter unten scrollt Ziehen wie bisher zurück nach oben.',
+  'The title and the ✕ stay in place while you scroll, so you no longer have to scroll back up to close a long answer.':
+    'Titel und ✕ bleiben beim Scrollen stehen, du musst also nicht mehr zurückscrollen, um eine lange Antwort zu schließen.',
   'Ask about a recipe': 'Fragen zum Rezept',
   'Under the ingredients of every recipe there is now "Ask about this recipe". Missing an ingredient, only have it frozen, a step went wrong? Ask, and the AI answers for this recipe and the servings you have set.':
     'Unter den Zutaten jedes Rezepts steht jetzt „Frag zu diesem Rezept“. Fehlt eine Zutat, hast du sie nur gefroren, ist ein Schritt schiefgegangen? Frag einfach, und die KI antwortet für genau dieses Rezept und die eingestellten Portionen.',

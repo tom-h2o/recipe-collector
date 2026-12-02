@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
 /** How far a sheet has to be pulled before letting go closes it. */
 export const SWIPE_CLOSE_DISTANCE = 90;
@@ -75,6 +75,109 @@ export function useSwipeToClose(onClose: () => void, enabled: () => boolean = ()
     onPointerUp: (event: ReactPointerEvent<HTMLElement>) => end(event, false),
     onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => end(event, true),
   };
+}
+
+/**
+ * Pulling a sheet down by its content, as a sheet in iOS itself closes: a
+ * drag that starts while the content is scrolled to its top moves the sheet;
+ * one that starts further down scrolls the content, as before.
+ *
+ * Returned as a ref callback for the sheet's scrolling body. Touch events, not
+ * pointer events: the body has to stay scrollable (`touch-action` left alone),
+ * and once the browser starts panning it cancels the pointer, whereas a
+ * non-passive `touchmove` can still be prevented on the first move — which is
+ * where the decision is made, once per gesture. Mouse and pen never pull the
+ * content (dragging there selects text); the grab zone takes them.
+ *
+ * Not taken over: a drag that starts in a field (moving the caret), while
+ * text is selected, or one that goes sideways (a row of chips).
+ */
+export function useContentSwipeToClose(onClose: () => void, enabled: () => boolean = () => true) {
+  const latest = useRef({ onClose, enabled });
+  useEffect(() => { latest.current = { onClose, enabled }; });
+
+  return useCallback((body: HTMLElement | null) => {
+    if (!body) return;
+    type Drag = { id: number; startX: number; startY: number; originY: number | null; lastY: number; lastT: number; velocity: number; sheet: HTMLElement };
+    let drag: Drag | null = null;
+    let swallowClickUntil = 0;
+
+    const touchOf = (event: TouchEvent, id: number) =>
+      Array.from(event.changedTouches).find((t) => t.identifier === id) ?? null;
+
+    function start(event: TouchEvent) {
+      drag = null;
+      if (!latest.current.enabled() || event.touches.length !== 1) return;
+      if ((event.target as Element).closest('input, textarea, select, [contenteditable="true"]')) return;
+      const sheet = body!.closest<HTMLElement>(SHEET);
+      if (!sheet) return;
+      const t = event.touches[0];
+      drag = { id: t.identifier, startX: t.clientX, startY: t.clientY, originY: null, lastY: t.clientY, lastT: event.timeStamp, velocity: 0, sheet };
+    }
+
+    function move(event: TouchEvent) {
+      const d = drag;
+      if (!d) return;
+      const t = touchOf(event, d.id);
+      if (!t) return;
+      if (d.originY === null) {
+        const dx = t.clientX - d.startX;
+        const dy = t.clientY - d.startY;
+        if (dy === 0 && dx === 0) return;
+        const selecting = !(window.getSelection()?.isCollapsed ?? true);
+        // Scrolling (or selecting, or a sideways row) wins for this gesture.
+        if (dy <= 0 || Math.abs(dx) > dy || body!.scrollTop > 0 || selecting || !event.cancelable) {
+          drag = null;
+          return;
+        }
+        d.originY = t.clientY;
+        d.sheet.style.transition = 'none';
+      }
+      if (event.cancelable) event.preventDefault();
+      const dt = event.timeStamp - d.lastT;
+      if (dt > 0) d.velocity = (t.clientY - d.lastY) / dt;
+      d.lastY = t.clientY;
+      d.lastT = event.timeStamp;
+      d.sheet.style.translate = `0 ${Math.max(0, t.clientY - d.originY)}px`;
+    }
+
+    function end(event: TouchEvent) {
+      const d = drag;
+      if (!d || !touchOf(event, d.id)) return;
+      drag = null;
+      if (d.originY === null) return;
+      // A drag is not a tap: the button it started on must not fire.
+      swallowClickUntil = event.timeStamp + 400;
+      const distance = Math.max(0, d.lastY - d.originY);
+      const flicked = d.velocity > SWIPE_CLOSE_VELOCITY && distance > 12;
+      if (event.type === 'touchend' && (distance > SWIPE_CLOSE_DISTANCE || flicked)) {
+        latest.current.onClose();
+        return;
+      }
+      d.sheet.style.transition = 'translate 0.2s ease-out';
+      d.sheet.style.translate = '';
+      window.setTimeout(() => { d.sheet.style.transition = ''; }, 220);
+    }
+
+    function click(event: MouseEvent) {
+      if (event.timeStamp > swallowClickUntil) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    body.addEventListener('touchstart', start, { passive: true });
+    body.addEventListener('touchmove', move, { passive: false });
+    body.addEventListener('touchend', end);
+    body.addEventListener('touchcancel', end);
+    body.addEventListener('click', click, true);
+    return () => {
+      body.removeEventListener('touchstart', start);
+      body.removeEventListener('touchmove', move);
+      body.removeEventListener('touchend', end);
+      body.removeEventListener('touchcancel', end);
+      body.removeEventListener('click', click, true);
+    };
+  }, []);
 }
 
 /** Below Tailwind's `sm`: where the app's sheets sit on the bottom edge. */

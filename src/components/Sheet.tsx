@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { isPhoneWidth, useSwipeToClose } from '@/hooks/useSwipeToClose';
+import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useT } from '@/i18n';
 
@@ -34,13 +34,17 @@ interface Props {
  * dialog (glass is for bars and menus).
  *
  * On a phone the sheet runs to the bottom edge and pads its content by the
- * home indicator's strip, so nothing tappable sits under it. It can be pulled
- * down by its handle or title row to close it (`useSwipeToClose`); the
- * content below stays free to scroll.
+ * home indicator's strip, so nothing tappable sits under it. Its handle, title
+ * and ✕ stay at the top while the content below them scrolls. It closes when
+ * pulled down: by its handle or title row at any time (`useSwipeToClose`), and
+ * anywhere on its content once that is scrolled to the top
+ * (`useContentSwipeToClose`), as a sheet in iOS itself does.
  */
 export function Sheet({ open, onClose, title, hideTitle, description, children, initialFocus, className }: Props) {
   const t = useT();
   const swipe = useSwipeToClose(onClose, isPhoneWidth);
+  // The content can be pulled down too, once it is scrolled to its top.
+  const contentSwipe = useContentSwipeToClose(onClose, isPhoneWidth);
   // While the keyboard is open the sheet sits on top of it (see the hook).
   const keyboard = useKeyboardInset(open);
   return (
@@ -53,12 +57,15 @@ export function Sheet({ open, onClose, title, hideTitle, description, children, 
         className={cn(
           // Phone: pinned to the bottom, full width, rounded on top only.
           'top-auto bottom-[var(--sheet-keyboard,0px)] left-0 translate-x-0 translate-y-0 w-full max-w-none rounded-t-3xl rounded-b-none',
-          'max-h-[calc(100dvh-var(--safe-top)-2rem-var(--sheet-keyboard,0px))] overflow-y-auto gap-0 p-0',
-          // One column that cannot be wider than the sheet. As a plain grid
-          // the column grew to its longest unbroken line, so a list of long
-          // recipe titles (each cut short with an ellipsis) made the content
-          // 729 px wide on a 390 px phone.
-          'grid-cols-[minmax(0,1fr)]',
+          'max-h-[calc(100dvh-var(--safe-top)-2rem-var(--sheet-keyboard,0px))] gap-0 p-0',
+          // A column whose head stays put and whose body scrolls. The whole
+          // sheet used to scroll as one, handle, title and ✕ included, so
+          // after reading down a long answer neither the ✕ nor the grab zone
+          // was on screen. Flex, not the dialog's grid: a grid column grew to
+          // its longest unbroken line (a list of long titles, each cut short
+          // with an ellipsis, made the content 729 px wide on a 390 px phone),
+          // while a flex column's items are as wide as the sheet.
+          'flex flex-col overflow-hidden',
           'pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)]',
           'bg-white dark:bg-card text-sk-on-surface dark:text-foreground ring-sk-outline-variant/40 dark:ring-border shadow-xl',
           'data-open:zoom-in-100 data-closed:zoom-out-100 data-open:slide-in-from-bottom-6 sm:data-open:slide-in-from-bottom-0 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
@@ -70,7 +77,7 @@ export function Sheet({ open, onClose, title, hideTitle, description, children, 
       >
         {/* The grab zone: the handle and the title row. `touch-none` so the
             browser leaves the gesture to us instead of scrolling the page. */}
-        <div {...swipe} data-sheet-grab className="max-sm:touch-none max-sm:cursor-grab">
+        <div {...swipe} data-sheet-grab className="shrink-0 max-sm:touch-none max-sm:cursor-grab">
         <div aria-hidden="true" className="sm:hidden mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-sk-outline-variant dark:bg-border" />
         <div className={hideTitle ? 'relative h-3 sm:h-5' : 'flex items-start justify-between gap-3 px-5 pt-4 sm:pt-5 pb-3'}>
           <div className="min-w-0">
@@ -91,7 +98,13 @@ export function Sheet({ open, onClose, title, hideTitle, description, children, 
           </button>
         </div>
         </div>
-        <div className="px-5 pb-5">{children}</div>
+        <div
+          ref={contentSwipe}
+          data-sheet-body
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5"
+        >
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
   );
