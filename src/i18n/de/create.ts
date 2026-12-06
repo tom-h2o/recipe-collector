@@ -179,6 +179,7 @@ const create: Record<string, string> = {
   '{n} portion': '{n} Portion',
   '{n} portions': '{n} Portionen',
   '{n} portions of {title}: change': '{n} Portionen für {title}: ändern',
+  '{n} portion of {title}: change': '{n} Portion für {title}: ändern',
   'One portion fewer': 'Eine Portion weniger',
   'One portion more': 'Eine Portion mehr',
   'The recipe is written for {n}. The shopping list scales its amounts to what you set here.': 'Das Rezept ist für {n} geschrieben. Die Einkaufsliste rechnet die Mengen auf das um, was du hier einstellst.',

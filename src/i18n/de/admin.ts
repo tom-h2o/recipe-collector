@@ -546,6 +546,8 @@ const admin: Record<string, string> = {
     'Rezepte, die zur Mahlzeit passen, stehen oben, beim Frühstück also die mit dem Tag Frühstück, deine Favoriten zuerst. Alle anderen Rezepte folgen darunter.',
   'The list now holds all your recipes and searches all of them, whatever is filtered in your recipe list.':
     'Die Liste enthält jetzt alle deine Rezepte und durchsucht sie alle, egal was in deiner Rezeptliste gerade gefiltert ist.',
+  'Editing a recipe brings you back to the recipe afterwards, not to the list.':
+    'Nach dem Bearbeiten eines Rezepts bist du wieder beim Rezept, nicht in der Liste.',
   'Panels you can pull away': 'Fenster zum Wegziehen',
   'On a phone, every panel that rises from the bottom can now be pulled down anywhere to close it, once you are at its top. Further down, pulling scrolls back up as before.':
     'Auf dem Handy lässt sich jetzt jedes Fenster, das von unten hochkommt, an beliebiger Stelle nach unten wegziehen, sobald du ganz oben bist. Weiter unten scrollt Ziehen wie bisher zurück nach oben.',

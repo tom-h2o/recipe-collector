@@ -3,14 +3,14 @@ import { ChefHat, Users, X, Plus, Minus, ChevronLeft, ChevronRight } from 'lucid
 import { toast } from 'sonner';
 import type { Recipe, MealPlan, RecipeTranslation } from '@/types';
 import { MEAL_TYPES } from '@/lib/constants';
-import { useT, dateLocale } from '@/i18n';
+import { useT, tn, dateLocale } from '@/i18n';
 import { Sheet } from '@/components/Sheet';
 import { PlanRecipePicker } from '@/components/PlanRecipePicker';
+import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { Button } from '@/components/ui/button';
 import { MAX_PORTIONS, portionsOf, recipePortions } from '@/lib/shoppingMeals';
 
 interface Props {
-  recipes: Recipe[];
   mealPlans: MealPlan[];
   translationsCache?: Record<string, RecipeTranslation>;
   onAddMealPlan: (date: string, mealType: string, recipeId: string) => Promise<void>;
@@ -23,10 +23,10 @@ interface Props {
   onOpenRecipe: (r: Recipe) => void;
 }
 
-export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPlan, onRemoveMealPlan, onUpdateMealPlan, userId, onRefreshMealPlans, onOpenRecipe }: Props) {
+export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRemoveMealPlan, onUpdateMealPlan, userId, onRefreshMealPlans, onOpenRecipe }: Props) {
   // The planned meal whose portions are being set, by id (the sheet below).
   const [portionsFor, setPortionsFor] = useState<string | null>(null);
-  const getTitle = useCallback((r: Recipe): string => {
+  const getTitle = useCallback((r: Pick<Recipe, 'id' | 'title' | 'preferred_language'>): string => {
     if (r.preferred_language) {
       const translation = translationsCache?.[`${r.id}:${r.preferred_language}`];
       if (translation?.title) return translation.title;
@@ -34,6 +34,10 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
     return r.title;
   }, [translationsCache]);
   const t = useT();
+  // The desktop's list to drag from: every recipe, from the table. It was the
+  // vault's loaded pages (24 at a time) under the vault's filters, so a recipe
+  // past the first page could not be planned by dragging.
+  const { recipes, loading: recipesLoading } = usePickerRecipes(true, '');
   const [weekOffset, setWeekOffset] = useState(0);
   // Track exactly which cell is being dragged over — CSS :hover is suppressed during drag
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -79,7 +83,7 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
         <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
           <ChefHat className="w-5 h-5 text-sk-primary" /> {t('Draggable Recipes')}
         </h2>
-        {recipes.length === 0 ? (
+        {recipes.length === 0 && recipesLoading ? null : recipes.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl">
             <ChefHat className="w-12 h-12 text-zinc-300 dark:text-zinc-700 mb-3" />
             <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">{t('No recipes yet')}</p>
@@ -229,7 +233,7 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
                             <button
                               type="button"
                               onClick={() => setPortionsFor(m.id)}
-                              aria-label={t('{n} portions of {title}: change', { n: portionsOf(m), title: m.recipe ? getTitle(m.recipe) : '' })}
+                              aria-label={tn(portionsOf(m), '{n} portion of {title}: change', '{n} portions of {title}: change', { title: m.recipe ? getTitle(m.recipe) : '' })}
                               className="inline-flex shrink-0 items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums text-sk-primary dark:text-primary hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
                             >
                               <Users className="w-3 h-3 opacity-70" aria-hidden="true" />{portionsOf(m)}

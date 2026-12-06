@@ -122,3 +122,31 @@ test('an open recipe does not put a focus ring on its ✕ after a tap', async ({
   await page.keyboard.press('Escape');
   await expect(close).toBeHidden();
 });
+
+test('on a computer, the list to drag from holds every recipe too', async ({ browser }) => {
+  // The desktop's draggable list was the vault's loaded pages as well.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
+  const page = await context.newPage();
+  await installMockBackend(page);
+  await servePicker(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Meal Planner' }).filter({ visible: true }).first().click();
+  await expect(page.locator('[draggable="true"]').filter({ hasText: 'Lentil Dal' })).toBeVisible();
+  await context.close();
+});
+
+test('one serving is "1 Portion", not "1 Portionen"', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de-DE', hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await installMockBackend(page);
+  await servePicker(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Plan', exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole('button', { name: /^Rezept hinzufügen: Frühstück/ }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Hinzufügen: Frühstück' });
+  // Avocado Toast serves one; the pizza two.
+  await expect(sheet.getByRole('button', { name: /Avocado Toast/ })).toContainText('Für 1 Portion');
+  await expect(sheet.getByRole('button', { name: /Avocado Toast/ })).not.toContainText('Portionen');
+  await expect(sheet.getByRole('button', { name: /Classic Margherita Pizza/ })).toContainText('Für 2 Portionen');
+  await context.close();
+});
