@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ChefHat, Users, X, Plus, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Recipe, MealPlan, RecipeTranslation } from '@/types';
@@ -6,6 +6,8 @@ import { MEAL_TYPES } from '@/lib/constants';
 import { useT, tn, dateLocale } from '@/i18n';
 import { Sheet } from '@/components/Sheet';
 import { PlanRecipePicker } from '@/components/PlanRecipePicker';
+import { PlanWeekList } from '@/components/PlanWeekList';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { Button } from '@/components/ui/button';
 import { MAX_PORTIONS, portionsOf, recipePortions } from '@/lib/shoppingMeals';
@@ -23,6 +25,9 @@ interface Props {
   onOpenRecipe: (r: Recipe) => void;
 }
 
+/** How long a removed dish can be brought back. */
+const UNDO_MS = 5000;
+
 export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRemoveMealPlan, onUpdateMealPlan, userId, onRefreshMealPlans, onOpenRecipe }: Props) {
   // The planned meal whose portions are being set, by id (the sheet below).
   const [portionsFor, setPortionsFor] = useState<string | null>(null);
@@ -37,7 +42,11 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
   // The desktop's list to drag from: every recipe, from the table. It was the
   // vault's loaded pages (24 at a time) under the vault's filters, so a recipe
   // past the first page could not be planned by dragging.
-  const { recipes, loading: recipesLoading } = usePickerRecipes(true, '');
+  // From lg the week is a grid with recipes to drag into it; below, a list
+  // (PlanWeekList). One or the other is rendered, never both.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  // Loaded only where the list is shown.
+  const { recipes, loading: recipesLoading } = usePickerRecipes(wide, '');
   const [weekOffset, setWeekOffset] = useState(0);
   // Track exactly which cell is being dragged over — CSS :hover is suppressed during drag
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -52,8 +61,66 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
     return { date: dateStr, label: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }), isToday: dateStr === today };
   });
 
+
+  // Removing waits for its Undo: the entry is hidden at once and deleted when
+  // the notice runs out (or the planner closes). It used to go on the first
+  // tap of a red ✕ that sat beside the portions.
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
+  const pendingRemovals = useRef(new Map<string, number>());
+  const visiblePlans = useMemo(() => mealPlans.filter((m) => !removing.has(m.id)), [mealPlans, removing]);
+
+  const commitRemoval = useCallback(async (id: string) => {
+    pendingRemovals.current.delete(id);
+    try {
+      await onRemoveMealPlan(id);
+    } catch {
+      toast.error(t('Failed to remove meal.'));
+    } finally {
+      setRemoving((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    }
+  }, [onRemoveMealPlan, t]);
+
+  function removeWithUndo(m: MealPlan) {
+    if (pendingRemovals.current.has(m.id)) return;
+    setRemoving((prev) => new Set(prev).add(m.id));
+    const timer = window.setTimeout(() => { void commitRemoval(m.id); }, UNDO_MS);
+    pendingRemovals.current.set(m.id, timer);
+    toast(t('Removed from the plan'), {
+      description: m.recipe ? getTitle(m.recipe) : undefined,
+      duration: UNDO_MS,
+      action: {
+        label: t('Undo'),
+        onClick: () => {
+          const pending = pendingRemovals.current.get(m.id);
+          if (pending === undefined) return;
+          window.clearTimeout(pending);
+          pendingRemovals.current.delete(m.id);
+          setRemoving((prev) => { const next = new Set(prev); next.delete(m.id); return next; });
+        },
+      },
+    });
+  }
+
+  // Leaving the planner does not cancel a removal: it is carried out now. The
+  // callback is read through a ref so a new function from the parent does not
+  // run this cleanup (and every pending removal) on an ordinary re-render.
+  const removeRef = useRef(onRemoveMealPlan);
+  useEffect(() => { removeRef.current = onRemoveMealPlan; });
+  useEffect(() => {
+    const pending = pendingRemovals.current;
+    return () => {
+      for (const [id, timer] of pending) {
+        window.clearTimeout(timer);
+        void removeRef.current(id).catch(() => {});
+      }
+      pending.clear();
+    };
+  }, []);
+
+  const canEdit = (m: MealPlan) => !!onUpdateMealPlan && (!m.user_id || !userId || m.user_id === userId);
+
   function getDayCalories(date: string): number {
-    return mealPlans
+    return visiblePlans
       .filter((m) => m.date === date && m.recipe?.nutrition)
       .reduce((sum, m) => sum + (m.recipe?.nutrition?.calories ?? 0), 0);
   }
@@ -72,14 +139,15 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
   const weeklyCalories = useMemo(
     () => days.reduce((sum, { date }) => sum + getDayCalories(date), 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [days, mealPlans],
+    [days, visiblePlans],
   );
 
   return (
     <>
     <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 animate-in fade-in duration-500">
-      {/* Recipe sidebar — collapsible on mobile */}
-      <div className="w-full lg:w-1/3 xl:w-1/4 space-y-4 hidden lg:block">
+      {/* Recipes to drag into the week: on a computer only. */}
+      {wide && (
+      <div className="w-full lg:w-1/3 xl:w-1/4 space-y-4">
         <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
           <ChefHat className="w-5 h-5 text-sk-primary" /> {t('Draggable Recipes')}
         </h2>
@@ -116,6 +184,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
           </div>
         )}
       </div>
+      )}
 
       <div className="flex-1 space-y-4">
         <div className="flex items-center justify-between">
@@ -132,7 +201,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
             </span>
             <div className="flex items-center gap-2">
               {weeklyCalories > 0 && (
-                <span className="text-[11px] font-semibold font-sans text-sk-primary dark:text-primary bg-sk-primary-fixed/40 dark:bg-primary/15 px-2 py-0.5 rounded-full">
+                <span className="text-xs font-sans tabular-nums text-sk-outline dark:text-muted-foreground">
                   {t('~{kcal} kcal / week', { kcal: Math.round(weeklyCalories).toLocaleString(dateLocale()) })}
                 </span>
               )}
@@ -154,7 +223,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-        {days.map(({ date, label, isToday }) => {
+        {wide ? days.map(({ date, label, isToday }) => {
           const dayCalories = getDayCalories(date);
           return (
             <div key={date} className="bg-white dark:bg-zinc-900/50 p-3 sm:p-5 rounded-2xl shadow-sm border border-zinc-100 dark:border-zinc-800">
@@ -218,7 +287,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                           <Plus className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      {mealPlans.filter((m) => m.date === date && m.meal_type === meal).map((m) => (
+                      {visiblePlans.filter((m) => m.date === date && m.meal_type === meal).map((m) => (
                         <div key={m.id} className="bg-sk-primary-fixed/40 dark:bg-primary/15 text-sk-on-surface dark:text-foreground p-1.5 sm:p-2 rounded-lg mt-1 sm:mt-1.5 flex justify-between items-center group shadow-ambient text-xs sm:text-sm">
                           <span
                             className="truncate font-semibold cursor-pointer py-0.5"
@@ -244,13 +313,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                             </span>
                           )}
                           <button
-                            onClick={async () => {
-                              try {
-                                await onRemoveMealPlan(m.id);
-                              } catch {
-                                toast.error(t('Failed to remove meal.'));
-                              }
-                            }}
+                            onClick={() => removeWithUndo(m)}
                             className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 p-1 rounded-md transition-all shrink-0 ml-1 sm:ml-2"
                             title={t('Remove')}
                           >
@@ -264,7 +327,20 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
               </div>
             </div>
           );
-        })}
+        }) : (
+          <PlanWeekList
+            days={days}
+            mealPlans={visiblePlans}
+            getTitle={getTitle}
+            caloriesOf={getDayCalories}
+            portionsOf={portionsOf}
+            canEdit={canEdit}
+            onAdd={(date, meal) => setMobilePicker({ date, meal })}
+            onOpenRecipe={onOpenRecipe}
+            onPortions={setPortionsFor}
+            onRemove={removeWithUndo}
+          />
+        )}
       </div>
     </div>
 

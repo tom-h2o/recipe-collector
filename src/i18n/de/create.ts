@@ -142,6 +142,12 @@ const create: Record<string, string> = {
   'The recipes could not be loaded.': 'Die Rezepte konnten nicht geladen werden.',
   'Serves {n}': 'Für {n} Portionen',
   'Failed to add meal plan.': 'Das Rezept konnte nicht eingeplant werden.',
+  'Removed from the plan': 'Aus dem Plan genommen',
+  'Undo': 'Rückgängig',
+  'Change portions': 'Portionen ändern',
+  'Add another dish to {meal}': 'Noch ein Gericht zum {meal}',
+  'Remove from the plan': 'Aus dem Plan nehmen',
+  'Options for {title}': 'Optionen für {title}',
   'Failed to remove meal.': 'Der Eintrag konnte nicht entfernt werden.',
 
   // ── Einkauf (ShoppingList) ────────────────────────────────────────────────
