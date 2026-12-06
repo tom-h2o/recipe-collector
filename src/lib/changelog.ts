@@ -53,17 +53,6 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     // Ids must increase with each release (see 2026-12-02 below).
-    id: '2027-01-02',
-    title: msg('Planning a meal on the phone'),
-    items: [
-      msg('Choosing a recipe for the plan no longer brings up the keyboard straight away: the list is in view, and the keyboard comes when you tap the search field.'),
-      msg('Recipes tagged for the meal come first, for breakfast those tagged Breakfast, with your favourites at the top. All other recipes follow below.'),
-      msg('The list now holds all your recipes and searches all of them, whatever is filtered in your recipe list.'),
-      msg('Editing a recipe brings you back to the recipe afterwards, not to the list.'),
-    ],
-  },
-  {
-    // Ids must increase with each release (see 2026-12-02 below).
     id: '2027-01-01',
     date: '2026-12-02',
     title: msg('Panels you can pull away'),
