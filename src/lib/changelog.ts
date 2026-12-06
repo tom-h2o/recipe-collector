@@ -5,9 +5,15 @@
  * commit as the change it describes — a release note that can drift from what
  * was actually deployed is worse than none.
  *
- * `id` is the release date and must stay sortable as a plain string: "seen" is
+ * `id` orders the releases and must stay sortable as a plain string: "seen" is
  * stored as the newest id the reader has acknowledged, and anything greater is
- * unread. Never reuse or re-order ids.
+ * unread. Never reuse or re-order ids. It looks like a date but is not one:
+ * several releases went out on one day, each needed a greater id, so the ids
+ * ran ahead of the calendar (2027-01-02 on 2026-12-06). They cannot be moved
+ * back, or a reader who has seen the greatest would never see the next.
+ *
+ * `date` is the day the release shipped, and the one shown. Write today's date
+ * on a new entry; the id is simply one more than the previous id.
  *
  * Titles and items are English and marked with msg(); WhatsNew translates
  * them where they are shown (German in src/i18n/de/admin.ts).
@@ -15,8 +21,10 @@
 import { msg } from '@/i18n';
 
 export interface ReleaseNote {
-  /** YYYY-MM-DD. Sorted and compared as a string. */
+  /** YYYY-MM-DD in form only: the order of releases, compared as a string. Never shown. */
   id: string;
+  /** YYYY-MM-DD: the day the release shipped. This is what the reader sees. */
+  date: string;
   title: string;
   /** Written for someone who uses the app, not someone who reads the diff. */
   items: string[];
@@ -24,8 +32,17 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-03',
+    date: '2026-12-06',
+    title: msg('The right dates under What\'s new'),
+    items: [
+      msg('Each entry here now shows the day it came out. Some showed dates that had not happened yet.'),
+    ],
+  },
+  {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2027-01-02',
+    date: '2026-12-06',
     title: msg('Planning a meal on the phone'),
     items: [
       msg('Choosing a recipe for the plan no longer brings up the keyboard straight away: the list is in view, and the keyboard comes when you tap the search field.'),
@@ -37,6 +54,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2027-01-01',
+    date: '2026-12-02',
     title: msg('Panels you can pull away'),
     items: [
       msg('On a phone, every panel that rises from the bottom can now be pulled down anywhere to close it, once you are at its top. Further down, pulling scrolls back up as before.'),
@@ -45,6 +63,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-31',
+    date: '2026-12-01',
     title: msg('Ask about a recipe'),
     items: [
       msg('Under the ingredients of every recipe there is now "Ask about this recipe". Missing an ingredient, only have it frozen, a step went wrong? Ask, and the AI answers for this recipe and the servings you have set.'),
@@ -53,6 +72,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-30',
+    date: '2026-11-30',
     title: msg('Invitations that say whose they are'),
     items: [
       msg('When you choose a password from an invitation or a reset email, the form now shows the email address it is for.'),
@@ -62,6 +82,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-29',
+    date: '2026-11-29',
     title: msg('Bake, not cook'),
     items: [
       msg('A recipe tagged Baking, such as a cake, now has a Bake button in place of Cook. The step-by-step mode behind it is the same.'),
@@ -69,6 +90,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-28',
+    date: '2026-11-29',
     title: msg('A finer S on the jar'),
     items: [
       msg('The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.'),
@@ -76,6 +98,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-27',
+    date: '2026-11-29',
     title: msg('The Vault is now called Recipes'),
     items: [
       msg('The first tab says what is in it: Recipes. A vault no longer fitted an app named after a pantry, with a jar for a logo.'),
@@ -84,6 +107,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-26',
+    date: '2026-11-29',
     title: msg('A new logo'),
     items: [
       msg('Speisekammer has a new mark: a preserving jar with an S on it, in place of the key. You will see it in the app, in the browser tab and, after adding the app to your Home Screen again, as its icon.'),
@@ -91,6 +115,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-25',
+    date: '2026-11-29',
     title: msg('Shared recipes look like the app'),
     items: [
       msg('The page behind a public link is drawn like a recipe inside the app, and fits a phone: the title no longer pushes Cook and Print off the edge.'),
@@ -99,6 +124,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-24',
+    date: '2026-11-28',
     title: msg('First steps, for someone new'),
     items: [
       msg('A short guide shows a new person the first four things: putting the app on the Home Screen, adding a recipe, setting up the iPhone Shortcuts, and where cooking, planning and shopping are.'),
@@ -108,6 +134,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-23',
+    date: '2026-11-28',
     title: msg('“What can I cook?” on a phone'),
     items: [
       msg('The suggestions fit the screen: long recipe names are cut short instead of running off the edge, and each shows two lines of ingredients.'),
@@ -117,6 +144,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-22',
+    date: '2026-11-28',
     title: msg('Search in German and English, and a roomier top bar'),
     items: [
       msg('Search finds recipes in both languages: “eggs” finds a recipe with “Eier”, and “Kartoffeln” one with “potatoes”. New recipes get this at once; older ones as soon as they have been updated.'),
@@ -128,6 +156,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-21',
+    date: '2026-11-28',
     title: msg('A shopping list for the meals you choose, and smoother on a phone'),
     items: [
       msg('Shopping shows the meals your list is for: today and the next 7 days. Untick a meal to leave it off, and set how many portions you are cooking; the amounts on the list follow.'),
@@ -143,6 +172,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-20',
+    date: '2026-11-27',
     title: msg('Speisekammer now speaks German'),
     items: [
       msg('The whole app is available in German as well as English. It follows the language of your phone or computer.'),
@@ -152,6 +182,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-19',
+    date: '2026-11-27',
     title: msg('A calmer top bar, and everything about you in one place'),
     items: [
       msg('On a phone, your account is now the last tab at the bottom (“You”). Settings, dark mode, What’s new, feedback and sign-out are all there, so the top bar keeps just Suggest and Add recipe. On a computer the same list opens from your avatar.'),
@@ -166,6 +197,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-18',
+    date: '2026-11-27',
     title: msg('Better search, a screen that stays on, and a way to tell us'),
     items: [
       msg('Search finds more: “Kartoffel” now finds “Kartoffeln” and “Kartoffelsuppe”, “Suppe” finds “Kartoffelsuppe”, and results appear while you are still typing a word. Several words work together, and tags are searched too.'),
@@ -179,6 +211,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-12-17',
+    date: '2026-11-27',
     title: msg('The top bar fits the screen'),
     items: [
       msg('On phones 360 pixels wide, many Android phones among them, the bar at the top no longer runs past the edge of the screen, so the page no longer slides sideways when you swipe.'),
@@ -189,6 +222,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-16',
+    date: '2026-11-26',
     title: msg('Privacy and safety fixes'),
     items: [
       msg('Photos you send from your iPhone are now stored without their hidden details, such as where they were taken.'),
@@ -200,6 +234,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-15',
+    date: '2026-11-26',
     title: msg('Password reset fixed'),
     items: [
       msg('The link in a “reset your password” email now asks for a new password, as it should. It used to sign you straight in without letting you set one.'),
@@ -208,6 +243,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-14',
+    date: '2026-11-25',
     title: msg('One Shortcut for pages and links'),
     items: [
       msg('The Safari Shortcut now takes links from Instagram and other apps too, so one entry in the share sheet does both: in Safari it reads the page you have open, anywhere else it sends the link.'),
@@ -217,6 +253,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-13',
+    date: '2026-11-25',
     title: msg('Tidier Settings'),
     items: [
       msg('The tabs in Settings fit on one row of a phone, and the AI models have a tab of their own instead of sitting at the end of General.'),
@@ -226,6 +263,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-12',
+    date: '2026-11-24',
     title: msg('Recipes from Instagram'),
     items: [
       msg('A third iPhone Shortcut, “Send link to Speisekammer”: on an Instagram post or reel, tap Share and send it. The recipe is read from the post’s caption. Set it up under Settings → iPhone Shortcuts. Links from other apps work too.'),
@@ -236,6 +274,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-11',
+    date: '2026-11-24',
     title: msg('Ingredients in cook mode'),
     items: [
       msg('Cook mode shows the ingredients each step needs right under it, with amounts. Tap one to tick it off.'),
@@ -246,6 +285,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-10',
+    date: '2026-11-24',
     title: msg('The iPhone Shortcuts answer at once'),
     items: [
       msg('Sending a picture or a Safari page now says “Got it” as soon as it has arrived, instead of waiting while the recipe is read. The recipe appears among your recipes about a minute later, marked New.'),
@@ -254,6 +294,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-09',
+    date: '2026-11-22',
     title: msg('Filter by more, and combine filters'),
     items: [
       msg('Above your recipes: Diet, Cuisine, Meal, Main ingredient and More each open a menu, so every tag can be filtered by. Pick from several to combine them, for example Vegetarian and Italian.'),
@@ -263,6 +304,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-08',
+    date: '2026-11-22',
     title: msg('A calmer way to add recipes'),
     items: [
       msg('Adding a recipe starts with a choice: from a website, photos, a PDF or text, or Enter it manually for the full editor.'),
@@ -274,6 +316,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-07',
+    date: '2026-11-22',
     title: msg('Save recipes straight from Safari'),
     items: [
       msg('A second iPhone Shortcut, Save page to Speisekammer: open a recipe in Safari, tap Share and it is saved with its link. It works for sites like REWE and EDEKA that block the link import.'),
@@ -283,6 +326,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-06',
+    date: '2026-11-22',
     title: msg('When a website will not share its recipe'),
     items: [
       msg('Some sites, REWE and EDEKA among them, block apps from reading their pages. Instead of "Forbidden" you now see which site it is and three ways that work: paste the text, save the page as a PDF, or use screenshots. The link stays with the recipe.'),
@@ -291,6 +335,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-05',
+    date: '2026-11-22',
     title: msg('Add the iPhone Shortcut with one tap'),
     items: [
       msg('Settings → iPhone Shortcut now has an Add to Shortcuts button. Make your key, copy it, tap the button, and paste the key when the Shortcuts app asks for it. No need to build the Shortcut yourself any more.'),
@@ -299,6 +344,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-04',
+    date: '2026-11-22',
     title: msg('Send recipes straight from your photos'),
     items: [
       msg('With an iPhone Shortcut you can now send recipes from the Photos app: select one or more pictures, tap Share, then Send to Speisekammer. Several pages become one recipe, or one recipe per picture if you prefer. Set it up once under Settings → iPhone Shortcut.'),
@@ -308,6 +354,7 @@ export const RELEASES: ReleaseNote[] = [
   {
     // Ids must increase with each release (see 2026-12-02 below).
     id: '2026-12-03',
+    date: '2026-11-22',
     title: msg('Claude does the AI work now, with Gemini standing by'),
     items: [
       msg('Reading recipes from photos, PDFs and web pages, translating, tagging, nutrition and the rest now run on Anthropic\'s Claude.'),
@@ -319,6 +366,7 @@ export const RELEASES: ReleaseNote[] = [
     // Ids are compared as strings and must increase with each release, not
     // follow the calendar: an earlier one would count as already read.
     id: '2026-12-02',
+    date: '2026-11-21',
     title: msg('One set of AI models for everyone'),
     items: [
       msg('The AI models are now chosen once, for everyone, by the app\'s admin. Choosing your own could put a task on a model this app has no allowance for, and then every call to it failed.'),
@@ -329,6 +377,7 @@ export const RELEASES: ReleaseNote[] = [
     // After 2026-11-30, not today's date: ids are compared as strings, and an
     // earlier one would count as already read for anyone who saw that release.
     id: '2026-12-01',
+    date: '2026-11-21',
     title: msg('Fewer failed imports when Gemini is busy'),
     items: [
       msg('Importing a recipe from a photo or a PDF now waits and tries again when the AI model is busy, as every other AI feature already did. Before, a single busy moment made the import fail straight away.'),
@@ -337,6 +386,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-30',
+    date: '2026-11-21',
     title: msg('Tags, nutrition and translations on the Lite model'),
     items: [
       msg('If you chose the Lite model for tagging, nutrition or translation, those failed every time: the app asked the model to switch its reasoning off in a way newer Gemini models no longer accept. It now asks each model for the lowest reasoning it offers, and falls back to its default if it refuses.'),
@@ -344,6 +394,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-29',
+    date: '2026-11-21',
     title: msg('Fixed for iPhone, and clearer recipe cards'),
     items: [
       msg('On an iPhone the header sat behind the clock and the camera, where a tap goes to the phone instead of the app. That is why its buttons did nothing and looked blurred. It now starts just below them, and so do the close buttons of a recipe, cook mode and the photo viewer, and the notices that pop up. The buttons at the foot of cook mode no longer sit on the home bar.'),
@@ -353,6 +404,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-28',
+    date: '2026-11-20',
     title: msg('A new look: glass'),
     items: [
       msg('The tab bar now floats over the page as a glass capsule, and a tinted pill slides to the tab you choose. On a phone the page runs out softly beneath it. The header, the dropdown menus and the small round buttons that sit on photos are glass too.'),
@@ -362,6 +414,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-27',
+    date: '2026-11-20',
     title: msg('Translating no longer gets stuck'),
     items: [
       msg('Opening a recipe could start a translation by itself and lock every language until it finished. A translation now only starts when you choose a language, and while it is being made you can still pick any other language, or the original, to stop it.'),
@@ -371,6 +424,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-26',
+    date: '2026-11-20',
     title: msg('Deleting a translation really deletes it'),
     items: [
       msg('Deleting a translation removed the tick but not the translation: choosing the language again showed the same text as before, and no new one was made until you reloaded the app. A deleted translation is now gone, and choosing the language again makes a fresh one.'),
@@ -379,6 +433,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-25',
+    date: '2026-11-20',
     title: msg('Sending a recipe keeps it open'),
     items: [
       msg('When you send a recipe to a friend, the recipe now stays open behind the email form. Before, it closed as soon as the form appeared, so after sending or cancelling you were back in the list and had to find the recipe again.'),
@@ -386,6 +441,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-24',
+    date: '2026-11-19',
     title: msg('Translations keep their steps'),
     items: [
       msg('A translated recipe could come back with several steps run together into one point. Each step is now translated on its own, and a translation whose number of steps does not match the recipe is thrown away and asked for again instead of being saved.'),
@@ -394,6 +450,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-23',
+    date: '2026-11-19',
     title: msg('Fix for a page that kept reloading'),
     items: [
       msg('On some browsers the app could reload itself over and over, flickering and impossible to use. That was a fault in an earlier fix: when a part of the app would not load, it reloaded the page to recover — and then did so again on every reload. It now reloads once at most.'),
@@ -402,6 +459,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-22',
+    date: '2026-11-19',
     title: msg('Paste a recipe as text'),
     items: [
       msg('Adding a recipe has a fourth way in: Text. Paste a recipe from a chat message, a note or another app — ingredients and steps in any order — and it is sorted into the form for you to check, in the language it was written in.'),
@@ -410,6 +468,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-21',
+    date: '2026-11-19',
     title: msg('Translations that come out wrong are no longer kept'),
     items: [
       msg('A translation could come back with stray text from the AI in the middle of the title, and was saved like that — so the recipe stayed broken in that language until you deleted it. Such a result is now thrown away and asked for again, and if the second try is no better you get a message instead of a damaged recipe.'),
@@ -418,6 +477,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-20',
+    date: '2026-11-18',
     title: msg('Fixes for a blank page and for deleting translations'),
     items: [
       msg('After an update, the app could open as a blank white page on a device that still had the previous version cached — it now notices and reloads itself once.'),
@@ -426,6 +486,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-19',
+    date: '2026-11-18',
     title: msg('Better shared links, and a fix for translation'),
     items: [
       msg('Translating a recipe from a connected account used to fail outright. It now works — the check behind it was asking whether you owned the recipe rather than whether you could see it.'),
@@ -441,6 +502,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-18',
+    date: '2026-11-18',
     title: msg('Share a recipe with someone who has no account'),
     items: [
       msg('Open a recipe, choose "Create public link", and send it to anyone — they can read the whole recipe without signing up or installing anything.'),
@@ -456,6 +518,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-11-17',
+    date: '2026-11-17',
     title: msg('Moved to Google\'s Gemini 4 models'),
     items: [
       msg('Recipe extraction, tagging and the rest now run on Gemini 4, the generation that replaced the models this app was using.'),
@@ -466,6 +529,7 @@ export const RELEASES: ReleaseNote[] = [
   },
   {
     id: '2026-09-05',
+    date: '2026-09-05',
     title: msg('Ratings you each own, and a faster brain'),
     items: [
       msg('You and anyone you are connected with can now rate the same recipe separately. Your stars are yours; theirs appear underneath.'),

@@ -12,10 +12,10 @@ interface Props {
   onClose: () => void;
 }
 
-function formatDate(id: string): string {
-  const d = new Date(`${id}T00:00:00Z`);
+function formatDate(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(d.getTime())
-    ? id
+    ? day
     : d.toLocaleDateString(dateLocale(), { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
 
@@ -84,7 +84,7 @@ function WhatsNewDialog({ releases, unreadCount, onClose }: Omit<Props, 'isOpen'
               <section key={release.id}>
                 <h3 className="font-semibold text-zinc-900 dark:text-zinc-100">{t(release.title)}</h3>
                 <p className="text-[11px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400 mb-2">
-                  {formatDate(release.id)}
+                  {formatDate(release.date)}
                 </p>
                 <ul className="space-y-1.5">
                   {release.items.map((item, i) => (

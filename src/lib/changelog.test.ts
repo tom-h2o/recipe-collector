@@ -14,6 +14,23 @@ describe('release notes', () => {
     for (const r of RELEASES) expect(r.id, `${r.id} is not YYYY-MM-DD`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('carry the day they shipped, which is what is shown', () => {
+    // The ids ran ahead of the calendar (several releases a day, each needing
+    // a greater id), and the dialog showed them: "2 January 2027" on a release
+    // from 6 December 2026. The date is its own field now.
+    for (const r of RELEASES) {
+      expect(r.date, `${r.id} has no YYYY-MM-DD date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Number.isNaN(new Date(`${r.date}T00:00:00Z`).getTime()), `${r.date} is not a day`).toBe(false);
+      // A release cannot ship after the id that orders it.
+      expect(r.date <= r.id, `${r.id} is dated ${r.date}, after its own id`).toBe(true);
+    }
+  });
+
+  it('are dated newest first too: a newer release never shipped before an older one', () => {
+    const dates = RELEASES.map((r) => r.date);
+    expect([...dates].sort().reverse()).toEqual(dates);
+  });
+
   it('has no duplicate ids', () => {
     const ids = RELEASES.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
