@@ -43,6 +43,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  initialFocus,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
@@ -50,10 +51,21 @@ function DialogContent({
   const trapFocus = useFocusTrap()
   useReturnFocus()
   const t = useT()
+  const popupRef = React.useRef<HTMLDivElement>(null)
+  // Opened by a tap or a click, focus goes to the dialog itself, not to its
+  // first control. That first control is usually the ✕, and the browser drew
+  // its focus ring after a tap too: a coloured ring around the recipe's ✕ read
+  // as a second button behind it. Opened from the keyboard, the default
+  // stands (the first control), where a ring is what the person needs. A
+  // dialog that names its own initialFocus (a field to type in) keeps it.
+  const focusOnOpen: DialogPrimitive.Popup.Props["initialFocus"] =
+    initialFocus ?? ((openType) => (openType === "keyboard" ? true : popupRef.current))
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
+        ref={popupRef}
+        initialFocus={focusOnOpen}
         onKeyDown={trapFocus}
         data-slot="dialog-content"
         className={cn(

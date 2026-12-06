@@ -3,6 +3,17 @@
 @tailwind utilities;
 
 @layer base {
+  /*
+   * The app's own focus ring, for keyboard use (:focus-visible), in its green
+   * rather than the browser's colour: Chromium draws an amber ring, the
+   * colour of the favourite star. In the base layer, so a control that styles
+   * its own focus (fields with focus:ring, the shadcn buttons) keeps it.
+   */
+  :focus-visible {
+    outline: 2px solid rgb(var(--sk-primary));
+    outline-offset: 2px;
+  }
+
   :root {
     /* Speisekammer — "The Curated Atelier" design system */
     /* NOTE: colour tokens are bare oklch *components* (no oklch() wrapper).

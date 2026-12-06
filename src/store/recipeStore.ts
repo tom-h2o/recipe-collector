@@ -155,7 +155,7 @@ function hasFilters(filters: string | readonly string[] | null | undefined): fil
  * linked account's recipes, and without the owner filter a partner who
  * adopted one of *your* recipes made your original vanish from your own vault.
  */
-async function getAdoptedOriginalIds(): Promise<string[]> {
+export async function getAdoptedOriginalIds(): Promise<string[]> {
   try {
     // From the stored session: no request, and no user means nothing adopted.
     const { data: { session } } = await supabase.auth.getSession();

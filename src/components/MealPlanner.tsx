@@ -1,11 +1,11 @@
 import { useState, useMemo, useCallback } from 'react';
-import { ChefHat, Users, X, Plus, Minus, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { ChefHat, Users, X, Plus, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Recipe, MealPlan, RecipeTranslation } from '@/types';
 import { MEAL_TYPES } from '@/lib/constants';
 import { useT, dateLocale } from '@/i18n';
-import { useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { Sheet } from '@/components/Sheet';
+import { PlanRecipePicker } from '@/components/PlanRecipePicker';
 import { Button } from '@/components/ui/button';
 import { MAX_PORTIONS, portionsOf, recipePortions } from '@/lib/shoppingMeals';
 
@@ -34,17 +34,11 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
     return r.title;
   }, [translationsCache]);
   const t = useT();
-  // The recipe picker is a bottom sheet below lg.
-  const pickerSwipe = useSwipeToClose(
-    () => { setMobilePicker(null); setMobileSearch(''); },
-    () => window.matchMedia('(max-width: 1023px)').matches,
-  );
   const [weekOffset, setWeekOffset] = useState(0);
   // Track exactly which cell is being dragged over — CSS :hover is suppressed during drag
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
-  // Mobile: picker modal state
+  // The recipe picker (PlanRecipePicker): which slot it is filling, if open.
   const [mobilePicker, setMobilePicker] = useState<{ date: string; meal: string } | null>(null);
-  const [mobileSearch, setMobileSearch] = useState('');
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -60,19 +54,12 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
       .reduce((sum, m) => sum + (m.recipe?.nutrition?.calories ?? 0), 0);
   }
 
-  const mobileFilteredRecipes = useMemo(() => {
-    if (!mobileSearch.trim()) return recipes;
-    const q = mobileSearch.toLowerCase();
-    return recipes.filter((r) => getTitle(r).toLowerCase().includes(q));
-  }, [recipes, mobileSearch, getTitle]);
-
   async function handleMobilePick(recipeId: string) {
     if (!mobilePicker) return;
     try {
       await onAddMealPlan(mobilePicker.date, mobilePicker.meal, recipeId);
       onRefreshMealPlans();
       setMobilePicker(null);
-      setMobileSearch('');
     } catch {
       toast.error(t('Failed to add meal plan.'));
     }
@@ -219,7 +206,7 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
                             works, but it was the only way to fill a slot on desktop
                             and there is no keyboard equivalent for a drag. */}
                         <button
-                          onClick={() => { setMobilePicker({ date, meal }); setMobileSearch(''); }}
+                          onClick={() => setMobilePicker({ date, meal })}
                           className="p-0.5 rounded text-sk-outline-variant dark:text-muted-foreground/50 hover:text-sk-primary dark:hover:text-primary transition-colors"
                           aria-label={t('Add a recipe to {meal} on {date}', { meal: t(meal), date: new Date(date + 'T12:00:00').toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) })}
                           title={t('Add recipe')}
@@ -277,73 +264,12 @@ export function MealPlanner({ recipes, mealPlans, translationsCache, onAddMealPl
       </div>
     </div>
 
-    {/* Mobile recipe picker modal — bottom sheet */}
-    {mobilePicker && (
-      <div
-        className="fixed inset-0 z-50 flex flex-col justify-end lg:justify-center lg:items-center bg-black/50"
-        onClick={() => { setMobilePicker(null); setMobileSearch(''); }}
-        onKeyDown={(e) => { if (e.key === 'Escape') { setMobilePicker(null); setMobileSearch(''); } }}
-        role="presentation"
-      >
-        <div
-          data-sheet
-          className="bg-white dark:bg-zinc-900 rounded-t-3xl lg:rounded-3xl p-5 pb-[calc(var(--safe-bottom)+1.25rem)] lg:pb-5 space-y-4 max-h-[80vh] lg:max-h-[70vh] lg:w-full lg:max-w-md flex flex-col"
-          onClick={(e) => e.stopPropagation()}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('Add a recipe to {meal}', { meal: t(mobilePicker.meal) })}
-        >
-          {/* The title row is the grab zone: pulled down, the sheet closes. */}
-          <div {...pickerSwipe} data-sheet-grab className="flex items-center justify-between max-lg:touch-none">
-            <div>
-              <p className="font-serif text-base font-bold text-sk-on-surface dark:text-foreground">
-                {t('Add to {meal}', { meal: t(mobilePicker.meal) })}
-              </p>
-              <p className="font-sans text-xs text-sk-on-surface-variant dark:text-muted-foreground">
-                {new Date(mobilePicker.date + 'T12:00:00').toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' })}
-              </p>
-            </div>
-            <button onClick={() => { setMobilePicker(null); setMobileSearch(''); }} className="p-2 rounded-full hover:bg-sk-surface-low dark:hover:bg-muted text-sk-outline transition-colors">
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-sk-outline dark:text-muted-foreground pointer-events-none" />
-            <input
-              autoFocus
-              type="text"
-              value={mobileSearch}
-              onChange={(e) => setMobileSearch(e.target.value)}
-              placeholder={t('Search recipes…')}
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground text-sm font-sans focus:outline-none focus:ring-2 focus:ring-sk-primary/25 placeholder:text-sk-outline"
-            />
-          </div>
-          <div className="overflow-y-auto flex-1 -mx-1 px-1 space-y-1">
-            {mobileFilteredRecipes.length === 0 ? (
-              <p className="text-center py-8 text-sm font-sans text-sk-outline dark:text-muted-foreground">{t('No recipes match')}</p>
-            ) : mobileFilteredRecipes.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => handleMobilePick(r.id)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-sk-primary-fixed/30 dark:hover:bg-primary/10 transition-colors text-left"
-              >
-                {r.image_url ? (
-                  <img src={r.image_url} className="w-10 h-10 rounded-lg object-cover shrink-0 bg-sk-surface-low" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                ) : (
-                  <div className="w-10 h-10 rounded-lg shrink-0 bg-sk-primary-fixed dark:bg-primary/15 flex items-center justify-center text-base font-serif font-bold text-sk-primary dark:text-primary">
-                    {getTitle(r)[0]?.toUpperCase()}
-                  </div>
-                )}
-                <div className="overflow-hidden">
-                  <p className="font-semibold text-sm text-sk-on-surface dark:text-foreground truncate">{getTitle(r)}</p>
-                  {r.servings && <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">{t('Serves {n}', { n: r.servings })}</p>}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    )}
+    <PlanRecipePicker
+      slot={mobilePicker}
+      translationsCache={translationsCache}
+      onPick={handleMobilePick}
+      onClose={() => setMobilePicker(null)}
+    />
     {(() => {
       const meal = mealPlans.find((m) => m.id === portionsFor);
       if (!meal || !onUpdateMealPlan) return null;

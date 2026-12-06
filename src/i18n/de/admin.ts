@@ -539,6 +539,13 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Planning a meal on the phone': 'Einplanen auf dem Handy',
+  'Choosing a recipe for the plan no longer brings up the keyboard straight away: the list is in view, and the keyboard comes when you tap the search field.':
+    'Beim Auswählen eines Rezepts für den Plan springt nicht mehr sofort die Tastatur hoch: Die Liste ist zu sehen, und die Tastatur kommt erst, wenn du ins Suchfeld tippst.',
+  'Recipes tagged for the meal come first, for breakfast those tagged Breakfast, with your favourites at the top. All other recipes follow below.':
+    'Rezepte, die zur Mahlzeit passen, stehen oben, beim Frühstück also die mit dem Tag Frühstück, deine Favoriten zuerst. Alle anderen Rezepte folgen darunter.',
+  'The list now holds all your recipes and searches all of them, whatever is filtered in your recipe list.':
+    'Die Liste enthält jetzt alle deine Rezepte und durchsucht sie alle, egal was in deiner Rezeptliste gerade gefiltert ist.',
   'Panels you can pull away': 'Fenster zum Wegziehen',
   'On a phone, every panel that rises from the bottom can now be pulled down anywhere to close it, once you are at its top. Further down, pulling scrolls back up as before.':
     'Auf dem Handy lässt sich jetzt jedes Fenster, das von unten hochkommt, an beliebiger Stelle nach unten wegziehen, sobald du ganz oben bist. Weiter unten scrollt Ziehen wie bisher zurück nach oben.',
