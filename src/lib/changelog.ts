@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-05',
+    date: '2026-12-06',
+    title: msg('The shopping list knows your pantry'),
+    items: [
+      msg('When the list is made from your meals, what your pantry already holds is set apart under "In your pantry", even when the names differ ("Mehl" in the pantry, "500 g flour" in a recipe).'),
+      msg('The pantry has no amounts, so nothing is dropped: if you need more, tap "Buy after all" and it goes back on the list.'),
+    ],
+  },
+  {
     id: '2027-01-04',
     date: '2026-12-06',
     title: msg('The plan, made for the phone'),

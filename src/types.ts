@@ -76,6 +76,8 @@ export interface ShoppingItem {
   is_checked: boolean;
   /** Made by "Generate" from the meal plan (migration 0077); false or absent: added by the person. */
   from_plan?: boolean;
+  /** A generated item the pantry already holds (migration 0081): shown apart, not as something to buy. */
+  in_pantry?: boolean;
 }
 
 export interface PantryItem {

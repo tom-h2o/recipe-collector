@@ -14,7 +14,7 @@ function createResponse() {
   return res as unknown as VercelResponse & typeof res;
 }
 
-async function loadHandler(rateAllowed = true, generated: unknown = [{ category: 'Produce', items: ['2 onions'] }]) {
+async function loadHandler(rateAllowed = true, generated: unknown = { list: [{ category: 'Produce', items: ['2 onions'] }], in_pantry: [] }) {
   vi.resetModules();
   const generateJson = vi.fn().mockResolvedValue(generated);
   vi.doMock('./_lib/supabase.js', () => ({
@@ -32,9 +32,10 @@ async function loadHandler(rateAllowed = true, generated: unknown = [{ category:
     resolveApiKey: () => 'key',
     getUserId: vi.fn().mockResolvedValue('user-1'),
   }));
+  const makeCacheKey = vi.fn(() => 'shopping-key');
   vi.doMock('./_lib/cache.js', () => ({
     getCached: vi.fn().mockResolvedValue(null),
-    makeCacheKey: vi.fn(() => 'shopping-key'),
+    makeCacheKey,
     setCached: vi.fn(),
   }));
   vi.doMock('./_lib/rateLimit.js', () => ({
@@ -53,7 +54,7 @@ async function loadHandler(rateAllowed = true, generated: unknown = [{ category:
     generateJson,
   }));
   const mod = await import('./shopping');
-  return { handler: mod.default, generateJson };
+  return { handler: mod.default, generateJson, makeCacheKey };
 }
 
 describe('/api/shopping', () => {
@@ -82,12 +83,60 @@ describe('/api/shopping', () => {
   });
 
   it('rejects invalid Gemini shopping list output', async () => {
-    const { handler } = await loadHandler(true, [{ category: '', items: [] }]);
+    const { handler } = await loadHandler(true, { list: [{ category: '', items: [] }], in_pantry: [] });
     const res = createResponse();
 
     await handler({ method: 'POST', headers: {}, body: { ingredients: ['2 onions'] } } as VercelRequest, res);
 
     expect(res.statusCode).toBe(500);
     expect((res.body as { error: string }).error).toContain('Too small');
+  });
+
+  it('rejects an answer in the old shape, a bare list', async () => {
+    const { handler } = await loadHandler(true, [{ category: 'Produce', items: ['2 onions'] }]);
+    const res = createResponse();
+
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['2 onions'] } } as VercelRequest, res);
+
+    expect(res.statusCode).toBe(500);
+  });
+});
+
+describe('/api/shopping and the pantry (migration 0081)', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('sends the pantry with the ingredients and returns what it covers apart', async () => {
+    const answer = {
+      list: [{ category: 'Produce', items: ['3 onions'] }],
+      in_pantry: [{ category: 'Baking', items: ['500 g Mehl'] }],
+    };
+    const { handler, generateJson } = await loadHandler(true, answer);
+    const res = createResponse();
+
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions', '500 g Mehl'], pantry: ['Mehl', '  ', 'Salz'] } } as VercelRequest, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual(answer);
+    const prompt = generateJson.mock.calls[0][2] as string;
+    expect(prompt).toContain('PANTRY');
+    expect(prompt).toContain('Mehl\nSalz');
+  });
+
+  it('says nothing of a pantry when there is none, and an answer without in_pantry still reads', async () => {
+    const { handler, generateJson } = await loadHandler(true, { list: [{ category: 'Produce', items: ['3 onions'] }] });
+    const res = createResponse();
+
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'] } } as VercelRequest, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ list: [{ category: 'Produce', items: ['3 onions'] }], in_pantry: [] });
+    expect(generateJson.mock.calls[0][2] as string).not.toContain('PANTRY (');
+  });
+
+  it('caches by pantry too, in any order, under a new key', async () => {
+    const { handler, makeCacheKey } = await loadHandler();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'], pantry: ['Salz', 'Mehl'] } } as VercelRequest, createResponse());
+
+    expect(makeCacheKey).toHaveBeenCalledWith('shopping-v2', { ingredients: ['3 onions'], pantry: ['Mehl', 'Salz'] });
   });
 });

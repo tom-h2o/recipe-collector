@@ -10,7 +10,7 @@ import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBacke
  * deletes remove what they match; plan entries keep the portions and ticks
  * written to them.
  */
-interface Row { id: string; item: string; category: string | null; is_checked: boolean; from_plan: boolean }
+interface Row { id: string; item: string; category: string | null; is_checked: boolean; from_plan: boolean; in_pantry?: boolean }
 interface Plan { id: string; date: string; meal_type: string; recipe_id: string; recipe: unknown; user_id: string; servings: number | null; in_shopping: boolean }
 
 const day = (offset: number) => {
@@ -27,12 +27,12 @@ const STEW = {
 };
 const TOAST = { ...MOCK_RECIPES[1], servings: 1, original_servings: 1, ingredients: [{ amount: '2 slices', name: 'bread', details: '' }] };
 
-async function openShopping(page: Page, width = 390) {
+async function openShopping(page: Page, width = 390, { pantry = [] as string[] } = {}) {
   await page.setViewportSize({ width, height: 844 });
   await installMockBackend(page);
   const rows: Row[] = [];
   const deletes: string[] = [];
-  const sent: { ingredients: string[] }[] = [];
+  const sent: { ingredients: string[]; pantry?: string[] }[] = [];
   let nextId = 1;
   const plans: Plan[] = [
     { id: 'plan-today', date: day(0), meal_type: 'Dinner', recipe_id: STEW.id, recipe: STEW, user_id: MOCK_USER.id, servings: null, in_shopping: true },
@@ -48,7 +48,7 @@ async function openShopping(page: Page, width = 390) {
     if (request.method() === 'POST') {
       const body = request.postDataJSON() as Partial<Row> | Partial<Row>[];
       const made = (Array.isArray(body) ? body : [body]).map((r) => ({
-        id: `item-${nextId++}`, item: r.item ?? '', category: r.category ?? null, is_checked: false, from_plan: r.from_plan ?? false,
+        id: `item-${nextId++}`, item: r.item ?? '', category: r.category ?? null, is_checked: false, from_plan: r.from_plan ?? false, in_pantry: r.in_pantry ?? false,
       }));
       rows.push(...made);
       // `.select().single()` asks for the one row as an object.
@@ -57,7 +57,8 @@ async function openShopping(page: Page, width = 390) {
     if (request.method() === 'PATCH') {
       const row = rows.find((r) => r.id === id);
       if (row) Object.assign(row, request.postDataJSON());
-      return json([]);
+      // `.select('id')` asks for the changed rows back.
+      return json(row ? [{ id: row.id }] : []);
     }
     if (request.method() === 'DELETE') {
       deletes.push(url);
@@ -70,6 +71,10 @@ async function openShopping(page: Page, width = 390) {
     return json(rows);
   });
 
+  await page.route('**/rest/v1/pantry_items*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify(pantry.map((item, i) => ({ id: `pantry-${i}`, item, category: null, created_at: '2026-12-01T00:00:00Z' }))),
+  }));
   await page.route('**/rest/v1/meal_plan*', (route) => {
     const request = route.request();
     if (request.method() === 'PATCH') {
@@ -81,7 +86,7 @@ async function openShopping(page: Page, width = 390) {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans) });
   });
   await page.route('**/api/shopping', (route) => {
-    sent.push(route.request().postDataJSON() as { ingredients: string[] });
+    sent.push(route.request().postDataJSON() as { ingredients: string[]; pantry?: string[] });
     return route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ list: [{ category: 'Produce', items: ['3 onions', '1 kg potatoes'] }] }),
@@ -123,7 +128,7 @@ test('the list is made from the ticked meals, at their portions', async ({ page 
 
   await basket.getByRole('button', { name: 'Create list' }).click();
   await expect(page.getByText('3 onions')).toBeVisible();
-  expect(sent).toEqual([{ ingredients: ['400 g Kartoffeln', '1 Zwiebeln'] }]);
+  expect(sent).toEqual([{ ingredients: ['400 g Kartoffeln', '1 Zwiebeln'], pantry: [] }]);
 });
 
 test('after a change to the meals, the page says so and offers to update', async ({ page }) => {
@@ -241,4 +246,37 @@ test('the planner shows each meal\'s portions and can change them', async ({ pag
   await sheet.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: '6 portions of Kartoffeleintopf: change' }).first()).toBeVisible();
   expect(plans.find((p) => p.id === 'plan-today')?.servings).toBe(6);
+});
+
+test('what the pantry holds comes back apart, and can be bought after all', async ({ page }) => {
+  // The list used to be compared with the pantry by exact text, so "Kartoffeln"
+  // in the pantry never matched "1,6 kg Kartoffeln" on the list. The pantry now
+  // goes to the AI with the ingredients, and what it covers comes back apart.
+  const { rows, sent, basket } = await openShopping(page, 390, { pantry: ['Kartoffeln'] });
+  await page.route('**/api/shopping', (route) => {
+    sent.push(route.request().postDataJSON() as { ingredients: string[]; pantry?: string[] });
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        list: [{ category: 'Produce', items: ['4 onions'] }],
+        in_pantry: [{ category: 'Produce', items: ['1.6 kg potatoes'] }],
+      }),
+    });
+  });
+
+  await basket.getByRole('button', { name: 'Create list' }).click();
+  await expect(page.getByText('4 onions')).toBeVisible();
+  expect(sent.at(-1)?.pantry).toEqual(['Kartoffeln']);
+
+  const atHome = page.getByRole('region', { name: 'In your pantry' });
+  await expect(atHome).toContainText('1.6 kg potatoes');
+  // Not something to buy: not among the items to tick, not in the tab's count.
+  await expect(page.getByRole('checkbox', { name: /1.6 kg potatoes/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /To Buy/ })).toContainText('1');
+  expect(rows.find((r) => r.item === '1.6 kg potatoes')?.in_pantry).toBe(true);
+
+  await atHome.getByRole('button', { name: 'Buy 1.6 kg potatoes after all' }).click();
+  await expect(page.getByRole('region', { name: 'In your pantry' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /1.6 kg potatoes/ })).toBeVisible();
+  expect(rows.find((r) => r.item === '1.6 kg potatoes')?.in_pantry).toBe(false);
 });

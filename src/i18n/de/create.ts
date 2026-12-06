@@ -199,6 +199,13 @@ const create: Record<string, string> = {
   'Everything is in the basket.': 'Alles ist im Korb.',
   'Done##shopping': 'Erledigt',
   'Remove done items': 'Erledigte entfernen',
+  'In your pantry': 'Im Vorrat',
+  'The pantry says you have these. If it is not enough, put one back on the list.':
+    'Laut Vorrat hast du das schon da. Reicht es nicht, nimm es wieder auf die Liste.',
+  'Buy after all': 'Doch kaufen',
+  'Buy {item} after all': '{item} doch kaufen',
+  '{n} item is already in your pantry.': '{n} Zutat hast du schon im Vorrat.',
+  '{n} items are already in your pantry.': '{n} Zutaten hast du schon im Vorrat.',
   'Clear the whole list': 'Ganze Liste leeren',
   'Clear the whole list?': 'Ganze Liste leeren?',
   'Clear##shopping list': 'Leeren',
