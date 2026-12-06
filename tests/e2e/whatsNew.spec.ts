@@ -53,3 +53,26 @@ test('someone up to date gets no badge but can still open the notes', async ({ p
   await page.getByRole('button', { name: /what's new/i }).click();
   await expect(page.getByRole('dialog', { name: /what's new/i })).toBeVisible();
 });
+
+test('each release shows the day it shipped, not its id', async ({ page }) => {
+  // The ids ran ahead of the calendar, and the dialog showed them: the newest
+  // release read "January 2, 2027" when it shipped on December 6, 2026.
+  const { RELEASES } = await import('../../src/lib/changelog');
+  await installMockBackend(page);
+  await asReturningReader(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /account menu, new updates available/i }).click();
+  await page.getByRole('button', { name: /what's new/i }).click();
+  const dialog = page.getByRole('dialog', { name: /what's new/i });
+  await expect(dialog).toBeVisible();
+
+  const shipped = new Date(`${RELEASES[0].date}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  await expect(dialog.getByText(shipped).first()).toBeVisible();
+  // An id that happens to equal another release's real date cannot be told
+  // apart on screen, so only the ids no release shipped on are checked.
+  const realDays = new Set(RELEASES.map((x) => x.date));
+  for (const r of RELEASES.filter((x) => !realDays.has(x.id))) {
+    const asId = new Date(`${r.id}T00:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    await expect(dialog.getByText(asId, { exact: true })).toHaveCount(0);
+  }
+});
