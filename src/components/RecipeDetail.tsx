@@ -608,7 +608,9 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                           recipe but RLS refuses every write to it. */}
                       {!isLinked && (
                         <button
-                          onClick={() => { onClose(); onEdit(recipe); }}
+                          // The recipe stays open under the form (App nests it
+                          // here), so cancelling or saving comes back to it.
+                          onClick={() => { setShowMoreOptions(false); onEdit(recipe); }}
                           className={MENU_ITEM}
                         >
                           <Pencil className="w-3.5 h-3.5 shrink-0" /> {t('Edit recipe')}
@@ -849,7 +851,9 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       className="w-8 h-8 rounded-full bg-sk-primary-fixed/60 dark:bg-primary/25 text-sk-primary dark:text-primary hover:bg-sk-primary-fixed flex items-center justify-center font-bold transition-colors"
                     ><Plus className="w-3 h-3" /></button>
                     <span className="text-xs font-sans font-semibold text-sk-primary dark:text-primary ml-1">
-                      {scaledServings === baseServings ? t('servings') : t('servings (original: {n})', { n: baseServings })}
+                      {scaledServings === baseServings
+                        ? (scaledServings === 1 ? t('serving') : t('servings'))
+                        : (scaledServings === 1 ? t('serving (original: {n})', { n: baseServings }) : t('servings (original: {n})', { n: baseServings }))}
                     </span>
                   </div>
                 )}

@@ -63,6 +63,8 @@ const recipe: Record<string, string> = {
   'Increase servings': 'Mehr Portionen',
   'servings': 'Portionen',
   'servings (original: {n})': 'Portionen (Original: {n})',
+  'serving': 'Portion',
+  'serving (original: {n})': 'Portion (Original: {n})',
   'Let AI round the quantities intelligently (no 1.5 eggs)': 'Die KI rundet die Mengen sinnvoll (keine 1,5 Eier)',
   'Scaling…': 'Rechnet…',
   'AI Scale': 'KI-Mengen',
@@ -141,6 +143,7 @@ const recipe: Record<string, string> = {
 
   // ── Printed sheet ──────────────────────────────────────────────────────────
   'Serves {n}': 'Für {n} Portionen',
+  'Serves {n}##one': 'Für {n} Portion',
   'Prep {n} min': 'Vorbereitung {n} Min.',
   'Cook {n} min': 'Garzeit {n} Min.',
   'Total {n} min': 'Gesamt {n} Min.',

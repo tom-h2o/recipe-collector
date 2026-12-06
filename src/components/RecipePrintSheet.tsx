@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { parseIngredients } from '@/lib/recipeUtils';
 import type { Ingredient, Recipe } from '@/types';
-import { useT } from '@/i18n';
+import { tn, useT } from '@/i18n';
 
 interface Props {
   recipe: Recipe;
@@ -46,7 +46,7 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
       )}
 
       <p className="print-sheet-meta">
-        {t('Serves {n}', { n: servings })}
+        {tn(servings, 'Serves {n}##one', 'Serves {n}')}
         {recipe.prep_time_mins ? ` · ${t('Prep {n} min', { n: recipe.prep_time_mins })}` : ''}
         {recipe.cook_time_mins ? ` · ${t('Cook {n} min', { n: recipe.cook_time_mins })}` : ''}
         {totalMins > 0 ? ` · ${t('Total {n} min', { n: totalMins })}` : ''}

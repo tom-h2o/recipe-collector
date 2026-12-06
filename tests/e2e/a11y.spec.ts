@@ -235,7 +235,7 @@ test('meal planner can be filled in without a mouse', async ({ page }) => {
   await addButtons.first().focus();
   await page.keyboard.press('Enter');
 
-  const picker = page.getByRole('dialog', { name: /Add a recipe to / });
+  const picker = page.getByRole('dialog', { name: /^Add to / });
   await expect(picker).toBeVisible();
   await expect(picker.getByPlaceholder('Search recipes…')).toBeVisible();
   await expect(picker.getByText('Classic Margherita Pizza')).toBeVisible();

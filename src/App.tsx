@@ -25,6 +25,7 @@ import { useRecipeImports } from '@/hooks/useRecipeImports';
 import { ImportBanner } from '@/components/ImportBanner';
 import { NEW_FROM_IPHONE, useRecipeStore } from '@/store/recipeStore';
 import type { ActiveView, Recipe } from '@/types';
+import type { RecipePayload } from '@/store/recipeStore';
 import type { SortOption } from '@/lib/constants';
 import { useT, translateMessage } from '@/i18n';
 import { rich } from '@/i18n/rich';
@@ -237,6 +238,31 @@ export default function App() {
     setIsFormOpen(true);
   }
 
+  // Editing the open recipe: the form is nested inside the recipe (as the send
+  // form is), so cancelling or saving comes back to the recipe. It used to
+  // close the recipe first and leave the person in the list afterwards.
+  const editingOpenRecipe = isFormOpen && !!editingRecipe && editingRecipe.id === selectedRecipe?.id;
+  // After a save the recipe is drawn afresh (its gallery and text from the
+  // store), once the form has closed.
+  const [detailVersion, setDetailVersion] = useState(0);
+  const savedInForm = useRef(false);
+  async function saveFromForm(payload: RecipePayload, editingId?: string) {
+    const id = await saveRecipe(payload, editingId);
+    if (editingId) {
+      setSelectedRecipe((prev) => (prev?.id === editingId ? { ...prev, ...payload } : prev));
+      savedInForm.current = true;
+    }
+    return id;
+  }
+  function closeForm() {
+    setIsFormOpen(false);
+    setEditingRecipe(null);
+    if (savedInForm.current) {
+      savedInForm.current = false;
+      setDetailVersion((v) => v + 1);
+    }
+  }
+
   // Keyboard shortcut: 'n' opens new recipe form
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -406,7 +432,6 @@ export default function App() {
 
           {activeView === 'planner' && (
             <MealPlanner
-              recipes={recipes}
               mealPlans={mealPlans}
               translationsCache={translationsCache}
               onAddMealPlan={addMealPlan}
@@ -458,7 +483,7 @@ export default function App() {
         {selectedRecipe && (
           <ErrorBoundary key={selectedRecipe.id}>
           <RecipeDetail
-            key={selectedRecipe.id}
+            key={`${selectedRecipe.id}:${detailVersion}`}
             recipe={selectedRecipe}
             userId={user?.id}
             ownerLabel={connectedPeople.find((p) => p.userId === selectedRecipe?.user_id)?.label ?? null}
@@ -476,15 +501,26 @@ export default function App() {
             // first, which was a workaround: the form was a plain overlay and
             // could not take a click or an Escape while the drawer was up.
             onSend={(r) => setSendTarget(r)}
-            nestedDialogs={sendTarget && (
+            nestedDialogs={(sendTarget || editingOpenRecipe) && (
               <Suspense fallback={null}>
-                <SendRecipeModal
-                  recipe={sendTarget}
-                  contacts={contacts}
-                  isOpen={true}
-                  onClose={() => setSendTarget(null)}
-                  onSend={sendShare}
-                />
+                {sendTarget && (
+                  <SendRecipeModal
+                    recipe={sendTarget}
+                    contacts={contacts}
+                    isOpen={true}
+                    onClose={() => setSendTarget(null)}
+                    onSend={sendShare}
+                  />
+                )}
+                {editingOpenRecipe && (
+                  <RecipeForm
+                    isOpen
+                    editingRecipe={editingRecipe}
+                    onClose={closeForm}
+                    onSave={saveFromForm}
+                    userId={user?.id}
+                  />
+                )}
               </Suspense>
             )}
             onUpdateRecipe={handleUpdateRecipe}
@@ -501,12 +537,12 @@ export default function App() {
           </ErrorBoundary>
         )}
 
-        {isFormOpen && (
+        {isFormOpen && !editingOpenRecipe && (
           <RecipeForm
             isOpen={isFormOpen}
             editingRecipe={editingRecipe}
-            onClose={() => { setIsFormOpen(false); setEditingRecipe(null); }}
-            onSave={saveRecipe}
+            onClose={closeForm}
+            onSave={saveFromForm}
             userId={user?.id}
           />
         )}

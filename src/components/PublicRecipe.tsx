@@ -9,7 +9,7 @@ import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { supabase } from '@/lib/supabase';
 import { LANGUAGES } from '@/lib/constants';
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, CAPABILITY_GROUPS, capabilityText } from '@/lib/appInfo';
-import { useT } from '@/i18n';
+import { tn, useT } from '@/i18n';
 import { cookButtonLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import { isSignupOpen } from '@/lib/signupOpen';
@@ -201,7 +201,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <span aria-live="polite" className="px-1">{t('Serves {n}', { n: servings })}</span>
+              <span aria-live="polite" className="px-1">{tn(servings, 'Serves {n}##one', 'Serves {n}')}</span>
               <button
                 onClick={() => setServings((s) => s + 1)}
                 aria-label={t('More servings')}
