@@ -539,6 +539,11 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'The plan, made for the phone': 'Der Plan, gemacht fürs Handy',
+  'On a phone each day of the plan is now a short list: every dish on a line of its own with its whole name, and a button for each meal still empty.':
+    'Auf dem Handy ist jeder Tag im Plan jetzt eine kurze Liste: jedes Gericht in einer eigenen Zeile mit seinem ganzen Namen, und ein Knopf für jede Mahlzeit, die noch frei ist.',
+  'To take a dish off the plan, swipe it to the left or use its ⋯ menu. For a few seconds you can still bring it back with Undo.':
+    'Um ein Gericht aus dem Plan zu nehmen, wisch es nach links oder nutze sein ⋯-Menü. Ein paar Sekunden lang kannst du es mit „Rückgängig“ zurückholen.',
   "The right dates under What's new": 'Die richtigen Daten bei den Neuigkeiten',
   'Each entry here now shows the day it came out. Some showed dates that had not happened yet.':
     'Jeder Eintrag hier zeigt jetzt den Tag, an dem er erschienen ist. Manche zeigten ein Datum, das noch gar nicht war.',
