@@ -161,6 +161,8 @@ export interface AdminUser {
   email: string;
   created_at: string;
   last_sign_in_at: string | null;
+  /** The later of the last sign-in and the last day the app was opened. */
+  last_seen_at?: string | null;
   recipe_count: number;
   ai_call_count: number;
 }

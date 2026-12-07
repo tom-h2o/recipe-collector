@@ -291,6 +291,20 @@ export async function getStats(supabase: SupabaseClient) {
   };
 }
 
+/**
+ * When someone was last seen: the later of their last sign-in and the last day
+ * they opened the app (`app_opens`, written by whoami). The sign-in alone fell
+ * behind by days or weeks, because Supabase sets `last_sign_in_at` only when a
+ * person signs in, not when the app opens on a session it kept. An open is a
+ * day without a time, so it is given as noon UTC: the same day in Europe and
+ * the Americas when shown.
+ */
+export function lastSeen(signInAt: string | null, openDay: string | null): string | null {
+  if (!openDay) return signInAt;
+  if (signInAt && signInAt.slice(0, 10) >= openDay) return signInAt;
+  return `${openDay}T12:00:00Z`;
+}
+
 // Per-user head-only counts, bounded to the page of users being displayed —
 // avoids downloading every recipes/gemini_logs row just to tally them in JS.
 async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: number) {
@@ -300,11 +314,13 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
   const total = (data as { total?: number }).total ?? authUsers.length;
 
   const counts = await Promise.all(authUsers.map(async (u) => {
-    const [recipeCountRes, aiCountRes] = await Promise.all([
+    const [recipeCountRes, aiCountRes, lastOpenRes] = await Promise.all([
       supabase.from('recipes').select('*', { count: 'exact', head: true }).eq('user_id', u.id),
       supabase.from('gemini_logs').select('*', { count: 'exact', head: true }).eq('user_id', u.id),
+      supabase.from('app_opens').select('day').eq('user_id', u.id).order('day', { ascending: false }).limit(1),
     ]);
-    return { recipe_count: recipeCountRes.count ?? 0, ai_call_count: aiCountRes.count ?? 0 };
+    const lastOpen = (lastOpenRes.data?.[0] as { day?: string } | undefined)?.day ?? null;
+    return { recipe_count: recipeCountRes.count ?? 0, ai_call_count: aiCountRes.count ?? 0, last_open: lastOpen };
   }));
 
   const users = authUsers.map((u, i) => ({
@@ -312,6 +328,7 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
     email: u.email ?? '',
     created_at: u.created_at,
     last_sign_in_at: u.last_sign_in_at ?? null,
+    last_seen_at: lastSeen(u.last_sign_in_at ?? null, counts[i].last_open),
     recipe_count: counts[i].recipe_count,
     ai_call_count: counts[i].ai_call_count,
   }));
