@@ -5,6 +5,7 @@ import {
 import type { ShoppingItem, PantryItem, MealPlan, Recipe } from '@/types';
 import { useT, msg, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
+import { aisleLabel } from '@/lib/aisles';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/Sheet';
 import { SegmentedTabs, type SegmentedTab } from '@/components/SegmentedTabs';
@@ -86,7 +87,7 @@ export function ShoppingList({
 }: Props) {
   const t = useT();
   // The two groups the app names itself are translated; the AI's group names are shown as they came.
-  const groupLabel = (cat: string) => (cat === OWN_ITEMS ? t(OWN_ITEMS) : cat === OTHER ? t('Other##shopping group') : cat);
+  const groupLabel = (cat: string) => (cat === OWN_ITEMS ? t(OWN_ITEMS) : aisleLabel(cat, t));
   const [tab, setTab] = useState<Tab>('shopping');
   const [newPantryItem, setNewPantryItem] = useState('');
   const [newItem, setNewItem] = useState('');

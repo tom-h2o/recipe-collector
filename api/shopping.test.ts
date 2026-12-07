@@ -133,10 +133,50 @@ describe('/api/shopping and the pantry (migration 0081)', () => {
     expect(generateJson.mock.calls[0][2] as string).not.toContain('PANTRY (');
   });
 
-  it('caches by pantry too, in any order, under a new key', async () => {
+  it('caches by pantry too, in any order', async () => {
     const { handler, makeCacheKey } = await loadHandler();
     await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'], pantry: ['Salz', 'Mehl'] } } as VercelRequest, createResponse());
 
-    expect(makeCacheKey).toHaveBeenCalledWith('shopping-v2', { ingredients: ['3 onions'], pantry: ['Mehl', 'Salz'] });
+    expect(makeCacheKey).toHaveBeenCalledWith('shopping-v3', { ingredients: ['3 onions'], pantry: ['Mehl', 'Salz'], language: 'en' });
+  });
+});
+
+/**
+ * The list is written in the app's language. The prompt named none, so a
+ * German app with English recipes got an English list (reported 2026-12-07).
+ */
+describe('/api/shopping and the app language', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('asks for the list in the app\'s language, whatever the recipes are in', async () => {
+    const { handler, generateJson } = await loadHandler();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions', '200 g cherry tomatoes'], language: 'de' } } as VercelRequest, createResponse());
+
+    const prompt = generateJson.mock.calls[0][2] as string;
+    expect(prompt).toContain('LANGUAGE: German');
+    expect(prompt).toContain('whatever language each recipe is written in');
+    // The aisles stay keys, shown translated by the app.
+    expect(prompt).toContain('category names stay exactly as listed in Step 2, in English');
+  });
+
+  it('is English for a client that sends none', async () => {
+    const { handler, generateJson } = await loadHandler();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'] } } as VercelRequest, createResponse());
+    expect(generateJson.mock.calls[0][2] as string).toContain('LANGUAGE: English');
+  });
+
+  it('keeps a list in one language apart from the same list in another in the cache', async () => {
+    const { handler, makeCacheKey } = await loadHandler();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'], language: 'de' } } as VercelRequest, createResponse());
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'], language: 'fr' } } as VercelRequest, createResponse());
+    expect(makeCacheKey).toHaveBeenCalledWith('shopping-v3', { ingredients: ['3 onions'], pantry: [], language: 'de' });
+    expect(makeCacheKey).toHaveBeenCalledWith('shopping-v3', { ingredients: ['3 onions'], pantry: [], language: 'fr' });
+  });
+
+  it('refuses a language the app does not speak', async () => {
+    const { handler } = await loadHandler();
+    const res = createResponse();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['3 onions'], language: 'pl' } } as VercelRequest, res);
+    expect(res.statusCode).toBe(400);
   });
 });

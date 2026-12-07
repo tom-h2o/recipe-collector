@@ -544,6 +544,8 @@ const admin: Record<string, string> = {
     'Wenn die Liste aus deinen Gerichten entsteht, steht, was dein Vorrat schon hat, gesondert unter „Im Vorrat“, auch wenn die Namen nicht gleich sind („Mehl“ im Vorrat, „500 g Weizenmehl“ im Rezept).',
   'The pantry has no amounts, so nothing is dropped: if you need more, tap "Buy after all" and it goes back on the list.':
     'Der Vorrat kennt keine Mengen, deshalb fällt nichts weg: Brauchst du mehr, tipp auf „Doch kaufen“, und es kommt wieder auf die Liste.',
+  'The list is now written in the app\'s language, aisles included, whatever language the recipes are in. A list made before stays as it is until you update it.':
+    'Die Liste steht jetzt in der Sprache der App, die Gänge eingeschlossen, egal in welcher Sprache die Rezepte sind. Eine schon erstellte Liste bleibt, bis du sie aktualisierst.',
   'The plan, made for the phone': 'Der Plan, gemacht fürs Handy',
   'On a phone each day of the plan is now a short list: every dish on a line of its own with its whole name, and a button for each meal still empty.':
     'Auf dem Handy ist jeder Tag im Plan jetzt eine kurze Liste: jedes Gericht in einer eigenen Zeile mit seinem ganzen Namen, und ein Knopf für jede Mahlzeit, die noch frei ist.',

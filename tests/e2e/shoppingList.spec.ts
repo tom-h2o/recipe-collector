@@ -27,12 +27,12 @@ const STEW = {
 };
 const TOAST = { ...MOCK_RECIPES[1], servings: 1, original_servings: 1, ingredients: [{ amount: '2 slices', name: 'bread', details: '' }] };
 
-async function openShopping(page: Page, width = 390, { pantry = [] as string[] } = {}) {
+async function openShopping(page: Page, width = 390, { pantry = [] as string[], german = false } = {}) {
   await page.setViewportSize({ width, height: 844 });
   await installMockBackend(page);
   const rows: Row[] = [];
   const deletes: string[] = [];
-  const sent: { ingredients: string[]; pantry?: string[] }[] = [];
+  const sent: { ingredients: string[]; pantry?: string[]; language?: string }[] = [];
   let nextId = 1;
   const plans: Plan[] = [
     { id: 'plan-today', date: day(0), meal_type: 'Dinner', recipe_id: STEW.id, recipe: STEW, user_id: MOCK_USER.id, servings: null, in_shopping: true },
@@ -86,17 +86,19 @@ async function openShopping(page: Page, width = 390, { pantry = [] as string[] }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans) });
   });
   await page.route('**/api/shopping', (route) => {
-    sent.push(route.request().postDataJSON() as { ingredients: string[]; pantry?: string[] });
+    const body = route.request().postDataJSON() as { ingredients: string[]; pantry?: string[]; language?: string };
+    sent.push(body);
+    const items = body.language === 'de' ? ['3 Zwiebeln', '1 kg Kartoffeln'] : ['3 onions', '1 kg potatoes'];
     return route.fulfill({
       status: 200, contentType: 'application/json',
-      body: JSON.stringify({ list: [{ category: 'Produce', items: ['3 onions', '1 kg potatoes'] }] }),
+      body: JSON.stringify({ list: [{ category: 'Produce', items }] }),
     });
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Shopping' }).filter({ visible: true }).first().click();
-  await expect(page.getByText('Your shopping list is empty.')).toBeVisible();
-  const basket = page.getByRole('region', { name: 'Meals for this list' });
+  await page.getByRole('button', { name: german ? 'Einkauf' : 'Shopping' }).filter({ visible: true }).first().click();
+  await expect(page.getByText(german ? 'Deine Einkaufsliste ist leer.' : 'Your shopping list is empty.')).toBeVisible();
+  const basket = page.getByRole('region', { name: german ? 'Gerichte für diese Liste' : 'Meals for this list' });
   return { rows, deletes, plans, sent, basket };
 }
 
@@ -128,7 +130,7 @@ test('the list is made from the ticked meals, at their portions', async ({ page 
 
   await basket.getByRole('button', { name: 'Create list' }).click();
   await expect(page.getByText('3 onions')).toBeVisible();
-  expect(sent).toEqual([{ ingredients: ['400 g Kartoffeln', '1 Zwiebeln'], pantry: [] }]);
+  expect(sent).toEqual([{ ingredients: ['400 g Kartoffeln', '1 Zwiebeln'], pantry: [], language: 'en' }]);
 });
 
 test('after a change to the meals, the page says so and offers to update', async ({ page }) => {
@@ -279,4 +281,19 @@ test('what the pantry holds comes back apart, and can be bought after all', asyn
   await expect(page.getByRole('region', { name: 'In your pantry' })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: /1.6 kg potatoes/ })).toBeVisible();
   expect(rows.find((r) => r.item === '1.6 kg potatoes')?.in_pantry).toBe(false);
+});
+
+test.describe('in German', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('the list is asked for in the app\'s language, and its aisles are named in it', async ({ page }) => {
+    // Reported 2026-12-07: the app in German, the list came back in English.
+    const { basket, sent } = await openShopping(page, 390, { german: true });
+    await basket.getByRole('button', { name: 'Liste erstellen' }).click();
+    await expect(page.getByText('3 Zwiebeln')).toBeVisible();
+    expect(sent[0].language).toBe('de');
+    // The aisle is stored as the AI's English key and shown in German.
+    await expect(page.getByRole('heading', { name: 'Obst & Gemüse' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Produce' })).toHaveCount(0);
+  });
 });

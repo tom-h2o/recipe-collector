@@ -48,6 +48,8 @@ export const shoppingSchema = z.object({
   ingredients: z.array(z.string().max(MAX_INGREDIENT_FIELD)).min(1, 'At least one ingredient is required').max(1000, 'That shopping list is too long'),
   // What the pantry holds, by name: items it covers come back apart.
   pantry: z.array(z.string().max(MAX_INGREDIENT_FIELD)).max(500, 'That pantry is too long').optional().default([]),
+  // The app's language: the list is written in it, whatever the recipes are in.
+  language: z.enum(['en', 'de', 'fr', 'es']).optional().default('en'),
 });
 
 /** A single recipe can span several photos (e.g. a two-page cookbook spread). */

@@ -38,6 +38,7 @@ export const RELEASES: ReleaseNote[] = [
     items: [
       msg('When the list is made from your meals, what your pantry already holds is set apart under "In your pantry", even when the names differ ("Mehl" in the pantry, "500 g flour" in a recipe).'),
       msg('The pantry has no amounts, so nothing is dropped: if you need more, tap "Buy after all" and it goes back on the list.'),
+      msg('The list is now written in the app\'s language, aisles included, whatever language the recipes are in. A list made before stays as it is until you update it.'),
     ],
   },
   {

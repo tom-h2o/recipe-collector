@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { PAGE_SIZE } from '@/lib/constants';
-import { t, tn, translateMessage } from '@/i18n';
+import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Recipe, MealPlan, ShoppingItem, PantryItem } from '@/types';
@@ -628,7 +628,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // The pantry by name: what it covers comes back apart (migration 0081).
-        body: JSON.stringify({ ingredients: rawIngredients, pantry: get().pantryItems.map((p) => p.item) }),
+        body: JSON.stringify({ ingredients: rawIngredients, pantry: get().pantryItems.map((p) => p.item), language: getLanguage() }),
       });
       const data = await res.json() as { list?: ShoppingGroup[]; in_pantry?: ShoppingGroup[]; error?: string };
       if (!res.ok) throw new Error(data.error);

@@ -16,13 +16,21 @@ function parseShoppingResult(value: unknown) {
   return parsed.data;
 }
 
+/** The language a list is written in, as the prompt names it. */
+const LIST_LANGUAGES: Record<'en' | 'de' | 'fr' | 'es', string> = {
+  en: 'English',
+  de: 'German',
+  fr: 'French',
+  es: 'Spanish',
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCorsHeaders(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { ingredients, pantry } = shoppingSchema.parse(req.body);
+    const { ingredients, pantry, language } = shoppingSchema.parse(req.body);
 
     const supabase = getServerSupabase();
     const userId = await getUserId(req.headers.authorization as string | undefined);
@@ -32,12 +40,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!apiKey) return res.status(500).json({ error: 'GEMINI_API_KEY not configured.' });
 
     const pantryNames = pantry.map((p) => p.trim()).filter(Boolean);
-    const prompt = `${SHOPPING_TEMPLATE}\n\nIngredients to process:\n${ingredients.join('\n')}`
+    const prompt = `${SHOPPING_TEMPLATE}\n\nLANGUAGE: ${LIST_LANGUAGES[language]}`
+      + `\n\nIngredients to process:\n${ingredients.join('\n')}`
       + (pantryNames.length ? `\n\nPANTRY (what the cook already has):\n${pantryNames.join('\n')}` : '');
 
-    // v2: the answer is { list, in_pantry } since migration 0081, and depends
-    // on the pantry too; older cached answers are bare lists.
-    const cacheKey = makeCacheKey('shopping-v2', { ingredients, pantry: [...pantryNames].sort() });
+    // v3: the list is written in the app's language, so the language is part
+    // of the key; a v2 answer was in whatever language the recipes were.
+    const cacheKey = makeCacheKey('shopping-v3', { ingredients, pantry: [...pantryNames].sort(), language });
     const cached = await getCached(supabase, cacheKey);
     if (cached) return res.status(200).json(parseShoppingResult(cached));
 
