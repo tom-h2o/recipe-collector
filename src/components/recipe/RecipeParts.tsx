@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import type { ReactNode } from 'react';
 import { Clock, ExternalLink } from 'lucide-react';
 import type { Nutrition } from '@/types';
@@ -12,9 +13,9 @@ import { useT } from '@/i18n';
  */
 
 /** The picture across the top, or the title's first letter on a soft gradient. */
-export function RecipeHero({ imageUrl, title }: { imageUrl?: string | null; title: string }) {
+export function RecipeHero({ imageUrl, title, className }: { imageUrl?: string | null; title: string; className?: string }) {
   return (
-    <div className="w-full h-32 sm:h-44 md:h-64 overflow-hidden shrink-0 rounded-t-3xl relative">
+    <div className={cn('w-full h-32 sm:h-44 md:h-64 overflow-hidden shrink-0 rounded-t-3xl relative', className)}>
       {imageUrl ? (
         <img src={imageUrl} className="w-full h-full object-cover" alt={title} />
       ) : (

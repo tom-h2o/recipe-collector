@@ -23,6 +23,8 @@ import { useRecipeImages } from '@/hooks/useRecipeImages';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage } from '@/i18n';
+import { cn } from '@/lib/utils';
+import { isPhoneWidth, useContentSwipeToClose } from '@/hooks/useSwipeToClose';
 
 interface Props {
   recipe: Recipe | null;
@@ -78,6 +80,11 @@ function isLinkedRecipe(recipe: Recipe | null, userId?: string | null): boolean 
 
 export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection }: Props) {
   const t = useT();
+  // On a phone the recipe is a full page that closes when pulled down from its
+  // top, like the app's sheets. handleClose is defined further down, after the
+  // early return, so the hook reaches it through a ref.
+  const closeRef = useRef<() => void>(() => {});
+  const contentSwipe = useContentSwipeToClose(() => closeRef.current(), isPhoneWidth);
   const baseServings0 = recipe?.original_servings || recipe?.servings || 1;
   const [scaledServings, setScaledServings] = useState(baseServings0);
   // The "New collection" chip turned into a field: null while it is a chip.
@@ -500,6 +507,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     }
     onClose();
   }
+  // Read only from a touch handler, never while rendering.
+  closeRef.current = handleClose;
 
   return (
     <>
@@ -515,18 +524,42 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     />
 
     <Dialog open={!!recipe} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-[780px] overflow-hidden rounded-3xl bg-white dark:bg-card border-0 shadow-ambient p-0 w-[95vw] sm:w-full" style={{ boxShadow: '0 24px 80px rgba(47, 49, 46, 0.12)' }}>
-        {/* Fixed close button — always visible, never scrolls away */}
+      <DialogContent
+        showCloseButton={false}
+        data-sheet
+        className={cn(
+          // Phone: the whole screen, as an app's own page. It was a card 95 %
+          // wide with the list showing above and below, which gave nothing
+          // and took room from the recipe. It slides up from the bottom and
+          // closes when pulled down from its top (useContentSwipeToClose).
+          'inset-0 top-0 left-0 translate-x-0 translate-y-0 w-full max-w-none h-dvh rounded-none ring-0 gap-0',
+          'duration-200 data-open:zoom-in-100 data-closed:zoom-out-100 data-open:slide-in-from-bottom-1/4 data-closed:slide-out-to-bottom-1/4',
+          'overflow-hidden bg-white dark:bg-card border-0 p-0',
+          // From sm: the centred card over the list, as before.
+          'sm:inset-auto sm:top-[var(--dialog-top)] sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:h-auto sm:max-w-[780px] sm:rounded-3xl sm:shadow-ambient sm:shadow-[0_24px_80px_rgba(47,49,46,0.12)]',
+          'sm:duration-100 sm:data-open:slide-in-from-bottom-0 sm:data-closed:slide-out-to-bottom-0 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
+        )}
+      >
+        {/* Fixed close button — always visible, never scrolls away; on a phone
+            clear of the status bar, which the picture runs up behind. */}
         <button
           onClick={handleClose}
-          className="absolute top-3 right-3 z-20 p-2.5 rounded-full glass glass-dark text-white print:hidden"
+          className="absolute top-[calc(var(--safe-top)+0.75rem)] right-[calc(var(--safe-right)+0.75rem)] sm:top-3 sm:right-3 z-20 p-2.5 rounded-full glass glass-dark text-white print:hidden"
           title={t('Close')}
         >
           <X className="w-4 h-4" />
         </button>
-        <div className="overflow-y-auto max-h-[var(--dialog-max-h)]">
+        <div
+          ref={contentSwipe}
+          data-sheet-body
+          className="overflow-y-auto overscroll-contain h-dvh sm:h-auto sm:max-h-[var(--dialog-max-h)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] sm:p-0"
+        >
         <div className="flex flex-col">
-          <RecipeHero imageUrl={recipe.image_url} title={recipe.title} />
+          <RecipeHero
+            imageUrl={recipe.image_url}
+            title={recipe.title}
+            className="h-[calc(12rem+var(--safe-top))] rounded-none sm:rounded-t-3xl"
+          />
           <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
             <DialogHeader className="text-left space-y-2">
               <DialogTitle className="font-serif text-2xl sm:text-3xl md:text-[2.25rem] font-bold tracking-tight text-sk-on-surface dark:text-foreground leading-tight">

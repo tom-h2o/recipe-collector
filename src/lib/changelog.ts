@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-06',
+    date: '2026-12-07',
+    title: msg('Recipes open full screen on the phone'),
+    items: [
+      msg('On a phone a recipe now fills the whole screen instead of floating as a card over the list, so there is more room for the recipe itself.'),
+      msg('Pull it down from the top to close it, or tap ✕. On a computer nothing changes.'),
+    ],
+  },
+  {
     id: '2027-01-05',
     date: '2026-12-06',
     title: msg('The shopping list knows your pantry'),
