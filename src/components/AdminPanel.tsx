@@ -401,7 +401,7 @@ export function AdminPanel() {
                     <tr key={u.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/30 transition-colors">
                       <td className="px-6 py-3 font-medium text-zinc-900 dark:text-zinc-100">{u.email}</td>
                       <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400 whitespace-nowrap">{formatDate(u.created_at)}</td>
-                      <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400 whitespace-nowrap">{formatDate(u.last_sign_in_at)}</td>
+                      <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400 whitespace-nowrap">{formatDate(u.last_seen_at ?? u.last_sign_in_at)}</td>
                       <td className="px-4 py-3 text-right text-zinc-700 dark:text-zinc-300">
                         <button onClick={() => viewUserRecipes(u)} className="hover:text-sk-primary hover:underline">{u.recipe_count}</button>
                       </td>

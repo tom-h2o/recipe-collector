@@ -539,6 +539,13 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'The shopping list knows your pantry': 'Die Einkaufsliste kennt deinen Vorrat',
+  'When the list is made from your meals, what your pantry already holds is set apart under "In your pantry", even when the names differ ("Mehl" in the pantry, "500 g flour" in a recipe).':
+    'Wenn die Liste aus deinen Gerichten entsteht, steht, was dein Vorrat schon hat, gesondert unter „Im Vorrat“, auch wenn die Namen nicht gleich sind („Mehl“ im Vorrat, „500 g Weizenmehl“ im Rezept).',
+  'The pantry has no amounts, so nothing is dropped: if you need more, tap "Buy after all" and it goes back on the list.':
+    'Der Vorrat kennt keine Mengen, deshalb fällt nichts weg: Brauchst du mehr, tipp auf „Doch kaufen“, und es kommt wieder auf die Liste.',
+  'The list is now written in the app\'s language, aisles included, whatever language the recipes are in. A list made before stays as it is until you update it.':
+    'Die Liste steht jetzt in der Sprache der App, die Gänge eingeschlossen, egal in welcher Sprache die Rezepte sind. Eine schon erstellte Liste bleibt, bis du sie aktualisierst.',
   'The plan, made for the phone': 'Der Plan, gemacht fürs Handy',
   'On a phone each day of the plan is now a short list: every dish on a line of its own with its whole name, and a button for each meal still empty.':
     'Auf dem Handy ist jeder Tag im Plan jetzt eine kurze Liste: jedes Gericht in einer eigenen Zeile mit seinem ganzen Namen, und ein Knopf für jede Mahlzeit, die noch frei ist.',

@@ -35,6 +35,13 @@ export function useShoppingList(userId?: string | null) {
     []
   );
 
+  const buyAfterAll = useCallback(
+    async (id: string) => {
+      await useRecipeStore.getState().buyAfterAll(id);
+    },
+    []
+  );
+
   const deleteItem = useCallback(
     async (id: string) => {
       await useRecipeStore.getState().deleteShoppingItem(id);
@@ -83,6 +90,7 @@ export function useShoppingList(userId?: string | null) {
     generateShoppingList,
     addItem,
     toggleItem,
+    buyAfterAll,
     deleteItem,
     clearAll,
     moveItemToPantry,

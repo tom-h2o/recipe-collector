@@ -5,6 +5,7 @@ import {
 import type { ShoppingItem, PantryItem, MealPlan, Recipe } from '@/types';
 import { useT, msg, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
+import { aisleLabel } from '@/lib/aisles';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/Sheet';
 import { SegmentedTabs, type SegmentedTab } from '@/components/SegmentedTabs';
@@ -38,6 +39,8 @@ interface Props {
   onClearAll: () => void;
   onMoveItemToPantry: (item: ShoppingItem) => void;
   onMoveItemToShopping: (item: PantryItem) => void;
+  /** A generated item the pantry held, put on the list to buy after all. */
+  onBuyAfterAll?: (id: string) => void;
   onDeletePantryItem: (id: string) => void;
   onAddToPantry: (item: string, category: string | null) => void;
 }
@@ -80,11 +83,11 @@ function Tick({ checked }: { checked: boolean }) {
 export function ShoppingList({
   shoppingList, pantryItems, isGenerating, mealPlans, userId,
   onGenerate, onUpdateMeal, onOpenRecipe, onAddItem, onToggleItem, onDeleteItem, onClearAll,
-  onMoveItemToPantry, onMoveItemToShopping, onDeletePantryItem, onAddToPantry,
+  onMoveItemToPantry, onMoveItemToShopping, onBuyAfterAll, onDeletePantryItem, onAddToPantry,
 }: Props) {
   const t = useT();
   // The two groups the app names itself are translated; the AI's group names are shown as they came.
-  const groupLabel = (cat: string) => (cat === OWN_ITEMS ? t(OWN_ITEMS) : cat === OTHER ? t('Other##shopping group') : cat);
+  const groupLabel = (cat: string) => (cat === OWN_ITEMS ? t(OWN_ITEMS) : aisleLabel(cat, t));
   const [tab, setTab] = useState<Tab>('shopping');
   const [newPantryItem, setNewPantryItem] = useState('');
   const [newItem, setNewItem] = useState('');
@@ -118,7 +121,10 @@ export function ShoppingList({
   const pantryNames = new Set(pantryItems.map((p) => p.item.toLowerCase()));
   const inPantry = (item: ShoppingItem) => pantryNames.has(item.item.toLowerCase());
 
-  const open = shoppingList.filter((i) => !i.is_checked);
+  // A generated item the pantry already holds is not something to buy: it is
+  // shown apart, under "In your pantry" (migration 0081).
+  const open = shoppingList.filter((i) => !i.is_checked && !i.in_pantry);
+  const atHome = shoppingList.filter((i) => !i.is_checked && i.in_pantry);
   const done = shoppingList.filter((i) => i.is_checked);
   const grouped = open.reduce((acc, curr) => {
     // What the person added themselves has no category; it gets a group of
@@ -351,6 +357,40 @@ export function ShoppingList({
 
               {open.length === 0 && (
                 <p className="text-center font-serif text-lg text-sk-on-surface dark:text-foreground py-2">{t('Everything is in the basket.')}</p>
+              )}
+
+              {atHome.length > 0 && (
+                <section aria-label={t('In your pantry')} className={`${CARD} p-3 pt-4`}>
+                  <div className="px-3 mb-1">
+                    <h3 className={LABEL}>{t('In your pantry')} · {atHome.length}</h3>
+                    <p className="mt-1 text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">
+                      {t('The pantry says you have these. If it is not enough, put one back on the list.')}
+                    </p>
+                  </div>
+                  <ul>
+                    {atHome.map((item) => (
+                      <li key={item.id} className="flex items-center gap-1 pl-1">
+                        <span className="flex flex-1 min-w-0 items-center gap-3 min-h-11 px-2">
+                          <Package className="w-5 h-5 shrink-0 text-sk-primary/70 dark:text-primary/70" aria-hidden="true" />
+                          <span className="min-w-0 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">{item.item}</span>
+                        </span>
+                        {onBuyAfterAll && (
+                          <button
+                            type="button"
+                            onClick={() => onBuyAfterAll(item.id)}
+                            aria-label={t('Buy {item} after all', { item: item.item })}
+                            className="inline-flex h-9 shrink-0 items-center gap-1 px-3 rounded-full text-xs font-semibold font-sans text-sk-primary dark:text-primary hover:bg-sk-primary-fixed/40 dark:hover:bg-primary/15 transition-colors"
+                          >
+                            <ShoppingCart className="w-3.5 h-3.5" aria-hidden="true" /> {t('Buy after all')}
+                          </button>
+                        )}
+                        <button type="button" onClick={() => onDeleteItem(item.id)} className={`${ICON_BUTTON} hover:text-destructive`} aria-label={t('Remove {item}', { item: item.item })}>
+                          <X className="w-4 h-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
 
               {done.length > 0 && (

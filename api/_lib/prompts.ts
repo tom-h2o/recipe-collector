@@ -162,8 +162,24 @@ Step 1 — Aggregate duplicates:
 Step 2 — Group by supermarket aisle using these exact category names:
   Produce · Meat & Fish · Dairy & Eggs · Bakery · Pasta, Rice & Grains · Canned & Jarred · Condiments & Sauces · Oils & Vinegars · Spices & Herbs · Baking · Frozen · Drinks · Other
 
-Return ONLY a JSON array of objects. Only include categories that have items. Nothing else.
-[
-  { "category": "Produce", "items": ["3 onions", "200g cherry tomatoes"] },
-  { "category": "Dairy & Eggs", "items": ["500ml whole milk", "200g cheddar"] }
-]`;
+Step 3 — The pantry:
+- If a PANTRY list follows, it names what the cook already has at home, without amounts.
+- Put an item of the merged list under "in_pantry" instead of "list" when the pantry holds that same food: in any language, singular or plural, or a plain name for it ("Mehl" covers "500 g Weizenmehl", "eggs" covers "3 Eier").
+- Not when the pantry only holds something related: olive oil does not cover sesame oil, cream does not cover sour cream, a spice blend does not cover one of its spices. When unsure, keep the item under "list".
+- Keep each item's text, amount and aisle exactly as you would have written it under "list".
+
+Step 4 — Language:
+- Write every item in the LANGUAGE named below, whatever language each recipe is written in: translate the ingredient names ("Zwiebeln" → "onions" for English, "onions" → "Zwiebeln" for German) and use that language's usual units and number format.
+- Ingredients that are the same food but arrive in different languages are one item ("2 onions" + "1 Zwiebel" → one item).
+- The category names stay exactly as listed in Step 2, in English: they are keys, not text the cook reads.
+
+Return ONLY a JSON object. Only include categories that have items. Nothing else.
+{
+  "list": [
+    { "category": "Produce", "items": ["3 onions", "200g cherry tomatoes"] },
+    { "category": "Dairy & Eggs", "items": ["500ml whole milk"] }
+  ],
+  "in_pantry": [
+    { "category": "Baking", "items": ["500g flour"] }
+  ]
+}`;

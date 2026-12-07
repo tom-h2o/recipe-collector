@@ -492,7 +492,7 @@ describe('shopping list', () => {
     expect(list.slice(del + 1, del + 3).map((c) => c.args)).toEqual([['user_id', 'user-1'], ['from_plan', true]]);
     const insert = list.find((c) => c.op === 'insert');
     expect(insert?.payload).toEqual([
-      { category: 'Produce', item: '2 onions', is_checked: false, from_plan: true, user_id: 'user-1' },
+      { category: 'Produce', item: '2 onions', is_checked: false, from_plan: true, in_pantry: false, user_id: 'user-1' },
     ]);
     expect(useRecipeStore.getState().shoppingList.map((i) => i.id)).toEqual(['own', 'gen']);
   });

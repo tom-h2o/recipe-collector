@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { PAGE_SIZE } from '@/lib/constants';
-import { t, tn, translateMessage } from '@/i18n';
+import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Recipe, MealPlan, ShoppingItem, PantryItem } from '@/types';
@@ -81,6 +81,8 @@ interface RecipeState {
   generateShoppingList: (mealPlans: MealPlan[], userId: string | null) => Promise<boolean>;
   /** An item the person types in themselves; "Generate" leaves it alone. */
   addShoppingItem: (item: string, userId: string | null) => Promise<void>;
+  /** A generated item the pantry held, put on the list to buy after all. */
+  buyAfterAll: (id: string) => Promise<void>;
   toggleShoppingItem: (id: string, checked: boolean) => Promise<void>;
   deleteShoppingItem: (id: string) => Promise<void>;
   clearShoppingList: (userId: string | null) => Promise<void>;
@@ -111,6 +113,9 @@ interface RecipeState {
  * property must hold.
  */
 type RecipeQuery = ReturnType<ReturnType<typeof supabase.from>['select']>;
+
+/** One aisle of the shopping answer (`/api/shopping`). */
+type ShoppingGroup = { category: string; items: string[] };
 
 /**
  * Not a tag: the recipes the iPhone Shortcut saved and nobody has opened yet.
@@ -622,9 +627,10 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       const res = await apiFetch('/api/shopping', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ingredients: rawIngredients }),
+        // The pantry by name: what it covers comes back apart (migration 0081).
+        body: JSON.stringify({ ingredients: rawIngredients, pantry: get().pantryItems.map((p) => p.item), language: getLanguage() }),
       });
-      const data = await res.json();
+      const data = await res.json() as { list?: ShoppingGroup[]; in_pantry?: ShoppingGroup[]; error?: string };
       if (!res.ok) throw new Error(data.error);
 
       // Only what an earlier Generate made (migration 0077). Items the person
@@ -636,27 +642,42 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
         .eq('from_plan', true);
       if (deleteError) throw deleteError;
 
-      const inserts = (data.list as { category: string; items: string[] }[]).flatMap((group) =>
+      const rows = (groups: ShoppingGroup[] | undefined, inPantry: boolean) => (groups ?? []).flatMap((group) =>
         group.items.map((item) => ({
           category: group.category,
           item,
           is_checked: false,
           from_plan: true,
+          in_pantry: inPantry,
           ...(userId ? { user_id: userId } : {}),
         })),
       );
+      const inserts = [...rows(data.list, false), ...rows(data.in_pantry, true)];
       if (inserts.length > 0) {
-        const { error: insertError } = await supabase.from('shopping_list').insert(inserts);
+        let { error: insertError } = await supabase.from('shopping_list').insert(inserts);
+        // The minutes after a deploy, before the migration job has added the
+        // column: the rows go in without it, the pantry's as ordinary items.
+        if (insertError && /in_pantry/.test(insertError.message ?? '')) {
+          ({ error: insertError } = await supabase.from('shopping_list').insert(inserts.map((row) => {
+            const plain: Partial<typeof row> = { ...row };
+            delete plain.in_pantry;
+            return plain;
+          })));
+        }
         if (insertError) throw insertError;
       }
 
       await get().fetchShoppingList(userId);
       const kept = get().shoppingList.filter((i) => !i.from_plan).length;
+      const atHome = get().shoppingList.filter((i) => i.in_pantry).length;
       toast.success(
         kept > 0
           ? tn(kept, 'Shopping list generated. Your own item was kept.', 'Shopping list generated. Your own {n} items were kept.')
           : t('Shopping list generated!'),
-        { id: toastId },
+        {
+          id: toastId,
+          description: atHome > 0 ? tn(atHome, '{n} item is already in your pantry.', '{n} items are already in your pantry.') : undefined,
+        },
       );
       return true;
     } catch (err: unknown) {
@@ -680,6 +701,16 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       return;
     }
     if (data) set({ shoppingList: [...get().shoppingList, data as ShoppingItem] });
+  },
+
+  buyAfterAll: async (id) => {
+    const { data, error } = await supabase.from('shopping_list').update({ in_pantry: false }).eq('id', id).select('id');
+    // An update RLS refuses matches nothing and reports no error.
+    if (error || !data?.length) {
+      toast.error(t('Failed to update shopping item.'));
+      return;
+    }
+    set({ shoppingList: get().shoppingList.map((i) => (i.id === id ? { ...i, in_pantry: false } : i)) });
   },
 
   toggleShoppingItem: async (id, checked) => {

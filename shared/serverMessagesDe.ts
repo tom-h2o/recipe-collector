@@ -44,6 +44,7 @@ const server: Record<string, string> = {
   'Failed to scale recipe': 'Das Rezept konnte nicht skaliert werden',
   'Failed to suggest recipes': 'Es konnten keine Rezepte vorgeschlagen werden',
   'Failed to generate shopping list': 'Die Einkaufsliste konnte nicht erstellt werden',
+  'That pantry is too long': 'Der Vorrat ist zu lang',
   'The AI returned an empty response.': 'Die KI hat eine leere Antwort geliefert.',
   'The AI returned no supported tags.': 'Die KI hat keine passenden Tags geliefert.',
   'Cached tags did not contain any supported tags.':

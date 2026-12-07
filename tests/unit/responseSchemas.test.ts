@@ -3,12 +3,14 @@ import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   askResponseSchema,
+  shoppingResponseSchema,
   extractedRecipeResponseSchema,
   nutritionResponseSchema,
   translationResponseSchema,
 } from '../../api/_lib/responseSchemas';
 import {
   askResultSchema,
+  shoppingAnswerSchema,
   extractedRecipeSchema,
   nutritionResultSchema,
   translationResultSchema,
@@ -39,6 +41,11 @@ describe('Gemini schemas match the Zod schemas that validate their output', () =
   it('nutrition', () => {
     expect(Object.keys(nutritionResponseSchema.properties ?? {}).sort())
       .toEqual(zodKeys(nutritionResultSchema as never));
+  });
+
+  it('a shopping list with what the pantry holds', () => {
+    expect(Object.keys(shoppingResponseSchema.properties ?? {}).sort())
+      .toEqual(zodKeys(shoppingAnswerSchema as never));
   });
 
   it('an answer about a recipe', () => {

@@ -56,7 +56,7 @@ export default function App() {
   const isAdmin = useIsAdmin(user?.id);
   const { recipes, loading, processingIds, hasMore, fetchRecipes, loadMore, saveRecipe, deleteRecipe, toggleFavourite, updateRecipe } = useRecipes(user?.id);
   const { mealPlans, fetchMealPlans, addMealPlan, removeMealPlan, updateMealPlan } = useMealPlans(user?.id);
-  const { shoppingList, pantryItems, isGeneratingShopping, fetchShoppingList, fetchPantryItems, generateShoppingList, addItem, toggleItem, deleteItem, clearAll, moveItemToPantry, moveItemToShopping, deletePantryItem, addToPantry } = useShoppingList(user?.id);
+  const { shoppingList, pantryItems, isGeneratingShopping, fetchShoppingList, fetchPantryItems, generateShoppingList, addItem, toggleItem, buyAfterAll, deleteItem, clearAll, moveItemToPantry, moveItemToShopping, deletePantryItem, addToPantry } = useShoppingList(user?.id);
   const { settings, isSavingSettings, fetchSettings, saveSettings } = useSettings(user?.id);
   const {
     connected: connectedPeople, pendingIncoming: linkInvites,
@@ -459,6 +459,7 @@ export default function App() {
               onClearAll={clearAll}
               onMoveItemToPantry={moveItemToPantry}
               onMoveItemToShopping={moveItemToShopping}
+              onBuyAfterAll={buyAfterAll}
               onDeletePantryItem={deletePantryItem}
               onAddToPantry={addToPantry}
             />

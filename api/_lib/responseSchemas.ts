@@ -96,7 +96,7 @@ export const nutritionResponseSchema: Schema = {
   propertyOrdering: ['calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'],
 };
 
-export const shoppingResponseSchema: Schema = {
+const shoppingGroups: Schema = {
   type: Type.ARRAY,
   items: {
     type: Type.OBJECT,
@@ -107,6 +107,17 @@ export const shoppingResponseSchema: Schema = {
     required: ['category', 'items'],
     propertyOrdering: ['category', 'items'],
   },
+};
+
+/** What to buy, and what the pantry already holds (migration 0081). */
+export const shoppingResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    list: shoppingGroups,
+    in_pantry: shoppingGroups,
+  },
+  required: ['list', 'in_pantry'],
+  propertyOrdering: ['list', 'in_pantry'],
 };
 
 export const scaledIngredientsResponseSchema: Schema = {
