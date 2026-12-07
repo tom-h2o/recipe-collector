@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-07',
+    date: '2026-12-07',
+    title: msg('Recipes in parts: dough, filling, sauce'),
+    items: [
+      msg('When a recipe is made in parts, its ingredients are now listed under a heading per part, such as "Teig" and "Füllung", in the recipe, in cook mode and when printed.'),
+      msg('In cook mode a step for the filling shows the filling\'s butter, not the dough\'s too; where it is not obvious, the part is written next to the ingredient.'),
+      msg('New recipes are read in parts when the source has them. In the editor you can give each ingredient its part yourself. Saved recipes whose notes said "für den Teig" or "für die Füllung" have been divided up the same way.'),
+    ],
+  },
+  {
     id: '2027-01-06',
     date: '2026-12-07',
     title: msg('Recipes open full screen on the phone'),

@@ -26,3 +26,45 @@ describe('the ingredients a step mentions', () => {
     expect(found('', ['salt'])).toEqual([]);
   });
 });
+
+/** A recipe in parts: butter in the dough and butter in the filling. */
+describe('the ingredients a step mentions, in a recipe in parts', () => {
+  const list = [
+    { name: 'Mehl', group: 'Teig' },
+    { name: 'weiche Butter', group: 'Teig' },
+    { name: 'Zucker', group: 'Teig' },
+    { name: 'Milch', group: 'Teig' },
+    { name: 'weiche Butter', group: 'Füllung' },
+    { name: 'brauner Zucker', group: 'Füllung' },
+    { name: 'Zimt', group: 'Füllung' },
+  ];
+  const found = (step: string) => ingredientsInStep(step, list).map((i) => `${list[i].name} (${list[i].group})`);
+
+  it('takes the butter of the part the step names', () => {
+    expect(found('Für die Füllung Butter, Zucker und Zimt verrühren.')).toEqual([
+      'weiche Butter (Füllung)', 'brauner Zucker (Füllung)', 'Zimt (Füllung)',
+    ]);
+    expect(found('Für den Teig Mehl, Zucker und Butter verkneten.')).toEqual([
+      'Mehl (Teig)', 'weiche Butter (Teig)', 'Zucker (Teig)',
+    ]);
+  });
+
+  it('brings a whole part when the step uses all of it', () => {
+    expect(found('Alle Zutaten für den Teig verkneten.')).toEqual([
+      'Mehl (Teig)', 'weiche Butter (Teig)', 'Zucker (Teig)', 'Milch (Teig)',
+    ]);
+  });
+
+  it('brings nothing for a part named alone: the step is about what was made of it', () => {
+    expect(found('Den Teig ausrollen und mit der Füllung bestreichen.')).toEqual([]);
+  });
+
+  it('a step that names no part shows every match, as before', () => {
+    expect(found('Mit Milch bepinseln und mit Zimt bestreuen.')).toEqual(['Milch (Teig)', 'Zimt (Füllung)']);
+    expect(found('Die Butter schmelzen.')).toEqual(['weiche Butter (Teig)', 'weiche Butter (Füllung)']);
+  });
+
+  it('an ingredient of another part the step names by its own word still counts', () => {
+    expect(found('Die Füllung auf den Teig streichen und mit Milch bepinseln.')).toEqual(['Milch (Teig)']);
+  });
+});

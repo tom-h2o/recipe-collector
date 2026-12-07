@@ -5,6 +5,7 @@ import { generateFromParts } from './gemini.js';
 import { extractedRecipeResponseSchema } from './responseSchemas.js';
 import { extractedRecipeSchema } from './schemas.js';
 import { modelFor, type Settings } from './supabase.js';
+import { INGREDIENT_GROUP_RULE } from './prompts.js';
 import type { ImageKind } from '../../shared/imageKind.js';
 
 /**
@@ -26,11 +27,11 @@ export type ExtractedRecipeData = z.infer<typeof extractedRecipeSchema>;
  */
 export const LANGUAGE_DIRECTIVE = `CRITICAL — LANGUAGE:
 First detect the language of the text in the source. Then write the ENTIRE response IN THAT LANGUAGE.
-"title", "description", "instructions", and every ingredient "name" and "details" MUST be written in the detected source language — do NOT translate them into English.
+"title", "description", "instructions", and every ingredient "name", "details" and "group" MUST be written in the detected source language — do NOT translate them into English.
 For example, if the source is in Polish, "title", "description", "instructions" and all ingredient names must be Polish. If it is in German, they must be German.
 The English words in the JSON example below illustrate the STRUCTURE ONLY — never copy their language.`;
 
-export const LANGUAGE_RULE = `- Write "title", "description", "instructions", and all ingredient "name"/"details" values in the detected source language, matching "original_language". Never translate the recipe into English unless the source itself is English.`;
+export const LANGUAGE_RULE = `- Write "title", "description", "instructions", and all ingredient "name"/"details"/"group" values in the detected source language, matching "original_language". Never translate the recipe into English unless the source itself is English.`;
 
 export function photoPrompt(unit: 'C' | 'F', imageCount: number) {
   const multi = imageCount > 1;
@@ -54,9 +55,9 @@ Return ONLY a JSON object with this exact structure:
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
-    { "amount": "200g", "name": "pasta", "details": "" },
-    { "amount": "2", "name": "eggs", "details": "beaten" },
-    { "amount": "", "name": "salt", "details": "to taste" }
+    { "amount": "200g", "name": "pasta", "details": "", "group": "" },
+    { "amount": "2", "name": "eggs", "details": "beaten", "group": "" },
+    { "amount": "", "name": "salt", "details": "to taste", "group": "" }
   ],
   "instructions": "Step 1: Do this.\\nStep 2: Do that.",
   "image_url": "",
@@ -71,7 +72,8 @@ ${LANGUAGE_RULE}
 - Merge content across images in the order given: ingredients from every image belong to the same list, and instructions continue from one image to the next.
 - If a list or a step is cut off at the edge of one image and continues on the next, join it into a single entry rather than repeating it.
 - Do not output the same ingredient or step twice when it appears on more than one image (e.g. a repeated header or an overlapping photo).` : ''}
-- "ingredients" MUST be an array of objects with "amount", "name", and "details".
+- "ingredients" MUST be an array of objects with "amount", "name", "details" and "group".
+${INGREDIENT_GROUP_RULE}
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if unknown.
 - Express all temperatures in °${unit} (${unit === 'C' ? 'Celsius' : 'Fahrenheit'}). Convert any other unit found.
 - "instructions" should use newlines to separate steps. Remove any existing step numbering.

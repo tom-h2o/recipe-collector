@@ -16,12 +16,24 @@ import { TAG_GROUPS } from '../../shared/tags.js';
 
 // ─── Extract ─────────────────────────────────────────────────────────────────
 
+/**
+ * The parts of a dish (dough, filling, crumble, sauce), shared by every
+ * extraction prompt: the page one below, and the photo, PDF and pasted-text
+ * ones in photoExtraction.ts and extract.ts. Before this rule the model kept
+ * the part in "details" ("für den Teig") on each ingredient, so a recipe with
+ * butter in the dough and in the filling listed "weiche Butter" twice with the
+ * difference in small print.
+ */
+export const INGREDIENT_GROUP_RULE = `- "group" is the part of the dish an ingredient belongs to, when the source divides its ingredient list into parts under headings such as "Für den Teig", "Füllung", "Streusel", "For the sauce" or "Dressing". Write the part's short name in the source language, without words like "Für den"/"For the" and without a colon (e.g. "Teig", "Füllung", "Sauce"). Every ingredient under that heading gets the same "group", in the order the source lists them, e.g. { "amount": "250g", "name": "Mehl", "details": "", "group": "Teig" }.
+- If the source's ingredient list is not divided into parts, "group" is an empty string for every ingredient. Never invent parts, and never take them from the instructions alone.
+- Do not repeat the part in "details": "für den Teig" belongs in "group" only.`;
+
 export const EXTRACT_TEMPLATE = `You are a culinary assistant that extracts recipes from raw extracted webpage text.
 Your task is to find the recipe within the text below and return it strictly formatted as a JSON object.
 
 CRITICAL — LANGUAGE:
 First detect the language of the recipe content. Then write the ENTIRE response IN THAT LANGUAGE.
-"title", "description", "instructions", and every ingredient "name" and "details" MUST be written in the detected source language — do NOT translate them into English.
+"title", "description", "instructions", and every ingredient "name", "details" and "group" MUST be written in the detected source language — do NOT translate them into English.
 For example, if the source is in Polish, those fields must be Polish. If it is in German, they must be German.
 The English words in the JSON example below illustrate the STRUCTURE ONLY — never copy their language.
 
@@ -34,9 +46,9 @@ The JSON MUST match this EXACT structure, nothing else:
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
-    { "amount": "200g", "name": "pasta", "details": "" },
-    { "amount": "1", "name": "onion", "details": "finely chopped" },
-    { "amount": "", "name": "salt and pepper", "details": "to taste" }
+    { "amount": "200g", "name": "pasta", "details": "", "group": "" },
+    { "amount": "1", "name": "onion", "details": "finely chopped", "group": "" },
+    { "amount": "", "name": "salt and pepper", "details": "to taste", "group": "" }
   ],
   "instructions": "Step 1: Do this.\\nStep 2: Do that.",
   "image_url": "a high quality public image URL from the content (prefer og:image), or empty string",
@@ -45,8 +57,9 @@ The JSON MUST match this EXACT structure, nothing else:
 
 CRITICAL RULES:
 - "original_language" MUST ALWAYS be a 2-letter ISO 639-1 language code detected from the recipe content (e.g. "en", "de", "fr", "es", "pl", "it"). Analyze the recipe title, description, and instructions. If recipe is in English, use "en". If German, use "de". This field MUST be present in every response.
-- Write "title", "description", "instructions", and all ingredient "name"/"details" values in the detected source language, matching "original_language". Never translate the recipe into English unless the source itself is English.
-- "ingredients" MUST be an array of objects with "amount", "name", and "details" keys.
+- Write "title", "description", "instructions", and all ingredient "name"/"details"/"group" values in the detected source language, matching "original_language". Never translate the recipe into English unless the source itself is English.
+- "ingredients" MUST be an array of objects with "amount", "name", "details" and "group" keys.
+${INGREDIENT_GROUP_RULE}
 - Extract descriptors like "finely chopped", "room temperature", "roasted at 200°C" into "details". Keep "name" as the pure ingredient base name.
 - If an ingredient has no measurable amount, set "amount" to an empty string.
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if not found.
@@ -109,6 +122,7 @@ export const TRANSLATE_TEMPLATE = `You are a professional culinary translator.
 Rules:
 - Translate "title", "description", and "instructions" naturally and fluently — not word-for-word. Use phrasing a native speaker would use in a recipe.
 - For "ingredients": translate the "name", "details", and any unit words in "amount" (e.g. "tablespoon" → "Esslöffel", "cup" → "Tasse"). Keep numeric values exactly as given.
+- "group" is the part of the dish an ingredient belongs to (e.g. "Teig" → "Dough", "Füllung" → "Filling"). Translate it the same way every time it appears; an empty "group" stays empty.
 - "instructions" is an array with one entry per step. Translate each entry on its own and return EXACTLY the same number of entries, in the same order. Never merge two steps into one entry, never split one step into two, and never add numbering.
 - Use correct culinary terminology in the target language (e.g. German: "dünsten" not "kochen" for sweating vegetables).
 - Preserve temperature values exactly as written (e.g. "200°C" stays "200°C") — do not convert units.

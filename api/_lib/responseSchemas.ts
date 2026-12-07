@@ -33,6 +33,23 @@ const ingredientItem: Schema = {
   propertyOrdering: ['amount', 'name', 'details'],
 };
 
+/**
+ * An ingredient with the part of the dish it belongs to ("Teig", "Füllung"),
+ * empty when the recipe is not divided into parts. For reading and
+ * translating a recipe; scaling changes amounts only and keeps the plain item.
+ */
+const groupedIngredientItem: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    amount: { type: Type.STRING },
+    name: { type: Type.STRING },
+    details: { type: Type.STRING },
+    group: { type: Type.STRING },
+  },
+  required: ['amount', 'name', 'details', 'group'],
+  propertyOrdering: ['amount', 'name', 'details', 'group'],
+};
+
 export const extractedRecipeResponseSchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -43,7 +60,7 @@ export const extractedRecipeResponseSchema: Schema = {
     servings: { type: Type.INTEGER, nullable: true },
     prep_time_mins: { type: Type.INTEGER, nullable: true },
     cook_time_mins: { type: Type.INTEGER, nullable: true },
-    ingredients: { type: Type.ARRAY, items: ingredientItem },
+    ingredients: { type: Type.ARRAY, items: groupedIngredientItem },
     instructions: { type: Type.STRING },
     image_url: { type: Type.STRING },
     source_name: { type: Type.STRING },
@@ -141,7 +158,7 @@ export const translationResponseSchema: Schema = {
     // only line breaks inside it, and the model returned steps 1 to 4 as one
     // paragraph — nothing in a STRING says where a step ends.
     instructions: { type: Type.ARRAY, items: { type: Type.STRING } },
-    ingredients: { type: Type.ARRAY, items: ingredientItem },
+    ingredients: { type: Type.ARRAY, items: groupedIngredientItem },
   },
   // detectedSourceLanguage stays optional: it is advisory, and forcing the model
   // to invent one when it cannot tell is worse than its absence.

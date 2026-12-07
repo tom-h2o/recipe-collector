@@ -5,6 +5,7 @@ import { Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, Calen
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
+import { withGroupFrom } from '@/lib/ingredientGroups';
 import { apiFetch } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
@@ -481,6 +482,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       amount: aiIng ? aiIng.amount : (scaleAmount(baseAmount, scale) || ''),
       name: typeof translatedIng?.name === 'string' ? translatedIng.name : ing.name,
       details: rawDetails ? convertTemperaturesInText(rawDetails, temperatureUnit) : (rawDetails ?? ''),
+      group: withGroupFrom(translatedIng, ing),
     };
   });
   const rawInstructions = (typeof translation?.instructions === 'string' ? translation.instructions : recipe.instructions) ?? '';

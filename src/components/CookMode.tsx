@@ -9,6 +9,7 @@ import { isPhoneWidth, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { parseDurations } from '@/lib/parseDurations';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientsInStep } from '@/lib/stepIngredients';
+import { groupOf, ingredientSections, withGroupFrom } from '@/lib/ingredientGroups';
 import { exitCookModeLabel } from '@/lib/cookLabel';
 import type { Recipe, RecipeTranslation } from '@/types';
 import { useT } from '@/i18n';
@@ -41,8 +42,9 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
   const ingredients = baseIngredients.map((ing, i) => {
     const translated = translation?.ingredients?.[i];
     if (!translated) return ing;
-    return { amount: translated.amount ?? ing.amount, name: translated.name ?? ing.name, details: translated.details ?? ing.details };
+    return { amount: translated.amount ?? ing.amount, name: translated.name ?? ing.name, details: translated.details ?? ing.details, group: withGroupFrom(translated, ing) };
   });
+  const sections = ingredientSections(ingredients);
   const currentStep = steps[cookStep] || '';
   // Not memoised: this runs a regex over one step's text, and a useMemo here
   // would sit after the `if (!recipe) return null` guard above, which breaks
@@ -51,6 +53,17 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
   // The ingredients this step mentions, shown under it so the full list is
   // rarely needed (src/lib/stepIngredients.ts).
   const stepIngredients = ingredientsInStep(currentStep, ingredients);
+  // A chip says which part it is from when that is not obvious: the step uses
+  // more than one part, or the same ingredient is in another part too (butter
+  // in the dough and in the filling).
+  const stepParts = new Set(stepIngredients.map((i) => groupOf(ingredients[i])));
+  const partOnChip = (i: number): string => {
+    const group = groupOf(ingredients[i]);
+    if (!group) return '';
+    const name = ingredients[i].name.trim().toLowerCase();
+    const elsewhere = ingredients.some((other, j) => j !== i && other.name.trim().toLowerCase() === name && groupOf(other) !== group);
+    return stepParts.size > 1 || elsewhere ? group : '';
+  };
   const isFirst = cookStep === 0;
   const isLast = cookStep === steps.length - 1;
 
@@ -113,7 +126,12 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                 </div>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 space-y-1">
-                  {ingredients.map((ing, i) => (
+                  {sections.map((section, s) => (
+                    <div key={s} className={s > 0 && section.group ? 'pt-3' : undefined}>
+                    {section.group && (
+                      <h3 className="px-2 pb-1 font-sans text-[11px] font-semibold uppercase tracking-widest text-white/45">{section.group}</h3>
+                    )}
+                    {section.items.map(({ ingredient: ing, index: i }) => (
                     <button
                       key={i}
                       onClick={() => toggleIngredient(i)}
@@ -130,6 +148,8 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                         {ing.details && <span className="text-white/40">, {ing.details}</span>}
                       </span>
                     </button>
+                    ))}
+                    </div>
                   ))}
                 </div>
               </section>
@@ -189,6 +209,7 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                           >
                             {ing.amount && <span className={`font-semibold ${done ? '' : 'text-sk-primary-fixed'}`}>{ing.amount}</span>}
                             <span>{ing.name}</span>
+                            {partOnChip(i) && <span className={`text-sm ${done ? '' : 'text-white/45'}`}>· {partOnChip(i)}</span>}
                           </button>
                         );
                       })}

@@ -539,6 +539,13 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Recipes in parts: dough, filling, sauce': 'Rezepte in Teilen: Teig, Füllung, Soße',
+  'When a recipe is made in parts, its ingredients are now listed under a heading per part, such as "Teig" and "Füllung", in the recipe, in cook mode and when printed.':
+    'Besteht ein Rezept aus mehreren Teilen, stehen die Zutaten jetzt unter einer Überschrift pro Teil, etwa „Teig“ und „Füllung“: im Rezept, im Koch- und Backmodus und auf dem Ausdruck.',
+  'In cook mode a step for the filling shows the filling\'s butter, not the dough\'s too; where it is not obvious, the part is written next to the ingredient.':
+    'Im Koch- und Backmodus zeigt ein Schritt für die Füllung die Butter der Füllung, nicht auch die des Teigs. Wo es nicht eindeutig ist, steht der Teil neben der Zutat.',
+  'New recipes are read in parts when the source has them. In the editor you can give each ingredient its part yourself. Saved recipes whose notes said "für den Teig" or "für die Füllung" have been divided up the same way.':
+    'Neue Rezepte werden in Teilen eingelesen, wenn die Quelle welche hat. Im Editor kannst du jeder Zutat ihren Teil auch selbst geben. Gespeicherte Rezepte, bei denen „für den Teig“ oder „für die Füllung“ in den Hinweisen stand, sind schon so aufgeteilt.',
   'Recipes open full screen on the phone': 'Rezepte öffnen sich auf dem Handy im Vollbild',
   'On a phone a recipe now fills the whole screen instead of floating as a card over the list, so there is more room for the recipe itself.':
     'Auf dem Handy füllt ein Rezept jetzt den ganzen Bildschirm, statt als Karte über der Liste zu liegen. So hat das Rezept selbst mehr Platz.',

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Clock, ExternalLink } from 'lucide-react';
 import type { Nutrition } from '@/types';
 import { useT } from '@/i18n';
+import { hasGroups, ingredientSections } from '@/lib/ingredientGroups';
 
 /**
  * The pieces a recipe is drawn from, shared by the recipe drawer
@@ -51,18 +52,20 @@ function wrappableAmount(amount: string): string {
   return amount.replace(/^(\S+) (\S+)/, '$1\u00A0$2');
 }
 
+type IngredientRow = { amount?: string | null; name: string; details?: string | null; group?: string | null };
+
 /**
  * Ingredients as tonal rows, amount first; no dividers. The amount column is
  * a fixed share of the width and wraps: it was `nowrap`, and on a narrow
  * phone a long amount pushed the names past the table's edge, where the
  * rounded card cut them off.
  */
-export function IngredientTable({ ingredients }: { ingredients: { amount?: string | null; name: string; details?: string | null }[] }) {
+function IngredientRows({ rows }: { rows: IngredientRow[] }) {
   return (
     <div className="rounded-xl overflow-hidden bg-sk-surface-low dark:bg-muted">
       <table className="w-full table-fixed text-sm">
         <tbody>
-          {ingredients.map((ing, i) => (
+          {rows.map((ing, i) => (
             <tr key={i} className={i % 2 === 0 ? 'bg-sk-surface-low dark:bg-muted' : 'bg-white dark:bg-card/50'}>
               <td className="py-2.5 pl-4 pr-2 align-top font-semibold font-sans text-sk-primary dark:text-primary break-words w-[36%]">
                 {ing.amount ? wrappableAmount(ing.amount) : '—'}
@@ -75,6 +78,29 @@ export function IngredientTable({ ingredients }: { ingredients: { amount?: strin
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * A recipe divided into parts (dough, filling, crumble) gets a heading per
+ * part over its own rows; one that is not looks exactly as it always did.
+ */
+export function IngredientTable({ ingredients }: { ingredients: IngredientRow[] }) {
+  if (!hasGroups(ingredients)) return <IngredientRows rows={ingredients} />;
+  const sections = ingredientSections(ingredients);
+  return (
+    <div className="space-y-4" data-ingredient-sections>
+      {sections.map((section, s) => (
+        <section key={s} aria-label={section.group || undefined}>
+          {section.group && (
+            <h4 className="font-serif text-base leading-snug text-sk-on-surface dark:text-foreground mb-2 px-1">
+              {section.group}
+            </h4>
+          )}
+          <IngredientRows rows={section.items.map((item) => item.ingredient)} />
+        </section>
+      ))}
     </div>
   );
 }

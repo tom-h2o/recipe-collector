@@ -594,6 +594,18 @@ button[data-released] {
     break-inside: avoid;
   }
 
+  /* A part of the dish (dough, filling) under its own small heading. */
+  .print-sheet-part + .print-sheet-part {
+    margin-top: 6pt;
+  }
+
+  .print-sheet-part-heading {
+    font-size: 11pt;
+    font-weight: 600;
+    margin: 0 0 3pt;
+    break-after: avoid;
+  }
+
   .print-sheet-steps {
     margin: 0;
     padding-left: 16pt;
