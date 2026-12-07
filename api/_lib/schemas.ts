@@ -157,12 +157,20 @@ export const nutritionResultSchema = z.object({
   fiber_g: z.coerce.number().int().nonnegative(),
 });
 
-export const shoppingResultSchema = z.array(
-  z.object({
-    category: z.string().min(1),
-    items: z.array(z.string().min(1)).min(1),
-  }),
-);
+/**
+ * A generated list, grouped by aisle. An empty group or an empty item is left
+ * out rather than refused: the model sometimes lists an aisle with nothing in
+ * it (`{ "category": "Meat & Fish", "items": [] }` on 2026-12-07), and refusing
+ * failed the whole list with "Too small: expected array to have >=1 items"
+ * although every item in it was fine; the same request answered a moment
+ * later without the empty group. A group without a name keeps its items under
+ * Other.
+ */
+export const shoppingResultSchema = z
+  .array(z.object({ category: z.string(), items: z.array(z.string()) }))
+  .transform((groups) => groups
+    .map((g) => ({ category: g.category.trim() || 'Other', items: g.items.map((item) => item.trim()).filter(Boolean) }))
+    .filter((g) => g.items.length > 0));
 
 /**
  * The shopping answer: what to buy, and what the pantry already holds, both

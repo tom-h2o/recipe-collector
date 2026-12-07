@@ -539,6 +539,11 @@ const admin: Record<string, string> = {
   'The S on the logo is now drawn like a pen-written letter, with a heavy stroke through the middle and fine curves. To see it on your Home Screen, remove the app there and add it again.':
     'Das S im Logo ist jetzt wie mit der Feder geschrieben, mit kräftigem Mittelstrich und feinen Bögen. Damit du es auch auf dem Home-Bildschirm siehst, entferne die App dort und füge sie neu hinzu.',
   'The Vault is now called Recipes': 'Der Vault heißt jetzt Rezepte',
+  'Recipes open full screen on the phone': 'Rezepte öffnen sich auf dem Handy im Vollbild',
+  'On a phone a recipe now fills the whole screen instead of floating as a card over the list, so there is more room for the recipe itself.':
+    'Auf dem Handy füllt ein Rezept jetzt den ganzen Bildschirm, statt als Karte über der Liste zu liegen. So hat das Rezept selbst mehr Platz.',
+  'Pull it down from the top to close it, or tap ✕. On a computer nothing changes.':
+    'Zum Schließen ziehst du es von oben nach unten oder tippst auf ✕. Am Computer bleibt alles wie bisher.',
   'The shopping list knows your pantry': 'Die Einkaufsliste kennt deinen Vorrat',
   'When the list is made from your meals, what your pantry already holds is set apart under "In your pantry", even when the names differ ("Mehl" in the pantry, "500 g flour" in a recipe).':
     'Wenn die Liste aus deinen Gerichten entsteht, steht, was dein Vorrat schon hat, gesondert unter „Im Vorrat“, auch wenn die Namen nicht gleich sind („Mehl“ im Vorrat, „500 g Weizenmehl“ im Rezept).',

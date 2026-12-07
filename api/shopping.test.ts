@@ -82,14 +82,36 @@ describe('/api/shopping', () => {
     expect(generateJson).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid Gemini shopping list output', async () => {
-    const { handler } = await loadHandler(true, { list: [{ category: '', items: [] }], in_pantry: [] });
+  it('leaves out an aisle the model listed with nothing in it, instead of failing the list', async () => {
+    // As answered in production on 2026-12-07: one empty group failed the
+    // whole list with "Too small: expected array to have >=1 items".
+    const { handler } = await loadHandler(true, {
+      list: [
+        { category: 'Produce', items: ['1 Zwiebel', '  '] },
+        { category: 'Meat & Fish', items: [] },
+        { category: ' ', items: ['1 Brot'] },
+      ],
+      in_pantry: [{ category: 'Baking', items: [] }],
+    });
+    const res = createResponse();
+
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['1 Zwiebel', '1 Brot'] } } as VercelRequest, res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({
+      list: [{ category: 'Produce', items: ['1 Zwiebel'] }, { category: 'Other', items: ['1 Brot'] }],
+      in_pantry: [],
+    });
+  });
+
+  it('rejects output that is not a list of groups', async () => {
+    const { handler } = await loadHandler(true, { list: [{ category: 'Produce', items: 'onions' }], in_pantry: [] });
     const res = createResponse();
 
     await handler({ method: 'POST', headers: {}, body: { ingredients: ['2 onions'] } } as VercelRequest, res);
 
     expect(res.statusCode).toBe(500);
-    expect((res.body as { error: string }).error).toContain('Too small');
+    expect((res.body as { error: string }).error).toContain('Invalid AI shopping output');
   });
 
   it('rejects an answer in the old shape, a bare list', async () => {

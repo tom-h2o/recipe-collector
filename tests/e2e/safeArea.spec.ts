@@ -102,7 +102,16 @@ test.describe('on an iPhone, nothing to tap sits under the status bar or the hom
 
     await expectTappable(dialog.getByRole('button', { name: 'Close', exact: true }));
     await expectTappable(dialog.getByRole('button', { name: 'Cook', exact: true }));
-    await expectTappable(dialog);
+    // The recipe is the whole screen on a phone (its picture runs up behind
+    // the clock); what is at the end of its content stays above the home
+    // indicator once scrolled down.
+    const body = dialog.locator('[data-sheet-body]');
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const end = await body.evaluate((el) => {
+      const last = Array.from(el.querySelectorAll('button, a, [role="button"]')).filter((b) => b.getClientRects().length > 0).pop()!;
+      return last.getBoundingClientRect().bottom;
+    });
+    expect(end, 'the last control ends under the home indicator').toBeLessThanOrEqual(PHONE.height - INSETS.bottom);
   });
 
   test('cook mode can be left, stepped through, and its ingredients closed', async ({ page }) => {
