@@ -46,7 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const instructions = String(source.instructions ?? '');
     const ingredients = (Array.isArray(source.ingredients) ? source.ingredients : [])
       .filter((i: unknown): i is Record<string, unknown> => !!i && typeof i === 'object')
-      .map((i) => ({ amount: String(i.amount ?? ''), name: String(i.name ?? ''), details: String(i.details ?? '') }));
+      .map((i) => ({ amount: String(i.amount ?? ''), name: String(i.name ?? ''), details: String(i.details ?? ''), group: String(i.group ?? '') }));
     if (!title.trim() || !instructions.trim() || ingredients.length === 0) {
       return res.status(400).json({ error: 'This recipe needs a title, ingredients and steps before it can be translated.' });
     }
@@ -59,7 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!apiKey) return res.status(500).json({ error: 'GEMINI_API_KEY is not configured.' });
 
     const targetName = LANGUAGE_NAMES[targetLanguage] ?? targetLanguage;
-    const ingredientText = JSON.stringify(ingredients.map((i) => ({ amount: i.amount, name: i.name, details: i.details ?? '' })));
+    const ingredientText = JSON.stringify(ingredients.map((i) => ({ amount: i.amount, name: i.name, details: i.details ?? '', group: i.group })));
     // Steps go out as an array and come back as one. Sent as a single string
     // they were only line breaks inside it, and a translation came back with
     // steps 1 to 4 run together into one point.
@@ -82,7 +82,7 @@ Return this exact JSON structure:
   "title": "...",
   "description": "...",
   "instructions": ["...", "..."],
-  "ingredients": [{ "amount": "...", "name": "...", "details": "..." }]
+  "ingredients": [{ "amount": "...", "name": "...", "details": "...", "group": "..." }]
 }`;
 
     const client = getGeminiClient(apiKey);

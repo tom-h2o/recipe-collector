@@ -27,6 +27,8 @@ export interface ExtractedIngredient {
   amount: string;
   name: string;
   details: string;
+  /** The part of the dish ("Teig"); schema.org data has none, the model reads it off the page. */
+  group?: string;
 }
 
 export interface ExtractedRecipe {
@@ -185,6 +187,7 @@ export function buildUrlExtractionPrompt(
     ? `\n\nMachine-readable Recipe data found on the page.
 Use this as the primary source, but verify it against the visible webpage text before returning the final recipe.
 If the structured data and visible text conflict, prefer the visible recipe card/instructions.
+Recipe data lists the ingredients without the parts of the dish: take each ingredient's "group" from the headings over the ingredient list in the visible text (e.g. "Für den Teig", "Für die Füllung").
 
 Structured Recipe JSON:
 ${JSON.stringify(structuredRecipe, null, 2)}`

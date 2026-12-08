@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { parseIngredients } from '@/lib/recipeUtils';
+import { ingredientSections } from '@/lib/ingredientGroups';
 import type { Ingredient, Recipe } from '@/types';
 import { tn, useT } from '@/i18n';
 
@@ -54,15 +55,20 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
 
       <section className="print-sheet-section">
         <h2 className="print-sheet-heading">{t('Ingredients')}</h2>
-        <ul className="print-sheet-ingredients">
-          {list.map((ing, i) => (
-            <li key={i}>
-              {ing.amount ? <strong>{ing.amount} </strong> : null}
-              {ing.name}
-              {ing.details ? `, ${ing.details}` : ''}
-            </li>
-          ))}
-        </ul>
+        {ingredientSections(list).map((section, s) => (
+          <div key={s} className="print-sheet-part">
+            {section.group && <h3 className="print-sheet-part-heading">{section.group}</h3>}
+            <ul className="print-sheet-ingredients">
+              {section.items.map(({ ingredient: ing, index }) => (
+                <li key={index}>
+                  {ing.amount ? <strong>{ing.amount} </strong> : null}
+                  {ing.name}
+                  {ing.details ? `, ${ing.details}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
 
       <section className="print-sheet-section">

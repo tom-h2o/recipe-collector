@@ -136,7 +136,7 @@ describe('/api/translate', () => {
       cached: false,
     });
     expect((res.body as { ingredients: unknown }).ingredients).toEqual([
-      { amount: '', name: '200g Frischkaese', details: '' },
+      { amount: '', name: '200g Frischkaese', details: '', group: '' },
     ]);
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ title: 'Kuchen' }), { onConflict: 'recipe_id,language_code' });
   });
@@ -359,5 +359,36 @@ describe('/api/translate: what is translated', () => {
 
     expect(res.statusCode).toBe(404);
     expect(generateJson).not.toHaveBeenCalled();
+  });
+});
+
+/** A recipe in parts (dough, filling): the parts are translated with it. */
+describe('/api/translate and the parts of a dish', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  const parts = {
+    ...requestBody,
+    ingredients: [
+      { amount: '250 g', name: 'Mehl', details: '', group: 'Teig' },
+      { amount: '75 g', name: 'Butter', details: '', group: 'Füllung' },
+    ],
+  };
+
+  it('sends each ingredient\'s part and stores the translated part', async () => {
+    const answer = { ...honestAnswer, instructions: ['Mix.', 'Chill.'], ingredients: [
+      { amount: '250 g', name: 'flour', details: '', group: 'Dough' },
+      { amount: '75 g', name: 'butter', details: '', group: 'Filling' },
+    ] };
+    const { handler, generateJson, upsert } = await loadHandler({ recipe: parts, answers: [answer] });
+    const res = createResponse();
+
+    await handler({ method: 'POST', headers: {}, body: { recipeId: requestBody.recipeId, targetLanguage: 'en' } } as VercelRequest, res);
+
+    expect(res.statusCode).toBe(200);
+    const prompt = generateJson.mock.calls[0][2] as string;
+    expect(prompt).toContain('"name":"Mehl","details":"","group":"Teig"');
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      ingredients: [expect.objectContaining({ group: 'Dough' }), expect.objectContaining({ group: 'Filling' })],
+    }), expect.anything());
   });
 });

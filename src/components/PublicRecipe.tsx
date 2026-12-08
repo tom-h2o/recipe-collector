@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Flame, Users, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
 import { RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
+import { withGroupFrom } from '@/lib/ingredientGroups';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
 import { CookMode } from '@/components/CookMode';
 import { SpeisekammerLogo } from '@/components/SpeisekammerLogo';
@@ -95,9 +96,11 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
   const description = active?.description ?? recipe.description;
 
   const displayIngredients = useMemo(() => {
+    const original = parseIngredients(recipe.ingredients);
     const base = parseIngredients(active?.ingredients ?? recipe.ingredients);
-    return base.map((i) => ({
+    return base.map((i, index) => ({
       ...i,
+      group: original[index] ? withGroupFrom(i, original[index]) : (i.group ?? ''),
       amount: isScaled ? (scaleAmount(i.amount, scale) || i.amount) : i.amount,
       details: i.details ? convertTemperaturesInText(i.details, unit) : i.details,
     }));

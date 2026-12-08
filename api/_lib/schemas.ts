@@ -116,6 +116,17 @@ const stringFromUnknown = z.preprocess(
   z.string(),
 );
 
+/**
+ * The part of the dish an ingredient belongs to ("Teig", "Füllung"); empty when
+ * the recipe is not divided into parts. Tidied rather than refused: a heading
+ * copied with its colon, or an overlong one, is still the right part.
+ */
+export const MAX_INGREDIENT_GROUP = 60;
+export const ingredientGroup = z.preprocess(
+  (value) => value == null ? '' : String(value),
+  z.string().transform((group) => group.trim().replace(/\s*:+$/, '').trim().slice(0, MAX_INGREDIENT_GROUP)),
+);
+
 export const extractedRecipeSchema = z.object({
   title: z.string().min(1),
   description: z.string().default(''),
@@ -128,6 +139,7 @@ export const extractedRecipeSchema = z.object({
       amount: z.string().default(''),
       name: z.string().min(1),
       details: z.string().default(''),
+      group: ingredientGroup,
     }),
   ).min(1),
   instructions: z.string().min(1),
@@ -300,6 +312,7 @@ export const translationResultSchema = z.object({
         amount: stringFromUnknown,
         name: stringFromUnknown.pipe(z.string().min(1)),
         details: stringFromUnknown,
+        group: ingredientGroup,
       }),
     ),
   ).min(1),

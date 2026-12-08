@@ -61,7 +61,9 @@ function ingredientLines(value: unknown): string[] {
       const amount = String(i.amount ?? '').trim();
       const name = String(i.name ?? '').trim();
       const details = String(i.details ?? '').trim();
-      return `- ${[amount, name].filter(Boolean).join(' ')}${details ? `, ${details}` : ''}`;
+      // The part of the dish, so "how much butter goes in the filling?" has an answer.
+      const group = String(i.group ?? '').trim();
+      return `- ${[amount, name].filter(Boolean).join(' ')}${details ? `, ${details}` : ''}${group ? ` (part: ${group})` : ''}`;
     })
     .filter((line) => line !== '- ');
 }

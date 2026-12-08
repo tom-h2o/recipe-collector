@@ -10,6 +10,13 @@ export interface Ingredient {
   amount: string;
   name: string;
   details?: string;
+  /**
+   * The part of the dish it belongs to ("Teig", "Füllung", "Streusel"); empty
+   * or absent when the recipe is not divided into parts. A key inside the
+   * `ingredients` JSON, not a column: no migration, and older rows simply
+   * have none. See src/lib/ingredientGroups.ts.
+   */
+  group?: string;
 }
 
 export interface Recipe {
