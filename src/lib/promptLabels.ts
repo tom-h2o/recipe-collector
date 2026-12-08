@@ -1,0 +1,69 @@
+import { msg } from '../i18n';
+
+/**
+ * What Admin → Prompts calls each prompt the server lists (api/_lib/promptCatalog.ts),
+ * and when it is sent. Keyed by the catalog's ids; tests/unit/promptCatalog.test.ts
+ * holds the two lists equal.
+ */
+export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
+  page: {
+    title: msg('Recipe from a web page'),
+    when: msg('A link pasted in the app, a page sent from Safari, or a link shared from another app.'),
+  },
+  photo: {
+    title: msg('Recipe from a photo or screenshot'),
+    when: msg('One picture. A camera photo runs as "Photographed pages", a screenshot as "Recipe extraction".'),
+  },
+  photos: {
+    title: msg('Recipe from several pictures'),
+    when: msg('Several pictures of one recipe, read together. Shown here for three.'),
+  },
+  pdf: {
+    title: msg('Recipe from a PDF'),
+    when: msg('A PDF chosen in the add form.'),
+  },
+  text: {
+    title: msg('Recipe from pasted text'),
+    when: msg('Text pasted in the add form.'),
+  },
+  tag: {
+    title: msg('Tags and search words'),
+    when: msg('After every save, and for Admin → System → Add search words.'),
+  },
+  nutrition: {
+    title: msg('Nutrition estimate'),
+    when: msg('After every save.'),
+  },
+  translate: {
+    title: msg('Translation'),
+    when: msg('Choosing a language a recipe has no translation in yet.'),
+  },
+  ask: {
+    title: msg('Ask about this recipe'),
+    when: msg('A question about the open recipe, with the conversation so far. Shown for an app in German: the answer is written in the app\'s language.'),
+  },
+  scale: {
+    title: msg('Scaling'),
+    when: msg('Changing the servings of a recipe.'),
+  },
+  shopping: {
+    title: msg('Shopping list'),
+    when: msg('Making the list from the meals ticked on the shopping page, with the pantry.'),
+  },
+  suggest: {
+    title: msg('What can I cook?'),
+    when: msg('The ingredients a person typed and up to 30 of their recipes.'),
+  },
+  repair: {
+    title: msg('JSON repair'),
+    when: msg('Only when an answer is not valid JSON: sent once more, to the model that gave it.'),
+  },
+  'probe-gemini': {
+    title: msg('System check (Gemini)'),
+    when: msg('Run check in Admin → System, once per Gemini model.'),
+  },
+  'probe-claude': {
+    title: msg('System check (Claude)'),
+    when: msg('Run check in Admin → System, once per Claude model.'),
+  },
+};

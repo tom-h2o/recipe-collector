@@ -7,6 +7,7 @@ import { getGeminiClient, generateJson, describeGeminiError } from './_lib/gemin
 import { captureException } from './_lib/sentry.js';
 import { askRecipeSchema, askResultSchema, scaledIngredientsResultSchema, scaleSchema } from './_lib/schemas.js';
 import { ASK_RECIPE_COLUMNS, buildAskPrompt } from './_lib/askRecipe.js';
+import { scalePrompt } from './_lib/prompts.js';
 import { getCached, makeCacheKey, setCached } from './_lib/cache.js';
 import { checkRateLimit } from './_lib/rateLimit.js';
 
@@ -58,27 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .map((i) => `${i.amount ? i.amount + ' ' : ''}${i.name}${i.details ? ', ' + i.details : ''}`.trim())
       .join('\n');
 
-    const prompt = `You are a culinary assistant. Scale this recipe from ${currentServings} to ${targetServings} servings.
-
-Adjust each ingredient "amount" field intelligently:
-- Whole items (eggs, onions, cans, slices): round to the nearest whole number — never write "1.5 eggs", always "1 egg" or "2 eggs"
-- Small measurements: use practical fractions — 0.33 tsp → ¼ tsp, 0.67 tsp → ½ tsp, 1.33 cups → 1¼ cups
-- Weights (grams, kg, oz, lbs): round to the nearest 5g or 10g for cleanliness (e.g. 267g → 270g)
-- Very tiny scaled-down amounts (less than ⅛ tsp): replace with "a pinch" or "to taste"
-- Do NOT scale temperatures in "details" (e.g. "roasted at 200°C" stays as-is)
-
-Current ingredients (${currentServings} servings):
-${ingredientText}
-
-Return ONLY a JSON array with this exact structure (no explanation, no markdown):
-[
-  { "amount": "2", "name": "eggs", "details": "beaten" },
-  { "amount": "1¼ cups", "name": "flour", "details": "" }
-]
-
-Rules:
-- Only change "amount". Preserve "name" and "details" exactly from the original.
-- Keep the array in the same order as the input.`;
+    const prompt = scalePrompt(currentServings, targetServings, ingredientText);
 
     const client = getGeminiClient(apiKey);
     const scaled = parseScaledIngredientsResult(await generateJson(client, modelFor(settings, 'scale'), prompt, { supabase, endpoint: 'scale', userId }, { responseSchema: scaledIngredientsResponseSchema, thinking: thinkingFor('scale') }));

@@ -108,8 +108,8 @@ test('Admin: the tabs scroll on a phone instead of squeezing, and the chosen one
   await openAdmin(page);
 
   const tabs = page.getByRole('tablist', { name: 'Admin sections' });
-  // Overview, Usage, Feedback, Users, Recipes, AI Logs, System.
-  await expect(tabs.getByRole('tab')).toHaveCount(7);
+  // Overview, Usage, Feedback, Users, Recipes, AI Logs, Prompts, System.
+  await expect(tabs.getByRole('tab')).toHaveCount(8);
   for (const t of await tabsFit(page, 'Admin sections')) {
     expect(t, t.name).toMatchObject({ oneLine: true, spills: false });
   }

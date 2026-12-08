@@ -8,7 +8,7 @@ import { getGeminiClient, generateJson, describeGeminiError, EMBEDDING_MODEL } f
 import { captureException } from './_lib/sentry.js';
 import { suggestResultSchema, suggestSchema } from './_lib/schemas.js';
 import { makeCacheKey, getCached, setCached } from './_lib/cache.js';
-import { SUGGEST_TEMPLATE } from './_lib/prompts.js';
+import { suggestPrompt } from './_lib/prompts.js';
 import { checkRateLimit } from './_lib/rateLimit.js';
 
 function parseSuggestResult(value: unknown): string[] {
@@ -87,7 +87,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (topCandidates.length === 0) return res.status(200).json({ suggestions: [] });
 
     const recipeList = topCandidates.map((c) => `ID: ${c.recipe.id} | Title: ${c.recipe.title} | Ingredients: ${c.ingredientsText}`).join('\n');
-    const prompt = `${SUGGEST_TEMPLATE}\n\nThe user currently has these ingredients: ${userIngredients.join(', ')}\n\nHere are the recipes in their collection:\n${recipeList}`;
+    const prompt = suggestPrompt(userIngredients, recipeList);
 
     const client = getGeminiClient(apiKey);
     const suggestedIds = parseSuggestResult(await generateJson(client, modelFor(settings, 'suggest'), prompt, { supabase, endpoint: 'suggest', userId }, { responseSchema: suggestResponseSchema, thinking: thinkingFor('suggest') }));

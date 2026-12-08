@@ -12,6 +12,7 @@ import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
 import { addSearchWords } from './_lib/enrich.js';
+import { promptCatalog } from './_lib/promptCatalog.js';
 
 const MAX_PAGE_SIZE = 100;
 
@@ -521,6 +522,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { page, pageSize } = parsePageParams(req);
         const { feedback, total } = await getFeedbackPage(supabase, page, pageSize);
         return res.status(200).json({ feedback, total });
+      }
+
+      // Every prompt the app sends, made by the functions the endpoints call
+      // (promptCatalog.ts), with the model each task runs on. Read-only.
+      if (tab === 'prompts') {
+        const settings = await getSettings(supabase, adminId);
+        return res.status(200).json({ prompts: promptCatalog(settings) });
       }
 
       if (tab === 'health') {

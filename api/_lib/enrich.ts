@@ -102,7 +102,7 @@ Ingredients: ${ingredientText}
 Instructions: ${instructionPreview}`;
 }
 
-export function buildNutritionPrompt(template: string, title: string, ingredientText: string, servings: number | null): string {
+export function buildNutritionPrompt(template: string, title: string, ingredientText: string, servings: number | string | null): string {
   return `${template}
 
 Recipe: ${title || ''}

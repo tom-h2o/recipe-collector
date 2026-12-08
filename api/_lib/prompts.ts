@@ -201,3 +201,69 @@ Return ONLY a JSON object. Only include categories that have items. Nothing else
     { "category": "Baking", "items": ["500g flour"] }
   ]
 }`;
+
+/** Scaling a recipe's ingredients to another number of servings (`/api/scale`). */
+export function scalePrompt(currentServings: number | string, targetServings: number | string, ingredientText: string): string {
+  return `You are a culinary assistant. Scale this recipe from ${currentServings} to ${targetServings} servings.
+
+Adjust each ingredient "amount" field intelligently:
+- Whole items (eggs, onions, cans, slices): round to the nearest whole number — never write "1.5 eggs", always "1 egg" or "2 eggs"
+- Small measurements: use practical fractions — 0.33 tsp → ¼ tsp, 0.67 tsp → ½ tsp, 1.33 cups → 1¼ cups
+- Weights (grams, kg, oz, lbs): round to the nearest 5g or 10g for cleanliness (e.g. 267g → 270g)
+- Very tiny scaled-down amounts (less than ⅛ tsp): replace with "a pinch" or "to taste"
+- Do NOT scale temperatures in "details" (e.g. "roasted at 200°C" stays as-is)
+
+Current ingredients (${currentServings} servings):
+${ingredientText}
+
+Return ONLY a JSON array with this exact structure (no explanation, no markdown):
+[
+  { "amount": "2", "name": "eggs", "details": "beaten" },
+  { "amount": "1¼ cups", "name": "flour", "details": "" }
+]
+
+Rules:
+- Only change "amount". Preserve "name" and "details" exactly from the original.
+- Keep the array in the same order as the input.`;
+}
+
+/** Translating a recipe (`/api/translate`); the steps go out as an array and must come back as many. */
+export function translatePrompt(targetName: string, input: { title: string; description: string; steps: string[]; ingredientsJson: string }): string {
+  return `${TRANSLATE_TEMPLATE} Translate the following recipe into ${targetName}.
+
+Input recipe:
+{
+  "title": ${JSON.stringify(input.title)},
+  "description": ${JSON.stringify(input.description)},
+  "instructions": ${JSON.stringify(input.steps)},
+  "ingredients": ${input.ingredientsJson}
+}
+
+The recipe has ${input.steps.length} ${input.steps.length === 1 ? 'step' : 'steps'}, so "instructions" in your answer must have exactly ${input.steps.length} ${input.steps.length === 1 ? 'entry' : 'entries'}.
+
+Return this exact JSON structure:
+{
+  "detectedSourceLanguage": "en",
+  "title": "...",
+  "description": "...",
+  "instructions": ["...", "..."],
+  "ingredients": [{ "amount": "...", "name": "...", "details": "...", "group": "..." }]
+}`;
+}
+
+/** A shopping list from the planned meals' ingredients, minus what the pantry covers (`/api/shopping`). */
+export function shoppingPrompt(languageName: string, ingredients: readonly string[], pantryNames: readonly string[]): string {
+  return `${SHOPPING_TEMPLATE}\n\nLANGUAGE: ${languageName}`
+    + `\n\nIngredients to process:\n${ingredients.join('\n')}`
+    + (pantryNames.length ? `\n\nPANTRY (what the cook already has):\n${pantryNames.join('\n')}` : '');
+}
+
+/** Which of the person's recipes suit the ingredients they have (`/api/suggest`). */
+export function suggestPrompt(userIngredients: readonly string[], recipeList: string): string {
+  return `${SUGGEST_TEMPLATE}\n\nThe user currently has these ingredients: ${userIngredients.join(', ')}\n\nHere are the recipes in their collection:\n${recipeList}`;
+}
+
+/** The second ask when an answer is not valid JSON (`generateJson`, every task). */
+export function repairJsonPrompt(parseError: string, invalidJson: string): string {
+  return `Repair the following invalid JSON and return only valid JSON. Do not change the data unless needed to make it syntactically valid.\n\nParse error: ${parseError}\n\nInvalid JSON:\n${invalidJson}`;
+}

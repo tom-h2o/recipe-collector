@@ -6,7 +6,7 @@ import { translationResponseSchema } from './_lib/responseSchemas.js';
 import { getGeminiClient, generateJson, describeGeminiError } from './_lib/gemini.js';
 import { captureException } from './_lib/sentry.js';
 import { translationResultSchema, translateSchema } from './_lib/schemas.js';
-import { TRANSLATE_TEMPLATE } from './_lib/prompts.js';
+import { translatePrompt } from './_lib/prompts.js';
 import { checkRateLimit } from './_lib/rateLimit.js';
 import { assertPlausibleTranslation, splitSteps } from './_lib/translationGuard.js';
 
@@ -64,26 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // they were only line breaks inside it, and a translation came back with
     // steps 1 to 4 run together into one point.
     const steps = splitSteps(instructions);
-    const prompt = `${TRANSLATE_TEMPLATE} Translate the following recipe into ${targetName}.
-
-Input recipe:
-{
-  "title": ${JSON.stringify(title)},
-  "description": ${JSON.stringify(description)},
-  "instructions": ${JSON.stringify(steps)},
-  "ingredients": ${ingredientText}
-}
-
-The recipe has ${steps.length} ${steps.length === 1 ? 'step' : 'steps'}, so "instructions" in your answer must have exactly ${steps.length} ${steps.length === 1 ? 'entry' : 'entries'}.
-
-Return this exact JSON structure:
-{
-  "detectedSourceLanguage": "en",
-  "title": "...",
-  "description": "...",
-  "instructions": ["...", "..."],
-  "ingredients": [{ "amount": "...", "name": "...", "details": "...", "group": "..." }]
-}`;
+    const prompt = translatePrompt(targetName, { title, description, steps, ingredientsJson: ingredientText });
 
     const client = getGeminiClient(apiKey);
     const result = translationResultSchema.parse(
