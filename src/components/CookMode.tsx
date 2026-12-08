@@ -9,7 +9,7 @@ import { isPhoneWidth, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { parseDurations } from '@/lib/parseDurations';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientsInStep } from '@/lib/stepIngredients';
-import { groupOf, ingredientSections, withGroupFrom } from '@/lib/ingredientGroups';
+import { groupOf, ingredientSections, sectionHeading, withGroupFrom } from '@/lib/ingredientGroups';
 import { exitCookModeLabel } from '@/lib/cookLabel';
 import type { Recipe, RecipeTranslation } from '@/types';
 import { useT } from '@/i18n';
@@ -126,11 +126,13 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                 </div>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 space-y-1">
-                  {sections.map((section, s) => (
-                    <div key={s} className={s > 0 && section.group ? 'pt-3' : undefined}>
-                    {section.group && (
+                  {sections.map((section, s) => {
+                    const heading = sectionHeading(section, sections, t('Other ingredients'));
+                    return (
+                    <div key={s} className={s > 0 && heading ? 'pt-3' : undefined}>
+                    {heading && (
                       <h3 className="flex items-center gap-3 px-2 pb-1 font-sans text-sm font-semibold text-sk-primary-fixed">
-                        {section.group}
+                        {heading}
                         <span aria-hidden="true" className="h-px flex-1 bg-white/15" />
                       </h3>
                     )}
@@ -153,7 +155,8 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                     </button>
                     ))}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             </>

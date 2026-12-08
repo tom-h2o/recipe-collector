@@ -43,6 +43,18 @@ export function ingredientSections<T extends WithGroup>(ingredients: readonly T[
 }
 
 /**
+ * What a section's heading says: its part's name. In a recipe that has parts,
+ * ingredients that belong to none are headed `other` ("Other ingredients"):
+ * without a heading they read as more of the part above them (Dan Dan noodles
+ * showed its tofu, noodles and herbs under "Soße"). A recipe without parts has
+ * no headings at all.
+ */
+export function sectionHeading<T>(section: IngredientSection<T>, sections: readonly IngredientSection<T>[], other: string): string {
+  if (section.group) return section.group;
+  return sections.some((s) => s.group !== '') ? other : '';
+}
+
+/**
  * A translation stored before parts existed has none: it keeps the original's
  * part, untranslated, rather than losing the sections. A translation always
  * has the same number of ingredients (translationGuard.ts), in the same order.

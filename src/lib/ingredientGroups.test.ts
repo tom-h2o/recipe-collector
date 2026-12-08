@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasGroups, ingredientSections, withGroupFrom } from './ingredientGroups';
+import { hasGroups, ingredientSections, sectionHeading, withGroupFrom } from './ingredientGroups';
 
 const ing = (name: string, group?: string | null) => ({ amount: '', name, details: '', group });
 
@@ -22,6 +22,15 @@ describe('the parts of a dish', () => {
   it('a part that comes back later stays where the source put it', () => {
     const sections = ingredientSections([ing('Mehl', 'Teig'), ing('Zimt', 'Füllung'), ing('Ei', 'Teig')]);
     expect(sections.map((s) => s.group)).toEqual(['Teig', 'Füllung', 'Teig']);
+  });
+
+  it('in a recipe with parts, ingredients of no part are headed "Other ingredients"; without parts nothing is headed', () => {
+    const grouped = ingredientSections([ing('Tahini', 'Soße'), ing('Tofu'), ing('Nudeln')]);
+    expect(grouped.map((s) => sectionHeading(s, grouped, 'Other ingredients'))).toEqual(['Soße', 'Other ingredients']);
+    const leading = ingredientSections([ing('Ei'), ing('Mehl', 'Teig')]);
+    expect(leading.map((s) => sectionHeading(s, leading, 'Other ingredients'))).toEqual(['Other ingredients', 'Teig']);
+    const plain = ingredientSections([ing('Mehl'), ing('Ei')]);
+    expect(plain.map((s) => sectionHeading(s, plain, 'Other ingredients'))).toEqual(['']);
   });
 
   it('a translation stored before parts existed borrows the original\'s part', () => {

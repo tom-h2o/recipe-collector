@@ -103,6 +103,39 @@ test('the editor shows each ingredient\'s part, keeps it when saving, and a new 
   expect(sent.ingredients.map((i) => i.group)).toEqual(['Teig', 'Teig', 'Zum Bepinseln', 'Füllung', 'Füllung', 'Füllung']);
 });
 
+test('ingredients of no part in a recipe with parts are headed "Other ingredients", not left under the part above', async ({ page }) => {
+  const noodles = {
+    ...COOKIES,
+    id: 'recipe-noodles',
+    title: 'Dan Dan Nudeln',
+    description: '',
+    ingredients: [
+      { amount: '5 EL', name: 'Tahini', details: '', group: 'Soße' },
+      { amount: '2 EL', name: 'Sojasauce', details: '', group: 'Soße' },
+      { amount: '200 g', name: 'Naturtofu', details: '' },
+      { amount: '250 g', name: 'Nudeln', details: '' },
+    ],
+    instructions: 'Die Soße verrühren.\nDen Tofu anbraten.',
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMockBackend(page);
+  await page.route('**/rest/v1/recipes?*', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([noodles]) });
+  });
+  await page.goto('/');
+  await page.locator('.recipe-card', { hasText: noodles.title }).getByText(noodles.title).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { level: 4 })).toHaveText(['Soße', 'Other ingredients']);
+  await expect(dialog.getByRole('region', { name: 'Other ingredients' }).getByRole('row')).toHaveCount(2);
+  await expect(page.locator('.print-sheet-part-heading')).toHaveText(['Soße', 'Other ingredients']);
+
+  await dialog.getByRole('button', { name: 'Cook', exact: true }).click();
+  await page.getByRole('button', { name: 'Show ingredients' }).click();
+  const list = page.getByRole('region', { name: 'Ingredients' });
+  await expect(list.getByRole('heading', { level: 3 })).toHaveText(['Soße', 'Other ingredients']);
+});
+
 test('a recipe without parts looks as it always did', async ({ page }) => {
   await installMockBackend(page);
   await page.goto('/');
