@@ -118,7 +118,7 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                       {tn(recipe.servings, '{n} serving', '{n} servings')}
                     </span>
                   ) : null}
-                  <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} />
+                  <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} tags={recipe.tags} />
                   <span className="text-sm font-sans text-sk-outline dark:text-muted-foreground">{tn(ingredients.length, '{n} ingredients##one', '{n} ingredients')}</span>
                   <SourceLink sourceUrl={recipe.source_url} sourceName={recipe.source_name} />
                 </div>

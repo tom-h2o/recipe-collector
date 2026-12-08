@@ -3,6 +3,7 @@ import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 import type { Ingredient, Recipe } from '@/types';
 import { tn, useT } from '@/i18n';
+import { cookTimePrintLabel } from '@/lib/cookLabel';
 
 interface Props {
   recipe: Recipe;
@@ -50,7 +51,7 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
       <p className="print-sheet-meta">
         {tn(servings, 'Serves {n}##one', 'Serves {n}')}
         {recipe.prep_time_mins ? ` · ${t('Prep {n} min', { n: recipe.prep_time_mins })}` : ''}
-        {recipe.cook_time_mins ? ` · ${t('Cook {n} min', { n: recipe.cook_time_mins })}` : ''}
+        {recipe.cook_time_mins ? ` · ${t(cookTimePrintLabel(recipe), { n: recipe.cook_time_mins })}` : ''}
         {totalMins > 0 ? ` · ${t('Total {n} min', { n: totalMins })}` : ''}
       </p>
 

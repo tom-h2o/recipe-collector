@@ -93,8 +93,9 @@ const recipe: Record<string, string> = {
   'Carbs': 'Kohlenhydrate',
   'Fat': 'Fett',
   'Fibre': 'Ballaststoffe',
-  'Prep {n}m': 'Vorb. {n} Min.',
-  'Cook {n}m': 'Garen {n} Min.',
+  'Prep {n}m': 'Vorbereitung {n} Min.',
+  'Cook {n}m': 'Kochen {n} Min.',
+  'Bake {n}m': 'Backen {n} Min.',
 
   // Rating and notes
   'Your Rating': 'Deine Bewertung',
@@ -145,7 +146,8 @@ const recipe: Record<string, string> = {
   'Serves {n}': 'Für {n} Portionen',
   'Serves {n}##one': 'Für {n} Portion',
   'Prep {n} min': 'Vorbereitung {n} Min.',
-  'Cook {n} min': 'Garzeit {n} Min.',
+  'Cook {n} min': 'Kochzeit {n} Min.',
+  'Bake {n} min': 'Backzeit {n} Min.',
   'Total {n} min': 'Gesamt {n} Min.',
   'Nutrition, per serving': 'Nährwerte pro Portion',
   'Source: {source}': 'Quelle: {source}',

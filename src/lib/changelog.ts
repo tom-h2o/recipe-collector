@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-08',
+    date: '2026-12-08',
+    title: msg('Bake or cook: the right word for the time'),
+    items: [
+      msg('A recipe\'s second time now says "Bake" for a cake, bread or biscuits and "Cook" for everything else, in the recipe, on paper and in the editor. In German it used to say "Garen" for every recipe.'),
+      msg('Which word is shown follows the recipe\'s "Baking" tag, like the Bake button. If a recipe says the wrong one, add or remove that tag.'),
+    ],
+  },
+  {
     id: '2027-01-07',
     date: '2026-12-07',
     title: msg('Recipes in parts: dough, filling, sauce'),

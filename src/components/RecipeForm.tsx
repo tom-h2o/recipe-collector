@@ -15,6 +15,7 @@ import { imageKind } from '@/lib/imageKind';
 import { uploadRecipeImage, attachRecipeImages } from '@/hooks/useRecipeImages';
 import { VaultAnimation } from '@/components/VaultAnimation';
 import { useT, msg, translateMessage } from '@/i18n';
+import { cookTimeFieldLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import type { RecipeImageSource } from '@/types';
 import type { Recipe, Ingredient } from '@/types';
@@ -540,7 +541,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
               <Input id="prep-time" type="number" min="0" value={prepTime} onChange={(e) => setPrepTime(e.target.value)} placeholder="15" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cook-time" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Cook##time')} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>
+              <Label htmlFor="cook-time" className="font-semibold text-zinc-700 dark:text-zinc-300">{t(cookTimeFieldLabel(editingRecipe, !editingRecipe))} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>
               <Input id="cook-time" type="number" min="0" value={cookTime} onChange={(e) => setCookTime(e.target.value)} placeholder="30" />
             </div>
           </div>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Clock, ExternalLink } from 'lucide-react';
 import type { Nutrition } from '@/types';
 import { useT } from '@/i18n';
+import { cookTimeLabel } from '@/lib/cookLabel';
 import { hasGroups, ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 
 /**
@@ -162,8 +163,11 @@ export function StepList({ steps }: { steps: string[] }) {
   );
 }
 
-/** Prep and cook time, whichever are known; nothing when neither is. */
-export function RecipeTimes({ prep, cook }: { prep?: number | null; cook?: number | null }) {
+/**
+ * Prep and cook time, whichever are known; nothing when neither is. The second
+ * says "Bake" for a recipe tagged Baking (`cookTimeLabel`).
+ */
+export function RecipeTimes({ prep, cook, tags }: { prep?: number | null; cook?: number | null; tags?: readonly string[] | null }) {
   const t = useT();
   const hasPrep = prep != null && prep > 0;
   const hasCook = cook != null && cook > 0;
@@ -173,7 +177,7 @@ export function RecipeTimes({ prep, cook }: { prep?: number | null; cook?: numbe
       <Clock className="w-4 h-4" />
       {hasPrep && <span>{t('Prep {n}m', { n: prep })}</span>}
       {hasPrep && hasCook && <span className="text-sk-outline-variant">·</span>}
-      {hasCook && <span>{t('Cook {n}m', { n: cook })}</span>}
+      {hasCook && <span>{t(cookTimeLabel({ tags }), { n: cook })}</span>}
     </div>
   );
 }

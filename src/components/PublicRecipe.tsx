@@ -221,7 +221,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
                 <RotateCcw className="w-3.5 h-3.5" /> {t('Reset to {n}', { n: baseServings })}
               </button>
             )}
-            <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} />
+            <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} tags={recipe.tags} />
             <SourceLink sourceUrl={recipe.source_url} sourceName={recipe.source_name} />
           </div>
 
