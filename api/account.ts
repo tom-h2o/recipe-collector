@@ -312,6 +312,18 @@ export function lastSeen(signInAt: string | null, openDay: string | null, activi
   return `${openDay}T12:00:00Z`;
 }
 
+/**
+ * A recipe as the admin's view of it may carry it: without the owner's notes.
+ * The admin view never showed them, but this endpoint sent the whole row, so
+ * the recipe said its notes were "visible to an app administrator". They are
+ * not sent now, and the recipe no longer says so.
+ */
+export function withoutNotes<T extends Record<string, unknown>>(recipe: T): Omit<T, 'notes'> {
+  const { notes: _notes, ...rest } = recipe;
+  void _notes;
+  return rest;
+}
+
 /** The latest `created_at` of one person's rows in a table, or null. */
 async function latestRow(supabase: SupabaseClient, table: string, userId: string, exclude?: { column: string; value: string }): Promise<string | null> {
   let query = supabase.from(table).select('created_at').eq('user_id', userId);
@@ -504,7 +516,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user_email = owner?.user?.email ?? null;
       }
 
-      return res.status(200).json({ recipe, user_email });
+      return res.status(200).json({ recipe: withoutNotes(recipe), user_email });
     }
 
     // ── GET /api/account — admin dashboard, paginated per tab ─────────────────
@@ -724,7 +736,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (error) throw error;
       if (!recipe) return res.status(404).json({ error: 'Recipe not found' });
 
-      return res.status(200).json({ recipe });
+      return res.status(200).json({ recipe: withoutNotes(recipe) });
     }
 
     // ── DELETE /api/account — delete own account or (admin) any user ──────────

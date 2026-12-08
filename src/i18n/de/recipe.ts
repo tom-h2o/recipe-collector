@@ -108,8 +108,6 @@ const recipe: Record<string, string> = {
   '{name} notes': 'Notizen von {name}',
   'Their notes': 'Notizen zum Rezept',
   'e.g. Add more garlic next time, great with crusty bread...': 'z. B. Nächstes Mal mehr Knoblauch, passt gut zu knusprigem Brot …',
-  'Visible to {names} and to an app administrator.': 'Sichtbar für {names} und für einen Administrator der App.',
-  'Visible to an app administrator.': 'Sichtbar für einen Administrator der App.',
 
   // ── Photos ─────────────────────────────────────────────────────────────────
   'Photos': 'Fotos',

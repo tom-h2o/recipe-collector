@@ -155,17 +155,6 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     }
   }
 
-  /**
-   * Who can actually read a note on your own recipe. It used to be labelled
-   * "Personal Notes", which was never true: recipes_select hands the whole row
-   * to linked accounts, and the admin recipe view selects '*', so notes reach
-   * both. The label now says so rather than implying privacy the app does not
-   * provide.
-   */
-  const noteAudience = linkedPeople.length > 0
-    ? t('Visible to {names} and to an app administrator.', { names: linkedPeople.map((p) => p.label).join(', ') })
-    : t('Visible to an app administrator.');
-
   async function handleAdopt() {
     if (!recipe || !userId) return;
     setAdopting(true);
@@ -1122,9 +1111,6 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       placeholder={t('e.g. Add more garlic next time, great with crusty bread...')}
                       className="w-full rounded-xl border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground font-sans text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sk-primary/25 min-h-[70px] resize-none placeholder:text-sk-outline dark:placeholder:text-muted-foreground"
                     />
-                  )}
-                  {!isLinked && (
-                    <p className="text-[11px] font-sans text-sk-outline dark:text-muted-foreground">{noteAudience}</p>
                   )}
                 </div>
               )}
