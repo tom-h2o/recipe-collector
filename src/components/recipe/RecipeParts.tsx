@@ -85,6 +85,9 @@ function IngredientRows({ rows }: { rows: IngredientRow[] }) {
 /**
  * A recipe divided into parts (dough, filling, crumble) gets a heading per
  * part over its own rows; one that is not looks exactly as it always did.
+ * The heading is the amounts' green, in their font, lined up with them and
+ * followed by a hairline: in the serif it read as a stray note beside the
+ * list rather than a heading of it.
  */
 export function IngredientTable({ ingredients }: { ingredients: IngredientRow[] }) {
   if (!hasGroups(ingredients)) return <IngredientRows rows={ingredients} />;
@@ -94,8 +97,9 @@ export function IngredientTable({ ingredients }: { ingredients: IngredientRow[] 
       {sections.map((section, s) => (
         <section key={s} aria-label={section.group || undefined}>
           {section.group && (
-            <h4 className="font-serif text-base leading-snug text-sk-on-surface dark:text-foreground mb-2 px-1">
+            <h4 className="flex items-center gap-3 px-4 mb-2 font-sans text-[15px] font-semibold leading-snug text-sk-primary dark:text-primary">
               {section.group}
+              <span aria-hidden="true" className="h-px flex-1 bg-current opacity-25" />
             </h4>
           )}
           <IngredientRows rows={section.items.map((item) => item.ingredient)} />
