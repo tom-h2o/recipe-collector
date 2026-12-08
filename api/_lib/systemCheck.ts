@@ -308,7 +308,7 @@ interface ProbeContext {
   userId: string | null;
 }
 
-const PROBE_PROMPT = 'System check. Reply with exactly this JSON and nothing else: {"ok": true}';
+export const PROBE_PROMPT = 'System check. Reply with exactly this JSON and nothing else: {"ok": true}';
 
 const REASONING_DETAIL: Partial<Record<ThinkingState, string>> = {
   off: 'Answers, and accepts reasoning switched off.',
@@ -329,7 +329,7 @@ const REASONING_DETAIL: Partial<Record<ThinkingState, string>> = {
  * Anthropic rejects fails with a 400 and falls back to Gemini in real use,
  * where nothing would show it; here it shows.
  */
-const CLAUDE_PROBE_PROMPT = 'System check. Return a recipe titled "System check" with no ingredients, empty strings for the other text fields, "en" as original_language and null for servings and times.';
+export const CLAUDE_PROBE_PROMPT = 'System check. Return a recipe titled "System check" with no ingredients, empty strings for the other text fields, "en" as original_language and null for servings and times.';
 
 /**
  * One Claude model, asked directly and without the Gemini fallback, since the

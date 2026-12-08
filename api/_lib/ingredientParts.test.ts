@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXTRACT_TEMPLATE, INGREDIENT_GROUP_RULE, TRANSLATE_TEMPLATE } from './prompts';
-import { photoPrompt } from './photoExtraction';
+import { pdfPrompt, photoPrompt, textPrompt } from './photoExtraction';
 import { extractedRecipeSchema, translationResultSchema, MAX_INGREDIENT_GROUP } from './schemas';
 import { extractedRecipeResponseSchema, translationResponseSchema } from './responseSchemas';
 import { buildUrlExtractionPrompt } from './pageExtraction';
@@ -70,8 +68,7 @@ describe('every way of reading a recipe is told about parts', () => {
   });
 
   it('the PDF and pasted-text prompts', () => {
-    const src = fs.readFileSync(path.resolve(process.cwd(), 'api/extract.ts'), 'utf8');
-    expect(src.match(/\$\{INGREDIENT_GROUP_RULE\}/g)).toHaveLength(2);
+    for (const prompt of [pdfPrompt('C'), textPrompt('C', 'Pfannkuchen')]) expect(prompt).toContain(INGREDIENT_GROUP_RULE);
   });
 
   it('never invents parts, and keeps them out of details', () => {

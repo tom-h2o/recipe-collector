@@ -2,6 +2,7 @@ import { GoogleGenAI, ThinkingLevel, type Part, type Schema, type ThinkingConfig
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureException } from './sentry.js';
 import { askClaude, isClaudeModel, toClaudeContent } from './claude.js';
+import { repairJsonPrompt } from './prompts.js';
 
 export interface GeminiLogContext {
   supabase: SupabaseClient;
@@ -643,7 +644,7 @@ export async function generateJson<T = unknown>(
       return parseJson<T>(text);
     } catch (parseErr) {
       const repairedText = await ask(
-        `Repair the following invalid JSON and return only valid JSON. Do not change the data unless needed to make it syntactically valid.\n\nParse error: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}\n\nInvalid JSON:\n${text}`,
+        repairJsonPrompt(parseErr instanceof Error ? parseErr.message : String(parseErr), text),
         0,
       );
       if (!repairedText) throw parseErr;

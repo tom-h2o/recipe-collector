@@ -183,14 +183,31 @@ export function buildUrlExtractionPrompt(
   bodyText: string,
   structuredRecipe: ExtractedRecipe | null,
 ): string {
-  const structuredBlock = structuredRecipe
+  return urlExtractionPrompt(promptTemplate, pageTitle, pageDescription, ogImage, bodyText, structuredRecipe ? JSON.stringify(structuredRecipe, null, 2) : null);
+}
+
+/** The page prompt's own template: the shared one plus the reader's temperature unit. */
+export function pageTemplate(unit: 'C' | 'F'): string {
+  return `${EXTRACT_TEMPLATE}\n- Express all temperatures in °${unit} (${unit === 'C' ? 'Celsius' : 'Fahrenheit'}). Convert any other unit found.`;
+}
+
+/** The page prompt with the page's recipe data already as JSON text (the admin's prompt list passes a placeholder). */
+export function urlExtractionPrompt(
+  promptTemplate: string,
+  pageTitle: string,
+  pageDescription: string,
+  ogImage: string,
+  bodyText: string,
+  structuredJson: string | null,
+): string {
+  const structuredBlock = structuredJson !== null
     ? `\n\nMachine-readable Recipe data found on the page.
 Use this as the primary source, but verify it against the visible webpage text before returning the final recipe.
 If the structured data and visible text conflict, prefer the visible recipe card/instructions.
 Recipe data lists the ingredients without the parts of the dish: take each ingredient's "group" from the headings over the ingredient list in the visible text (e.g. "Für den Teig", "Für die Füllung").
 
 Structured Recipe JSON:
-${JSON.stringify(structuredRecipe, null, 2)}`
+${structuredJson}`
     : '';
 
   return `${promptTemplate}
@@ -238,7 +255,7 @@ const MAX_BODY_TEXT = 20000;
 export async function extractRecipeFromHtml(ctx: PageExtractionContext, html: string): Promise<PageExtraction> {
   const { supabase, client, settings, userId, endpoint } = ctx;
   const unit = settings.temperature_unit;
-  const promptTemplate = `${EXTRACT_TEMPLATE}\n- Express all temperatures in °${unit} (${unit === 'C' ? 'Celsius' : 'Fahrenheit'}). Convert any other unit found.`;
+  const promptTemplate = pageTemplate(unit);
 
   const $ = cheerio.load(html);
   const pageTitle = $('title').text() || $('meta[property="og:title"]').attr('content') || '';

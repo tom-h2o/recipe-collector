@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Users, BookOpen, Sparkles, Trash2, RefreshCw, Calendar, TrendingUp, Star, ChevronLeft, ChevronRight, X, Loader2, LayoutDashboard, Activity, BarChart3, Search, UserRound, MessageSquare } from 'lucide-react';
+import { Users, BookOpen, Sparkles, Trash2, RefreshCw, Calendar, TrendingUp, Star, ChevronLeft, ChevronRight, X, Loader2, LayoutDashboard, Activity, BarChart3, Search, UserRound, MessageSquare, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -10,12 +10,13 @@ import { ReasoningTag } from '@/components/ReasoningTag';
 import { SystemCheck } from '@/components/SystemCheck';
 import { AdminUsage } from '@/components/AdminUsage';
 import { AdminFeedback } from '@/components/AdminFeedback';
+import { AdminPrompts } from '@/components/AdminPrompts';
 import { SegmentedTabs, type SegmentedTab } from '@/components/SegmentedTabs';
 import { chipClass, tagClass, tagLabel } from '@/lib/tags';
 import { t, useT, translateMessage, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
-type Tab = 'overview' | 'usage' | 'feedback' | 'users' | 'recipes' | 'logs' | 'system';
+type Tab = 'overview' | 'usage' | 'feedback' | 'users' | 'recipes' | 'logs' | 'prompts' | 'system';
 
 const PAGE_SIZE = 25;
 
@@ -318,6 +319,7 @@ export function AdminPanel() {
     { id: 'users', label: t('Users'), icon: Users, count: stats.total_users },
     { id: 'recipes', label: t('Recipes'), icon: BookOpen, count: stats.total_recipes },
     { id: 'logs', label: t('AI Logs'), icon: Sparkles, count: stats.total_ai_calls },
+    { id: 'prompts', label: t('Prompts'), icon: FileText },
     { id: 'system', label: t('System'), icon: Activity },
   ];
 
@@ -337,6 +339,7 @@ export function AdminPanel() {
 
       <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`} className="space-y-6">
       {tab === 'system' && <SystemCheck />}
+      {tab === 'prompts' && <AdminPrompts />}
       {tab === 'usage' && <AdminUsage reloadKey={usageReload} />}
       {tab === 'feedback' && (
         <AdminFeedback
