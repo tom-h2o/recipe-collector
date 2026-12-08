@@ -52,8 +52,14 @@ interface RecipeState {
     collectionId?: string | null,
     memberships?: any[],
     sortBy?: string,
-    ownerFilter?: string | null
-  ) => Promise<void>;
+    ownerFilter?: string | null,
+    /**
+     * quiet: a refresh of what is already shown (pull to refresh). The list
+     * stays on screen instead of the loading placeholders, and a failure is
+     * returned rather than put in place of the list.
+     */
+    options?: { quiet?: boolean }
+  ) => Promise<boolean>;
   loadMore: () => Promise<void>;
   /** Resolves to the saved recipe's id, so callers can attach gallery images. */
   saveRecipe: (payload: RecipePayload, userId: string | null, editingId?: string) => Promise<string | undefined>;
@@ -214,12 +220,14 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     collectionId = null,
     memberships = [],
     sortBy = 'newest',
-    ownerFilter = null
+    ownerFilter = null,
+    options = {}
   ) => {
+    const quiet = !!options.quiet;
     const seq = get().fetchSeq + 1;
     set({
       fetchSeq: seq,
-      loading: true,
+      ...(quiet ? {} : { loading: true }),
       page: 0,
       currentSearchQuery: searchQuery,
       currentTagFilter: tagFilter,
@@ -261,13 +269,17 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     const { data, error } = await query.range(0, PAGE_SIZE - 1);
     // A newer search or filter was started while this one was on its way: its
     // answer is the one to show, whichever arrives last.
-    if (get().fetchSeq !== seq) return;
+    if (get().fetchSeq !== seq) return true;
     if (data) {
       set({
         recipes: data as Recipe[],
         hasMore: data.length === PAGE_SIZE,
         loadError: false,
       });
+    } else if (quiet) {
+      console.warn('Refreshing recipes failed:', error?.message);
+      set({ loading: false });
+      return false;
     } else {
       // Say so. The list used to keep whatever it showed before, so a search
       // the database refused looked like a search that found the old result.
@@ -277,6 +289,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       set({ loadError: true });
     }
     set({ loading: false });
+    return !!data;
   },
 
   loadMore: async () => {

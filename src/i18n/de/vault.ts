@@ -231,6 +231,10 @@ const vault: Record<string, string> = {
   'Failed to move to shopping list.': 'Konnte nicht auf die Einkaufsliste verschoben werden.',
   'Added to shopping list, but failed to remove from pantry.': 'Zur Einkaufsliste hinzugefügt, aber nicht aus dem Vorrat entfernt.',
   'Failed to delete pantry item.': 'Der Vorratseintrag konnte nicht gelöscht werden.',
+
+  // Pull to refresh (PullToRefresh, App)
+  'Refreshing the recipes…': 'Die Rezepte werden aktualisiert…',
+  'The recipes could not be refreshed. Check the connection and try again.': 'Die Rezepte konnten nicht aktualisiert werden. Prüfe die Verbindung und versuch es noch einmal.',
 };
 
 export default vault;

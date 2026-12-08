@@ -293,17 +293,31 @@ export async function getStats(supabase: SupabaseClient) {
 }
 
 /**
- * When someone was last seen: the later of their last sign-in and the last day
- * they opened the app (`app_opens`, written by whoami). The sign-in alone fell
- * behind by days or weeks, because Supabase sets `last_sign_in_at` only when a
- * person signs in, not when the app opens on a session it kept. An open is a
- * day without a time, so it is given as noon UTC: the same day in Europe and
- * the Americas when shown.
+ * When someone was last seen: the latest of their last sign-in, the last day
+ * they opened the app (`app_opens`, written by whoami) and the last thing
+ * they did that left a row (`activityAt`: a recipe saved, an iPhone import,
+ * an AI call). The sign-in alone fell behind by days or weeks, because
+ * Supabase sets `last_sign_in_at` only when a person signs in, not when the
+ * app opens on a session it kept; and an iPhone Shortcut import never opens
+ * the app at all, so on 2026-12-08 someone who had sent a recipe the evening
+ * before still showed the day before that. An open is a day without a time,
+ * so it is given as noon UTC (the same day in Europe and the Americas), and
+ * only when it is a later day than every timestamp.
  */
-export function lastSeen(signInAt: string | null, openDay: string | null): string | null {
-  if (!openDay) return signInAt;
-  if (signInAt && signInAt.slice(0, 10) >= openDay) return signInAt;
+export function lastSeen(signInAt: string | null, openDay: string | null, activityAt: string | null = null): string | null {
+  const stamps = [signInAt, activityAt].filter((s): s is string => !!s);
+  const latest = stamps.length ? stamps.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a)) : null;
+  if (!openDay) return latest;
+  if (latest && latest.slice(0, 10) >= openDay) return latest;
   return `${openDay}T12:00:00Z`;
+}
+
+/** The latest `created_at` of one person's rows in a table, or null. */
+async function latestRow(supabase: SupabaseClient, table: string, userId: string, exclude?: { column: string; value: string }): Promise<string | null> {
+  let query = supabase.from(table).select('created_at').eq('user_id', userId);
+  if (exclude) query = query.neq(exclude.column, exclude.value);
+  const { data } = await query.order('created_at', { ascending: false }).limit(1);
+  return (data?.[0] as { created_at?: string } | undefined)?.created_at ?? null;
 }
 
 // Per-user head-only counts, bounded to the page of users being displayed —
@@ -315,13 +329,19 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
   const total = (data as { total?: number }).total ?? authUsers.length;
 
   const counts = await Promise.all(authUsers.map(async (u) => {
-    const [recipeCountRes, aiCountRes, lastOpenRes] = await Promise.all([
+    const [recipeCountRes, aiCountRes, lastOpenRes, lastRecipe, lastImport, lastAi] = await Promise.all([
       supabase.from('recipes').select('*', { count: 'exact', head: true }).eq('user_id', u.id),
       supabase.from('gemini_logs').select('*', { count: 'exact', head: true }).eq('user_id', u.id),
       supabase.from('app_opens').select('day').eq('user_id', u.id).order('day', { ascending: false }).limit(1),
+      latestRow(supabase, 'recipes', u.id),
+      latestRow(supabase, 'recipe_imports', u.id),
+      // The admin's System check is logged under the admin, and is not a visit.
+      latestRow(supabase, 'gemini_logs', u.id, { column: 'endpoint', value: 'health-check' }),
     ]);
     const lastOpen = (lastOpenRes.data?.[0] as { day?: string } | undefined)?.day ?? null;
-    return { recipe_count: recipeCountRes.count ?? 0, ai_call_count: aiCountRes.count ?? 0, last_open: lastOpen };
+    const activity = [lastRecipe, lastImport, lastAi].filter((s): s is string => !!s)
+      .reduce<string | null>((a, b) => (!a || Date.parse(b) > Date.parse(a) ? b : a), null);
+    return { recipe_count: recipeCountRes.count ?? 0, ai_call_count: aiCountRes.count ?? 0, last_open: lastOpen, last_activity: activity };
   }));
 
   const users = authUsers.map((u, i) => ({
@@ -329,7 +349,7 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
     email: u.email ?? '',
     created_at: u.created_at,
     last_sign_in_at: u.last_sign_in_at ?? null,
-    last_seen_at: lastSeen(u.last_sign_in_at ?? null, counts[i].last_open),
+    last_seen_at: lastSeen(u.last_sign_in_at ?? null, counts[i].last_open, counts[i].last_activity),
     recipe_count: counts[i].recipe_count,
     ai_call_count: counts[i].ai_call_count,
   }));

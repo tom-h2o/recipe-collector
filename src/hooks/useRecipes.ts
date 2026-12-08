@@ -19,10 +19,9 @@ export function useRecipes(userId?: string | null) {
       collectionId: string | null = null,
       memberships: any[] = [],
       sortBy: string = 'newest',
-      ownerFilter: string | null = null
-    ) => {
-      await useRecipeStore.getState().fetchRecipes(searchQuery, tagFilter, collectionId, memberships, sortBy, ownerFilter);
-    },
+      ownerFilter: string | null = null,
+      options: { quiet?: boolean } = {}
+    ) => useRecipeStore.getState().fetchRecipes(searchQuery, tagFilter, collectionId, memberships, sortBy, ownerFilter, options),
     []
   );
 
