@@ -25,7 +25,7 @@ import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { isPhoneWidth, useContentSwipeToClose } from '@/hooks/useSwipeToClose';
+import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
 
 interface Props {
   recipe: Recipe | null;
@@ -86,6 +86,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   // early return, so the hook reaches it through a ref.
   const closeRef = useRef<() => void>(() => {});
   const contentSwipe = useContentSwipeToClose(() => closeRef.current(), isPhoneWidth);
+  const handleSwipe = useSwipeToClose(() => closeRef.current(), isPhoneWidth);
   const baseServings0 = recipe?.original_servings || recipe?.servings || 1;
   const [scaledServings, setScaledServings] = useState(baseServings0);
   // The "New collection" chip turned into a field: null while it is a chip.
@@ -519,11 +520,14 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         showCloseButton={false}
         data-sheet
         className={cn(
-          // Phone: the whole screen, as an app's own page. It was a card 95 %
-          // wide with the list showing above and below, which gave nothing
-          // and took room from the recipe. It slides up from the bottom and
-          // closes when pulled down from its top (useContentSwipeToClose).
-          'inset-0 top-0 left-0 translate-x-0 translate-y-0 w-full max-w-none h-dvh rounded-none ring-0 gap-0',
+          // Phone: a sheet over the list, from just below the status bar to
+          // the bottom edge, rounded on top with a handle, like the app's
+          // other sheets. It was a card 95 % wide with the list showing above
+          // and below, then the whole screen edge to edge, which did not read
+          // as something to pull down. It slides up from the bottom and closes
+          // when pulled down by its handle (useSwipeToClose) or from the top
+          // of its content (useContentSwipeToClose).
+          'inset-x-0 top-[calc(var(--safe-top)+0.625rem)] bottom-0 translate-x-0 translate-y-0 w-full max-w-none h-auto rounded-t-3xl rounded-b-none ring-0 gap-0 shadow-xl',
           'duration-200 data-open:zoom-in-100 data-closed:zoom-out-100 data-open:slide-in-from-bottom-1/4 data-closed:slide-out-to-bottom-1/4',
           'overflow-hidden bg-white dark:bg-card border-0 p-0',
           // From sm: the centred card over the list, as before.
@@ -531,11 +535,21 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           'sm:duration-100 sm:data-open:slide-in-from-bottom-0 sm:data-closed:slide-out-to-bottom-0 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
         )}
       >
-        {/* Fixed close button — always visible, never scrolls away; on a phone
-            clear of the status bar, which the picture runs up behind. */}
+        {/* The handle, over the picture: white with a shadow so it reads on
+            any photo. Its grab zone is wider than the bar, and pulling it
+            closes the sheet whether or not the content is scrolled. */}
+        <div
+          {...handleSwipe}
+          data-sheet-grab
+          aria-hidden="true"
+          className="sm:hidden absolute top-0 left-1/2 -translate-x-1/2 z-20 flex h-6 w-28 items-start justify-center touch-none cursor-grab print:hidden"
+        >
+          <div className="mt-2 h-1 w-10 rounded-full bg-white/85 shadow-[0_1px_3px_rgba(0,0,0,0.35)]" />
+        </div>
+        {/* Fixed close button — always visible, never scrolls away. */}
         <button
           onClick={handleClose}
-          className="absolute top-[calc(var(--safe-top)+0.75rem)] right-[calc(var(--safe-right)+0.75rem)] sm:top-3 sm:right-3 z-20 p-2.5 rounded-full glass glass-dark text-white print:hidden"
+          className="absolute top-3 right-[calc(var(--safe-right)+0.75rem)] z-20 p-2.5 rounded-full glass glass-dark text-white print:hidden"
           title={t('Close')}
         >
           <X className="w-4 h-4" />
@@ -543,13 +557,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         <div
           ref={contentSwipe}
           data-sheet-body
-          className="overflow-y-auto overscroll-contain h-dvh sm:h-auto sm:max-h-[var(--dialog-max-h)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] sm:p-0"
+          className="overflow-y-auto overscroll-contain h-full sm:h-auto sm:max-h-[var(--dialog-max-h)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)] sm:p-0"
         >
         <div className="flex flex-col">
           <RecipeHero
             imageUrl={recipe.image_url}
             title={recipe.title}
-            className="h-[calc(12rem+var(--safe-top))] rounded-none sm:rounded-t-3xl"
+            className="h-48 rounded-t-3xl"
           />
           <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
             <DialogHeader className="text-left space-y-2">

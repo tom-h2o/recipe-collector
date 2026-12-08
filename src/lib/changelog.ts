@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-10',
+    date: '2026-12-08',
+    title: msg('An open recipe is a sheet you can pull down'),
+    items: [
+      msg('On a phone, an open recipe now has rounded corners at the top and a small bar in the middle, like the filters. Pull it down by the bar, or from the top of the recipe, to close it.'),
+    ],
+  },
+  {
     id: '2027-01-09',
     date: '2026-12-08',
     title: msg('Pull down to refresh your recipes'),

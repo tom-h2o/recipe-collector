@@ -223,6 +223,8 @@ const admin: Record<string, string> = {
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
   'Pull down to refresh your recipes': 'Zum Aktualisieren nach unten ziehen',
+  'An open recipe is a sheet you can pull down': 'Ein geöffnetes Rezept lässt sich nach unten wegziehen',
+  'On a phone, an open recipe now has rounded corners at the top and a small bar in the middle, like the filters. Pull it down by the bar, or from the top of the recipe, to close it.': 'Auf dem Handy hat ein geöffnetes Rezept jetzt oben abgerundete Ecken und in der Mitte einen kleinen Balken, wie die Filter. Zieh es am Balken oder vom Anfang des Rezepts nach unten, um es zu schließen.',
   'At the top of your recipes, pull the list down and let go: it loads again, with a small spinner while it does. A recipe you have just sent from your iPhone shows up straight away.':
     'Zieh die Rezeptliste ganz oben nach unten und lass los: Die Liste wird neu geladen, solange dreht sich ein kleiner Kreis. Ein Rezept, das du gerade vom iPhone geschickt hast, erscheint so sofort.',
   'Bake or cook: the right word for the time': 'Backen oder Kochen: das richtige Wort für die Zeit',
