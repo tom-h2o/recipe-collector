@@ -222,6 +222,11 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Bake or cook: the right word for the time': 'Backen oder Kochen: das richtige Wort für die Zeit',
+  'A recipe\'s second time now says "Bake" for a cake, bread or biscuits and "Cook" for everything else, in the recipe, on paper and in the editor. In German it used to say "Garen" for every recipe.':
+    'Die zweite Zeitangabe eines Rezepts heißt jetzt „Backen“ bei Kuchen, Brot oder Plätzchen und „Kochen“ bei allem anderen – im Rezept, auf dem Ausdruck und im Editor. Bisher stand dort bei jedem Rezept „Garen“.',
+  'Which word is shown follows the recipe\'s "Baking" tag, like the Bake button. If a recipe says the wrong one, add or remove that tag.':
+    'Welches Wort erscheint, richtet sich wie beim Backen-Knopf nach dem Tag „Backen“. Steht bei einem Rezept das falsche, füge den Tag hinzu oder entferne ihn.',
   'A shopping list for the meals you choose, and smoother on a phone':
     'Eine Einkaufsliste für die Gerichte, die du auswählst – und flüssiger auf dem Handy',
   'Shopping shows the meals your list is for: today and the next 7 days. Untick a meal to leave it off, and set how many portions you are cooking; the amounts on the list follow.':

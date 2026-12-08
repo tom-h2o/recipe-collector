@@ -903,7 +903,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                     {isAiScaling ? t('Scaling…') : t('AI Scale')}
                   </button>
                 )}
-                <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} />
+                <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} tags={recipe.tags} />
                 <span className="text-sm font-sans text-sk-outline dark:text-muted-foreground">{tn(parsed.length, '{n} ingredients##one', '{n} ingredients')}</span>
                 <SourceLink sourceUrl={recipe.source_url} sourceName={recipe.source_name} />
               </div>

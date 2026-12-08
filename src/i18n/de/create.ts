@@ -56,6 +56,8 @@ const create: Record<string, string> = {
   'e.g. 4': 'z. B. 4',
   'Prep': 'Vorbereitung',
   'Cook##time': 'Kochzeit',
+  'Bake##time': 'Backzeit',
+  'Cook or bake##time': 'Koch-/Backzeit',
   'mins': 'Min.',
   'Recipe Image': 'Rezeptbild',
   'Preview': 'Vorschau',
