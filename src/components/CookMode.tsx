@@ -129,7 +129,10 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
                   {sections.map((section, s) => (
                     <div key={s} className={s > 0 && section.group ? 'pt-3' : undefined}>
                     {section.group && (
-                      <h3 className="px-2 pb-1 font-sans text-[11px] font-semibold uppercase tracking-widest text-white/45">{section.group}</h3>
+                      <h3 className="flex items-center gap-3 px-2 pb-1 font-sans text-sm font-semibold text-sk-primary-fixed">
+                        {section.group}
+                        <span aria-hidden="true" className="h-px flex-1 bg-white/15" />
+                      </h3>
                     )}
                     {section.items.map(({ ingredient: ing, index: i }) => (
                     <button
