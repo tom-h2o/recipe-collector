@@ -72,7 +72,7 @@ export function Layout({ activeView, user, isAdmin, onOpenWhatsNew, hasUnreadRel
           {/* Branding. Free to shrink below lg only: from lg the desktop tabs
               take their full width as well, and the name gave way to them. */}
           <div className="flex min-w-0 lg:min-w-max items-center gap-2 sm:gap-3">
-            <JarButton className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 text-sk-primary dark:text-primary" />
+            <JarButton className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 text-sk-primary dark:text-primary" />
             <div className="flex min-w-0 flex-col leading-none">
               <h1 className="truncate font-serif text-lg min-[375px]:text-[1.375rem] sm:text-2xl font-normal tracking-tight text-sk-primary dark:text-primary">
                 Speisekammer

@@ -2,10 +2,12 @@ import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend } from './support/mockBackend';
 
 /**
- * An open recipe on a phone is the whole screen, as a page of an app. It was a
- * card 95 % wide with the recipe list showing above and below it, which gave
- * nothing and took room from the recipe. From `sm` it stays the card over the
- * list. On a phone it closes when pulled down from its top, like the sheets.
+ * An open recipe on a phone is a sheet over the list: from just below the
+ * status bar to the bottom edge, rounded on top, with a handle, like the
+ * app's other sheets. It was a card 95 % wide with the recipe list showing
+ * above and below, then the whole screen edge to edge. From `sm` it stays the
+ * card over the list. On a phone it closes when pulled down by its handle or
+ * from the top of its content.
  */
 const PHONE = { width: 393, height: 852 };
 
@@ -33,17 +35,40 @@ async function touchDrag(page: Page, x: number, y: number, distance: number) {
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
 
-  test('the recipe fills the screen, edge to edge', async ({ page }) => {
+  test('the recipe is a sheet, rounded on top, with a handle', async ({ page }) => {
     const recipe = await openRecipe(page);
     const box = (await recipe.boundingBox())!;
     expect(Math.round(box.x)).toBe(0);
-    expect(Math.round(box.y)).toBe(0);
     expect(Math.round(box.width)).toBe(PHONE.width);
-    expect(Math.round(box.height)).toBe(PHONE.height);
-    expect(await recipe.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('0px');
+    // A strip of the list stays in view above it, and it reaches the bottom.
+    expect(box.y).toBeGreaterThan(4);
+    expect(box.y).toBeLessThan(30);
+    expect(Math.round(box.y + box.height)).toBe(PHONE.height);
+    expect(await recipe.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).not.toBe('0px');
+    expect(await recipe.evaluate((el) => getComputedStyle(el).borderBottomLeftRadius)).toBe('0px');
+    // The handle sits at the top, in the middle.
+    const handle = (await recipe.locator('[data-sheet-grab]').boundingBox())!;
+    expect(Math.abs(handle.x + handle.width / 2 - PHONE.width / 2)).toBeLessThan(2);
+    expect(handle.y - box.y).toBeLessThan(4);
     // Its own content scrolls, not the page behind.
     const body = recipe.locator('[data-sheet-body]');
     expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  });
+
+  test('pulled by its handle it closes, even scrolled down', async ({ page }) => {
+    const recipe = await openRecipe(page);
+    await recipe.locator('[data-sheet-body]').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const handle = (await recipe.locator('[data-sheet-grab]').boundingBox())!;
+    await page.mouse.move(0, 0);
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    await recipe.locator('[data-sheet-grab]').dispatchEvent('pointerdown', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y });
+    for (let moved = 20; moved <= 240; moved += 20) {
+      await recipe.locator('[data-sheet-grab]').dispatchEvent('pointermove', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y + moved });
+      await page.waitForTimeout(20);
+    }
+    await recipe.locator('[data-sheet-grab]').dispatchEvent('pointerup', { pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y + 240 });
+    await expect(recipe).toHaveCount(0);
   });
 
   test('pulled down a little it settles back; far enough it closes', async ({ page }) => {
