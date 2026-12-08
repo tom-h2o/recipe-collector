@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Pull down to refresh your recipes': 'Zum Aktualisieren nach unten ziehen',
+  'At the top of your recipes, pull the list down and let go: it loads again, with a small spinner while it does. A recipe you have just sent from your iPhone shows up straight away.':
+    'Zieh die Rezeptliste ganz oben nach unten und lass los: Die Liste wird neu geladen, solange dreht sich ein kleiner Kreis. Ein Rezept, das du gerade vom iPhone geschickt hast, erscheint so sofort.',
   'Bake or cook: the right word for the time': 'Backen oder Kochen: das richtige Wort für die Zeit',
   'A recipe\'s second time now says "Bake" for a cake, bread or biscuits and "Cook" for everything else, in the recipe, on paper and in the editor. In German it used to say "Garen" for every recipe.':
     'Die zweite Zeitangabe eines Rezepts heißt jetzt „Backen“ bei Kuchen, Brot oder Plätzchen und „Kochen“ bei allem anderen – im Rezept, auf dem Ausdruck und im Editor. Bisher stand dort bei jedem Rezept „Garen“.',

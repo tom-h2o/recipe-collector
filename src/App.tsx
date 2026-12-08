@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { Toaster, toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -219,6 +219,21 @@ export default function App() {
     // so a change to them must refetch while that filter is on.
   }, [isPublicSharePath, isAboutPath, userId, searchQuery, activeFilters, activeCollectionId, membershipKey, sortBy, activeOwnerId, fetchRecipes, vaultRefresh, newImportsShown]);
 
+  // Pull to refresh on the recipe list (PullToRefresh): the same query as the
+  // list shows, without the loading placeholders, plus what feeds the banner,
+  // the Inbox badge and the collection chips. A failed list load is said in a
+  // toast; the list on screen stays.
+  const { refresh: refreshImports } = recipeImports;
+  const refreshVault = useCallback(async () => {
+    const [listLoaded] = await Promise.all([
+      fetchRecipes(searchQuery, activeFilters, activeCollectionId, membershipsRef.current, sortBy, activeOwnerId, { quiet: true }),
+      Promise.resolve(refreshImports()).catch(() => undefined),
+      Promise.resolve(fetchInbox()).catch(() => undefined),
+      Promise.resolve(fetchCollections()).catch(() => undefined),
+    ]);
+    if (!listLoaded) toast.error(t('The recipes could not be refreshed. Check the connection and try again.'));
+  }, [fetchRecipes, searchQuery, activeFilters, activeCollectionId, sortBy, activeOwnerId, refreshImports, fetchInbox, fetchCollections, t]);
+
   // "First steps" opens by itself once, for someone whose vault has loaded
   // and is empty: a newly invited person. Anyone with recipes finds it under
   // their account. Marked as seen when shown, like the release notes.
@@ -416,6 +431,7 @@ export default function App() {
               onOpenRecipe={openRecipe}
               onToggleFavourite={(r, e) => { e.stopPropagation(); toggleFavourite(r); }}
               newRecipeIds={recipeImports.newRecipeIds}
+              onRefresh={refreshVault}
               banner={(
                 <ImportBanner
                   newCount={recipeImports.newRecipeIds.size}

@@ -9,6 +9,7 @@ import { chipClass, toggleFilter } from '@/lib/tags';
 import { FilterBar } from './FilterBar';
 import { CollectionBar } from './CollectionBar';
 import { SortButton } from './SortButton';
+import { PullToRefresh } from './PullToRefresh';
 import { useRecipeStore } from '@/store/recipeStore';
 import { useT } from '@/i18n';
 import { rich } from '@/i18n/rich';
@@ -49,6 +50,8 @@ interface Props {
   banner?: React.ReactNode;
   /** Recipes sent from the iPhone Shortcut and not opened yet: New badge and chip. */
   newRecipeIds?: Set<string>;
+  /** Pulling the list down at the top of the page (PullToRefresh) loads it again. */
+  onRefresh?: () => Promise<unknown>;
 }
 
 export function RecipeVault({
@@ -59,7 +62,7 @@ export function RecipeVault({
   sortBy, onSortChange,
   onSearchChange, onFiltersChange, onCollectionChange, onCreateCollection, onDeleteCollection, onRenameCollection,
   onLoadMore, onOpenRecipe, onToggleFavourite,
-  banner, newRecipeIds,
+  banner, newRecipeIds, onRefresh,
 }: Props) {
   const t = useT();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -87,7 +90,7 @@ export function RecipeVault({
     void s.fetchRecipes(s.currentSearchQuery, s.currentTagFilter, s.currentCollectionId, s.currentMemberships, s.currentSortBy, s.currentOwnerFilter);
   }
 
-  return (
+  const content = (
     <>
       {banner}
       {/* Search, Sort & Filter */}
@@ -270,4 +273,9 @@ export function RecipeVault({
       </main>
     </>
   );
+  // The parent spaces its children (space-y-6); inside the pull wrapper they
+  // are spaced the same way.
+  return onRefresh
+    ? <PullToRefresh onRefresh={onRefresh} className="space-y-6">{content}</PullToRefresh>
+    : content;
 }

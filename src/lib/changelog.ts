@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-09',
+    date: '2026-12-08',
+    title: msg('Pull down to refresh your recipes'),
+    items: [
+      msg('At the top of your recipes, pull the list down and let go: it loads again, with a small spinner while it does. A recipe you have just sent from your iPhone shows up straight away.'),
+    ],
+  },
+  {
     id: '2027-01-08',
     date: '2026-12-08',
     title: msg('Bake or cook: the right word for the time'),
