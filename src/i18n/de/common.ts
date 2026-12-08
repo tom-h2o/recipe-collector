@@ -65,6 +65,8 @@ const common: Record<string, string> = {
   'Recipe': 'Rezept',
   'Recipes': 'Rezepte',
   'Ingredients': 'Zutaten',
+  // The heading over ingredients of no part, in a recipe that has parts.
+  'Other ingredients': 'Weitere Zutaten',
   'Instructions': 'Zubereitung',
   'Nutrition': 'Nährwerte',
   'Servings': 'Portionen',

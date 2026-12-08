@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { parseIngredients } from '@/lib/recipeUtils';
-import { ingredientSections } from '@/lib/ingredientGroups';
+import { ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 import type { Ingredient, Recipe } from '@/types';
 import { tn, useT } from '@/i18n';
 
@@ -37,6 +37,7 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
     .filter(Boolean);
 
   const totalMins = (recipe.prep_time_mins ?? 0) + (recipe.cook_time_mins ?? 0);
+  const sections = ingredientSections(list);
 
   return createPortal(
     <article className="print-sheet" aria-hidden="true">
@@ -55,9 +56,11 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
 
       <section className="print-sheet-section">
         <h2 className="print-sheet-heading">{t('Ingredients')}</h2>
-        {ingredientSections(list).map((section, s) => (
+        {sections.map((section, s) => {
+          const heading = sectionHeading(section, sections, t('Other ingredients'));
+          return (
           <div key={s} className="print-sheet-part">
-            {section.group && <h3 className="print-sheet-part-heading">{section.group}</h3>}
+            {heading && <h3 className="print-sheet-part-heading">{heading}</h3>}
             <ul className="print-sheet-ingredients">
               {section.items.map(({ ingredient: ing, index }) => (
                 <li key={index}>
@@ -68,7 +71,8 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
               ))}
             </ul>
           </div>
-        ))}
+          );
+        })}
       </section>
 
       <section className="print-sheet-section">

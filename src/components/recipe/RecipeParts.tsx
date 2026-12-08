@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Clock, ExternalLink } from 'lucide-react';
 import type { Nutrition } from '@/types';
 import { useT } from '@/i18n';
-import { hasGroups, ingredientSections } from '@/lib/ingredientGroups';
+import { hasGroups, ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 
 /**
  * The pieces a recipe is drawn from, shared by the recipe drawer
@@ -90,21 +90,23 @@ function IngredientRows({ rows }: { rows: IngredientRow[] }) {
  * list rather than a heading of it.
  */
 export function IngredientTable({ ingredients }: { ingredients: IngredientRow[] }) {
+  const t = useT();
   if (!hasGroups(ingredients)) return <IngredientRows rows={ingredients} />;
   const sections = ingredientSections(ingredients);
   return (
     <div className="space-y-4" data-ingredient-sections>
-      {sections.map((section, s) => (
-        <section key={s} aria-label={section.group || undefined}>
-          {section.group && (
-            <h4 className="flex items-center gap-3 px-4 mb-2 font-sans text-[15px] font-semibold leading-snug text-sk-primary dark:text-primary">
-              {section.group}
-              <span aria-hidden="true" className="h-px flex-1 bg-current opacity-25" />
-            </h4>
-          )}
+      {sections.map((section, s) => {
+        const heading = sectionHeading(section, sections, t('Other ingredients'));
+        return (
+        <section key={s} aria-label={heading}>
+          <h4 className="flex items-center gap-3 px-4 mb-2 font-sans text-[15px] font-semibold leading-snug text-sk-primary dark:text-primary">
+            {heading}
+            <span aria-hidden="true" className="h-px flex-1 bg-current opacity-25" />
+          </h4>
           <IngredientRows rows={section.items.map((item) => item.ingredient)} />
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

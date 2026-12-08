@@ -76,7 +76,19 @@ describe('every way of reading a recipe is told about parts', () => {
 
   it('never invents parts, and keeps them out of details', () => {
     expect(INGREDIENT_GROUP_RULE).toMatch(/Never invent parts/);
+    expect(INGREDIENT_GROUP_RULE).toMatch(/under no heading also gets an empty "group"/);
     expect(INGREDIENT_GROUP_RULE).toMatch(/Do not repeat the part in "details"/);
+  });
+
+  it('knows the ways a caption writes a heading, "Außerdem" and "Zum Servieren", and a part named beside the ingredient', () => {
+    // From Dan Dan noodles: only the sauce had a part, and the tofu, noodles and
+    // herbs under "Außerdem" were left without one.
+    expect(INGREDIENT_GROUP_RULE).toMatch(/line ending in a colon/);
+    expect(INGREDIENT_GROUP_RULE).toMatch(/emoji/);
+    expect(INGREDIENT_GROUP_RULE).toMatch(/one line \("Soße: 2 EL Tahini/);
+    expect(INGREDIENT_GROUP_RULE).toMatch(/"Außerdem", "Zum Servieren".*are parts too/);
+    expect(INGREDIENT_GROUP_RULE).toMatch(/\(für die Soße\)/);
+    expect(INGREDIENT_GROUP_RULE).toMatch(/never "Sauce" in one place and "Soße" in another/);
   });
 
   it('a page with schema.org data takes the parts from the visible headings', () => {

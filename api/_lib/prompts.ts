@@ -25,7 +25,11 @@ import { TAG_GROUPS } from '../../shared/tags.js';
  * difference in small print.
  */
 export const INGREDIENT_GROUP_RULE = `- "group" is the part of the dish an ingredient belongs to, when the source divides its ingredient list into parts under headings such as "Für den Teig", "Füllung", "Streusel", "For the sauce" or "Dressing". Write the part's short name in the source language, without words like "Für den"/"For the" and without a colon (e.g. "Teig", "Füllung", "Sauce"). Every ingredient under that heading gets the same "group", in the order the source lists them, e.g. { "amount": "250g", "name": "Mehl", "details": "", "group": "Teig" }.
-- If the source's ingredient list is not divided into parts, "group" is an empty string for every ingredient. Never invent parts, and never take them from the instructions alone.
+- A heading can be written in many ways, especially in social media captions: a line ending in a colon ("Soße:"), a line in capitals ("SOSSE"), a line starting with an emoji ("🥜 Für die Soße"), "Für den Tofu –", or a heading and its ingredients on one line ("Soße: 2 EL Tahini, 2 EL Sojasauce"). Each of these starts a part.
+- Headings like "Außerdem", "Zum Servieren", "Zum Garnieren", "Topping", "Also" or "To serve" are parts too: the ingredients under them get that heading as their "group" ("Außerdem", "Zum Servieren").
+- When the source marks an ingredient's part beside it instead of under a heading ("2 EL Sojasauce (für die Soße)", "Butter – für den Teig"), that is its "group" ("Soße", "Teig").
+- Name a part the same way every time it appears, as the source names it: never "Sauce" in one place and "Soße" in another.
+- If the source's ingredient list is not divided into parts, "group" is an empty string for every ingredient. An ingredient the source lists under no heading also gets an empty "group". Never invent parts, and never take them from the instructions alone.
 - Do not repeat the part in "details": "für den Teig" belongs in "group" only.`;
 
 export const EXTRACT_TEMPLATE = `You are a culinary assistant that extracts recipes from raw extracted webpage text.
