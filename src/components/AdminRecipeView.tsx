@@ -7,7 +7,7 @@ import type { Recipe } from '@/types';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import {
-  IngredientTable, NutritionTiles, RecipeHero, RecipeTimes, SectionLabel, SectionRule, SourceLink, StepList,
+  IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SectionRule, SourceLink, StepList,
 } from '@/components/recipe/RecipeParts';
 
 interface Props {
@@ -133,17 +133,17 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
 
             {recipe ? (
               <>
-                <div className="grid grid-cols-1 md:grid-cols-7 gap-8">
-                  <div className="md:col-span-3">
+                <RecipeColumns
+                  ingredients={<>
                     <SectionLabel>{t('Ingredients')}</SectionLabel>
                     <IngredientTable ingredients={ingredients} />
-                    {recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
-                  </div>
-                  <div className="md:col-span-4">
+                  </>}
+                  method={<>
                     <SectionLabel>{t('Instructions')}</SectionLabel>
                     <StepList steps={steps} />
-                  </div>
-                </div>
+                  </>}
+                  nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+                />
 
                 <div className="pt-6">
                   <SectionRule />

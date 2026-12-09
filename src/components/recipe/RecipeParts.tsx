@@ -15,18 +15,45 @@ import { hasGroups, ingredientSections, sectionHeading } from '@/lib/ingredientG
  */
 
 /** The picture across the top, or the title's first letter on a soft gradient. */
+/**
+ * The picture at the top of a recipe. Without a photo it is a short band with
+ * the first letter, at every width: a full-height placeholder pushed the title
+ * and the ingredients half a phone screen down for a letter.
+ */
 export function RecipeHero({ imageUrl, title, className }: { imageUrl?: string | null; title: string; className?: string }) {
   return (
-    <div className={cn('w-full h-32 sm:h-44 md:h-64 overflow-hidden shrink-0 rounded-t-3xl relative', className)}>
+    <div
+      data-hero={imageUrl ? 'photo' : 'placeholder'}
+      className={cn('w-full h-32 sm:h-44 md:h-64 overflow-hidden shrink-0 rounded-t-3xl relative', className, !imageUrl && 'h-24 sm:h-28 md:h-32')}
+    >
       {imageUrl ? (
         <img src={imageUrl} className="w-full h-full object-cover" alt={title} />
       ) : (
         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-sk-primary-fixed via-sk-surface-low to-sk-surface-highest dark:from-primary/20 dark:via-muted dark:to-muted">
-          <span className="text-[6rem] sm:text-[8rem] font-serif font-normal text-sk-primary/20 dark:text-primary/15 select-none leading-none">
+          <span className="text-6xl sm:text-7xl font-serif font-normal text-sk-primary/20 dark:text-primary/15 select-none leading-none">
             {title?.[0]?.toUpperCase() ?? '?'}
           </span>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Ingredients, method and nutrition. From `md` the ingredients and the
+ * nutrition share the left column beside the method; below it, one column in
+ * the order a cook needs them: ingredients, then the steps, then nutrition.
+ * The nutrition used to sit under the ingredients on a phone too, so the
+ * steps began after four tiles of numbers. The method spans both rows and the
+ * second row is `1fr`, so a long method does not open a gap between the
+ * ingredients and the nutrition.
+ */
+export function RecipeColumns({ ingredients, method, nutrition }: { ingredients: ReactNode; method: ReactNode; nutrition?: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-7 md:grid-rows-[auto_1fr] gap-x-8 gap-y-8 md:gap-y-0">
+      <div data-recipe-part="ingredients" className="md:col-span-3 min-w-0">{ingredients}</div>
+      <div data-recipe-part="method" className="md:col-span-4 md:row-span-2 min-w-0">{method}</div>
+      {nutrition && <div data-recipe-part="nutrition" className="md:col-span-3 min-w-0 -mt-4 md:mt-0">{nutrition}</div>}
     </div>
   );
 }

@@ -22,7 +22,7 @@ import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { RecipePrintSheet } from '@/components/RecipePrintSheet';
 import { useRecipeImages } from '@/hooks/useRecipeImages';
 import { adoptRecipe } from '@/lib/adoptRecipe';
-import { IngredientTable, NutritionTiles, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
+import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
@@ -948,8 +948,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               )}
             </DialogHeader>
 
-            <div className="grid grid-cols-1 md:grid-cols-7 gap-8">
-              <div className="md:col-span-3">
+            <RecipeColumns
+              ingredients={<>
                 <SectionLabel>{t('Ingredients')}</SectionLabel>
                 <IngredientTable ingredients={displayIngredients} />
                 {/*
@@ -969,15 +969,14 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                     <span className="block text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{t('Missing something? Only have it frozen?')}</span>
                   </span>
                 </button>
-                {/* Per serving, so deliberately not multiplied by `scale`. */}
-                {recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
-              </div>
-
-              <div className="md:col-span-4">
+              </>}
+              method={<>
                 <SectionLabel>{t('Instructions')}</SectionLabel>
                 <StepList steps={steps} />
-              </div>
-            </div>
+              </>}
+              /* Per serving, so deliberately not multiplied by `scale`. */
+              nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+            />
 
             {/* Tags */}
             <div className="pt-6">

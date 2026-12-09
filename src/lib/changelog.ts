@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-11',
+    date: '2026-12-09',
+    title: msg('The steps come right after the ingredients'),
+    items: [
+      msg('On a phone, an open recipe now shows the steps straight after the ingredients. The calories and nutrients come after the steps.'),
+      msg('A recipe without a photo takes up much less room, in the list and when you open it, so more recipes fit on the screen.'),
+    ],
+  },
+  {
     id: '2027-01-10',
     date: '2026-12-08',
     title: msg('An open recipe is a sheet you can pull down'),

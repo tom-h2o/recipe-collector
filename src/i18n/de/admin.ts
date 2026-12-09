@@ -223,6 +223,9 @@ const admin: Record<string, string> = {
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
   'Pull down to refresh your recipes': 'Zum Aktualisieren nach unten ziehen',
+  'The steps come right after the ingredients': 'Die Schritte stehen direkt nach den Zutaten',
+  'On a phone, an open recipe now shows the steps straight after the ingredients. The calories and nutrients come after the steps.': 'Auf dem Handy zeigt ein geöffnetes Rezept die Schritte jetzt direkt nach den Zutaten. Kalorien und Nährwerte kommen nach den Schritten.',
+  'A recipe without a photo takes up much less room, in the list and when you open it, so more recipes fit on the screen.': 'Ein Rezept ohne Foto braucht viel weniger Platz, in der Liste und geöffnet, so passen mehr Rezepte auf den Bildschirm.',
   'An open recipe is a sheet you can pull down': 'Ein geöffnetes Rezept lässt sich nach unten wegziehen',
   'On a phone, an open recipe now has rounded corners at the top and a small bar in the middle, like the filters. Pull it down by the bar, or from the top of the recipe, to close it.': 'Auf dem Handy hat ein geöffnetes Rezept jetzt oben abgerundete Ecken und in der Mitte einen kleinen Balken, wie die Filter. Zieh es am Balken oder vom Anfang des Rezepts nach unten, um es zu schließen.',
   'At the top of your recipes, pull the list down and let go: it loads again, with a small spinner while it does. A recipe you have just sent from your iPhone shows up straight away.':

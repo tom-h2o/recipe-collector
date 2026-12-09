@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Flame, Users, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
-import { RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
+import { RecipeColumns, RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
 import { withGroupFrom } from '@/lib/ingredientGroups';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
@@ -244,18 +244,18 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
           )}
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-7 gap-8">
-          <div className="md:col-span-3 min-w-0">
+        <RecipeColumns
+          ingredients={<>
             <SectionLabel>{t('Ingredients')}</SectionLabel>
             <IngredientTable ingredients={displayIngredients} />
-            {/* Per serving, so deliberately not scaled. */}
-            {recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
-          </div>
-          <div className="md:col-span-4 min-w-0">
+          </>}
+          method={<>
             <SectionLabel>{t('Instructions')}</SectionLabel>
             <StepList steps={steps} />
-          </div>
-        </div>
+          </>}
+          /* Per serving, so deliberately not scaled. */
+          nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+        />
       </div>
 
       <CookMode recipe={cookRecipe} isOpen={isCookMode} onClose={() => setIsCookMode(false)} />
