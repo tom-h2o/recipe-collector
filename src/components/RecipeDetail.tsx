@@ -58,7 +58,8 @@ interface Props {
   ownerLabel?: string | null;
   /** Connected accounts, used to name whoever else has rated this recipe. */
   linkedPeople?: LinkedPerson[];
-  onAddMealPlan?: (date: string, mealType: string, recipeId: string) => Promise<void>;
+  /** Date and meal both null: planned without a day yet. */
+  onAddMealPlan?: (date: string | null, mealType: string | null, recipeId: string) => Promise<void>;
   collections?: Collection[];
   recipeCollectionIds?: string[];
   onAddToCollection?: (collectionId: string) => Promise<void>;
@@ -81,6 +82,9 @@ const MENU_ITEM_DANGER =
 function isLinkedRecipe(recipe: Recipe | null, userId?: string | null): boolean {
   return !!recipe && !!userId && !!recipe.user_id && recipe.user_id !== userId;
 }
+
+/** The add-to-plan form's choice for a dish without a day yet. */
+const NO_DAY = 'no-day';
 
 export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection }: Props) {
   const t = useT();
@@ -516,8 +520,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     if (!onAddMealPlan || !recipe) return;
     setIsAddingToPlan(true);
     try {
-      await onAddMealPlan(planDate, planMeal, recipe.id);
-      toast.success(t('Added to {meal} on {day}', { meal: t(planMeal), day: planDates.find((d) => d.value === planDate)?.label ?? '' }));
+      if (planDate === NO_DAY) {
+        await onAddMealPlan(null, null, recipe.id);
+        toast.success(t('Added to the plan, without a day yet'));
+      } else {
+        await onAddMealPlan(planDate, planMeal, recipe.id);
+        toast.success(t('Added to {meal} on {day}', { meal: t(planMeal), day: planDates.find((d) => d.value === planDate)?.label ?? '' }));
+      }
       setShowAddPlan(false);
     } catch {
       toast.error(t('Failed to add to meal plan.'));
@@ -971,11 +980,15 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       className="flex-1 min-w-[120px] text-sm font-sans rounded-xl border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sk-primary/25"
                     >
                       {planDates.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+                      {/* To cook soon, day still open: it goes on the shopping list all the same. */}
+                      <option value={NO_DAY}>{t('No day yet')}</option>
                     </select>
                     <select
                       value={planMeal}
+                      disabled={planDate === NO_DAY}
+                      aria-label={t('Mealtime')}
                       onChange={(e) => setPlanMeal(e.target.value)}
-                      className="flex-1 min-w-[100px] text-sm font-sans rounded-xl border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sk-primary/25"
+                      className="flex-1 min-w-[100px] text-sm font-sans rounded-xl disabled:opacity-40 border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sk-primary/25"
                     >
                       {MEAL_TYPES.map((m) => <option key={m} value={m}>{t(m)}</option>)}
                     </select>

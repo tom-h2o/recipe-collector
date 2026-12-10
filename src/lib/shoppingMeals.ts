@@ -20,9 +20,15 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** Whether this dish was planned without a day yet (migration 0087). */
+export function hasNoDay(meal: Pick<MealPlan, 'date'>): boolean {
+  return !meal.date;
+}
+
 /**
  * Planned from today through the next seven days, in the order they will be
- * cooked.
+ * cooked, then the dishes planned without a day: those are meant to be cooked
+ * soon and shopped for, and stay until they are given a day or removed.
  *
  * Compared as days, not as moments: the list used to compare a plan's date
  * (midnight) with the current time, so anything planned for today was already
@@ -34,12 +40,13 @@ export function upcomingMeals(mealPlans: readonly MealPlan[], now: Date = new Da
   end.setDate(end.getDate() + SHOPPING_DAYS_AHEAD);
   const last = localDay(end);
   const mealOrder = (m: MealPlan) => {
-    const at = (MEAL_TYPES as readonly string[]).indexOf(m.meal_type);
+    const at = (MEAL_TYPES as readonly string[]).indexOf(m.meal_type ?? '');
     return at < 0 ? MEAL_TYPES.length : at;
   };
-  return mealPlans
-    .filter((m) => m.date >= first && m.date <= last)
+  const dated = mealPlans
+    .filter((m): m is MealPlan & { date: string } => !!m.date && m.date >= first && m.date <= last)
     .sort((a, b) => a.date.localeCompare(b.date) || mealOrder(a) - mealOrder(b));
+  return [...dated, ...mealPlans.filter(hasNoDay)];
 }
 
 /** How many portions the recipe is written for. */

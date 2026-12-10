@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { MoreHorizontal, Plus, Trash2, Users } from 'lucide-react';
+import { CalendarDays, MoreHorizontal, Plus, Trash2, Users } from 'lucide-react';
 import { AnchoredMenu } from '@/components/AnchoredMenu';
 import { MEAL_TYPES } from '@/lib/constants';
 import { dateLocale, tn, useT } from '@/i18n';
@@ -28,6 +28,8 @@ interface Props {
   onOpenRecipe: (r: Recipe) => void;
   onPortions: (id: string) => void;
   onRemove: (m: MealPlan) => void;
+  /** Opens "Choose a day" for this dish. */
+  onSchedule: (m: MealPlan) => void;
 }
 
 /**
@@ -39,7 +41,7 @@ interface Props {
  * week two and a half screens long, a tiny + in a corner was the only way to
  * add, and a red ✕ beside the portions removed a dish at once.
  */
-export function PlanWeekList({ days, mealPlans, getTitle, caloriesOf, portionsOf, canEdit, onAdd, onOpenRecipe, onPortions, onRemove }: Props) {
+export function PlanWeekList({ days, mealPlans, getTitle, caloriesOf, portionsOf, canEdit, onAdd, onOpenRecipe, onPortions, onRemove, onSchedule }: Props) {
   const t = useT();
   return (
     <div className="space-y-3">
@@ -80,7 +82,8 @@ export function PlanWeekList({ days, mealPlans, getTitle, caloriesOf, portionsOf
                     onOpen={() => m.recipe && onOpenRecipe(m.recipe)}
                     onPortions={() => onPortions(m.id)}
                     onRemove={() => onRemove(m)}
-                    onAddAnother={() => onAdd(m.date, m.meal_type)}
+                    onSchedule={() => onSchedule(m)}
+                    onAddAnother={() => onAdd(date, m.meal_type ?? '')}
                   />
                 ))}
               </ul>
@@ -116,7 +119,11 @@ interface RowProps {
   onOpen: () => void;
   onPortions: () => void;
   onRemove: () => void;
-  onAddAnother: () => void;
+  onSchedule: () => void;
+  /** A dish with a day: another dish for the same meal. */
+  onAddAnother?: () => void;
+  /** With a mouse (the desktop's planner), the row can be dragged into a slot of the week. */
+  draggable?: boolean;
 }
 
 /**
@@ -126,7 +133,7 @@ interface RowProps {
  * offers Undo). `touch-action: pan-y` leaves vertical scrolling to the
  * browser and hands the sideways gesture to the row.
  */
-function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRemove, onAddAnother }: RowProps) {
+export function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRemove, onSchedule, onAddAnother, draggable = false }: RowProps) {
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -176,7 +183,8 @@ function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRe
     }
   }
 
-  const mealLabel = t(meal.meal_type);
+  // A dish without a day sits under its own heading and needs no label.
+  const mealLabel = meal.meal_type ? t(meal.meal_type) : '';
   const image = recipePicture(meal.recipe)?.url;
 
   return (
@@ -193,6 +201,8 @@ function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRe
         onPointerUp={(e) => up(e)}
         onPointerCancel={(e) => up(e, true)}
         onClickCapture={(e) => { if (swallowClick.current) { e.preventDefault(); e.stopPropagation(); } }}
+        draggable={draggable && editable}
+        onDragStart={draggable ? (e) => { e.dataTransfer.setData('plan_id', meal.id); e.dataTransfer.effectAllowed = 'move'; } : undefined}
         // Opaque: the red "Remove" lies underneath and must show only once
         // the row is pulled aside. The green tint is a layer inside it.
         className="relative rounded-xl bg-white dark:bg-card touch-pan-y"
@@ -212,7 +222,7 @@ function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRe
             </span>
           )}
           <span className="min-w-0">
-            <span className="block text-[11px] font-semibold uppercase tracking-wider font-sans text-sk-on-surface-variant dark:text-muted-foreground">{mealLabel}</span>
+            {mealLabel && <span className="block text-[11px] font-semibold uppercase tracking-wider font-sans text-sk-on-surface-variant dark:text-muted-foreground">{mealLabel}</span>}
             <span className="block text-sm font-semibold font-sans leading-snug text-sk-on-surface dark:text-foreground line-clamp-2 break-words">{title}</span>
           </span>
         </button>
@@ -252,9 +262,14 @@ function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRe
               <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onPortions(); }} className={MENU_ITEM}>
                 <Users className="w-3.5 h-3.5 shrink-0" /> {t('Change portions')}
               </button>
-              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAddAnother(); }} className={MENU_ITEM}>
-                <Plus className="w-3.5 h-3.5 shrink-0" /> {t('Add another dish to {meal}', { meal: mealLabel })}
+              <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onSchedule(); }} className={MENU_ITEM}>
+                <CalendarDays className="w-3.5 h-3.5 shrink-0" /> {meal.date ? t('Move to another day') : t('Choose a day')}
               </button>
+              {onAddAnother && (
+                <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onAddAnother(); }} className={MENU_ITEM}>
+                  <Plus className="w-3.5 h-3.5 shrink-0" /> {t('Add another dish to {meal}', { meal: mealLabel })}
+                </button>
+              )}
               <div className="my-1 h-px bg-sk-outline-variant/40 dark:bg-border" role="separator" />
               <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onRemove(); }} className={MENU_ITEM_DANGER}>
                 <Trash2 className="w-3.5 h-3.5 shrink-0" /> {t('Remove from the plan')}

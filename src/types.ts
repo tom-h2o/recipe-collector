@@ -79,11 +79,15 @@ export interface RecipeTranslation {
   cached?: boolean;
 }
 
+/**
+ * A dish in the plan. `date` and `meal_type` are both null for a dish planned
+ * without a day yet (migration 0087): to cook and shop for, day undecided.
+ */
 export interface MealPlan {
   id: string;
-  date: string;
+  date: string | null;
   recipe_id: string;
-  meal_type: string;
+  meal_type: string | null;
   recipe?: Recipe;
   /** Portions to cook for this meal; null or absent: the recipe's own (migration 0079). */
   servings?: number | null;
@@ -91,6 +95,9 @@ export interface MealPlan {
   in_shopping?: boolean;
   user_id?: string;
 }
+
+/** What can be changed on a planned dish: portions, the shopping tick, its day and meal (both null, or neither). */
+export type MealPlanChanges = { servings?: number | null; in_shopping?: boolean; date?: string | null; meal_type?: string | null };
 
 export interface ShoppingItem {
   id: string;

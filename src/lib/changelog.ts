@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-15',
+    date: '2026-12-10',
+    title: msg('Plan without a day'),
+    items: [
+      msg('Not sure yet when you will cook it? The plan now has “No day yet” for dishes whose day is still open.'),
+      msg('They go on the shopping list like the rest of the week, and you give them a day later: ⋯ → Choose a day.'),
+      msg('Adding a recipe to the plan, you can choose “No day yet” instead of a day.'),
+    ],
+  },
+  {
     id: '2027-01-14',
     date: '2026-12-10',
     title: msg('Asking about a recipe'),

@@ -1,12 +1,14 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ChefHat, Users, X, Plus, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Recipe, MealPlan, RecipeTranslation } from '@/types';
+import type { Recipe, MealPlan, MealPlanChanges, RecipeTranslation } from '@/types';
 import { MEAL_TYPES } from '@/lib/constants';
 import { useT, tn, dateLocale } from '@/i18n';
 import { Sheet } from '@/components/Sheet';
 import { PlanRecipePicker } from '@/components/PlanRecipePicker';
 import { PlanWeekList } from '@/components/PlanWeekList';
+import { PlanNoDay } from '@/components/PlanNoDay';
+import { PlanDayPicker } from '@/components/PlanDayPicker';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { Button } from '@/components/ui/button';
@@ -16,10 +18,11 @@ import { recipePicture } from '../../shared/recipePicture';
 interface Props {
   mealPlans: MealPlan[];
   translationsCache?: Record<string, RecipeTranslation>;
-  onAddMealPlan: (date: string, mealType: string, recipeId: string) => Promise<void>;
+  /** Date and meal both null: planned without a day yet (migration 0087). */
+  onAddMealPlan: (date: string | null, mealType: string | null, recipeId: string) => Promise<void>;
   onRemoveMealPlan: (id: string) => Promise<void>;
-  /** Sets how many portions a planned meal is cooked for (migration 0079). */
-  onUpdateMealPlan?: (id: string, changes: { servings?: number | null }) => Promise<boolean>;
+  /** Sets how many portions a planned meal is cooked for (migration 0079), or its day and meal (0087). */
+  onUpdateMealPlan?: (id: string, changes: MealPlanChanges) => Promise<boolean>;
   /** Whose plan this is: a connected account's entries are shown, not changed. */
   userId?: string | null;
   onRefreshMealPlans: () => void;
@@ -52,7 +55,10 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
   // Track exactly which cell is being dragged over — CSS :hover is suppressed during drag
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   // The recipe picker (PlanRecipePicker): which slot it is filling, if open.
-  const [mobilePicker, setMobilePicker] = useState<{ date: string; meal: string } | null>(null);
+  // A slot without a date and meal: a dish without a day yet.
+  const [mobilePicker, setMobilePicker] = useState<{ date: string | null; meal: string | null } | null>(null);
+  // The dish being given a day ("Choose a day"), if that sheet is open.
+  const [scheduling, setScheduling] = useState<MealPlan | null>(null);
 
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -69,6 +75,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const pendingRemovals = useRef(new Map<string, number>());
   const visiblePlans = useMemo(() => mealPlans.filter((m) => !removing.has(m.id)), [mealPlans, removing]);
+  const withoutDay = useMemo(() => visiblePlans.filter((m) => !m.date), [visiblePlans]);
 
   const commitRemoval = useCallback(async (id: string) => {
     pendingRemovals.current.delete(id);
@@ -137,6 +144,27 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
     }
   }
 
+  /** Gives a dish its day and meal, or takes them away (both null). */
+  async function schedule(m: MealPlan, date: string | null, mealType: string | null) {
+    setScheduling(null);
+    if (!onUpdateMealPlan || (m.date === date && m.meal_type === mealType)) return;
+    const done = await onUpdateMealPlan(m.id, { date, meal_type: mealType });
+    if (!done) return;
+    const title = m.recipe ? getTitle(m.recipe) : undefined;
+    if (!date || !mealType) {
+      toast.success(t('Moved to "No day yet"'), { description: title });
+    } else {
+      const day = new Date(date + 'T12:00:00').toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' });
+      toast.success(t('Planned for {meal} on {day}', { meal: t(mealType), day }), { description: title });
+    }
+  }
+
+  // A dish dragged from "No day yet" or another slot (desktop): moved there.
+  function dropEntry(planId: string, date: string | null, mealType: string | null) {
+    const m = visiblePlans.find((p) => p.id === planId);
+    if (m && canEdit(m)) void schedule(m, date, mealType);
+  }
+
   const weeklyCalories = useMemo(
     () => days.reduce((sum, { date }) => sum + getDayCalories(date), 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,6 +216,23 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
       )}
 
       <div className="flex-1 space-y-4">
+        <PlanNoDay
+          meals={withoutDay}
+          getTitle={getTitle}
+          portionsOf={portionsOf}
+          canEdit={canEdit}
+          onAdd={() => setMobilePicker({ date: null, meal: null })}
+          onOpenRecipe={onOpenRecipe}
+          onPortions={setPortionsFor}
+          onRemove={removeWithUndo}
+          onSchedule={setScheduling}
+          onDrop={wide ? ({ planId, recipeId }) => {
+            if (planId) { dropEntry(planId, null, null); return; }
+            if (recipeId) {
+              onAddMealPlan(null, null, recipeId).then(onRefreshMealPlans, () => toast.error(t('Failed to add meal plan.')));
+            }
+          } : undefined}
+        />
         <div className="flex items-center justify-between">
           <button
             onClick={() => setWeekOffset((w) => w - 1)}
@@ -258,6 +303,8 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                       onDrop={async (e) => {
                         e.preventDefault();
                         setDragOverKey(null);
+                        const planId = e.dataTransfer.getData('plan_id');
+                        if (planId) { dropEntry(planId, date, meal); return; }
                         const recipeId = e.dataTransfer.getData('recipe_id');
                         if (recipeId) {
                           try {
@@ -289,7 +336,12 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                         </button>
                       </div>
                       {visiblePlans.filter((m) => m.date === date && m.meal_type === meal).map((m) => (
-                        <div key={m.id} className="bg-sk-primary-fixed/40 dark:bg-primary/15 text-sk-on-surface dark:text-foreground p-1.5 sm:p-2 rounded-lg mt-1 sm:mt-1.5 flex justify-between items-center group shadow-ambient text-xs sm:text-sm">
+                        <div
+                          key={m.id}
+                          // Dragged into another slot or to "No day yet", the dish moves.
+                          draggable={canEdit(m)}
+                          onDragStart={(e) => { e.dataTransfer.setData('plan_id', m.id); e.dataTransfer.effectAllowed = 'move'; }}
+                          className="bg-sk-primary-fixed/40 dark:bg-primary/15 text-sk-on-surface dark:text-foreground p-1.5 sm:p-2 rounded-lg mt-1 sm:mt-1.5 flex justify-between items-center group shadow-ambient text-xs sm:text-sm">
                           <span
                             className="truncate font-semibold cursor-pointer py-0.5"
                             onClick={() => m.recipe && onOpenRecipe(m.recipe)}
@@ -340,11 +392,18 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
             onOpenRecipe={onOpenRecipe}
             onPortions={setPortionsFor}
             onRemove={removeWithUndo}
+            onSchedule={setScheduling}
           />
         )}
       </div>
     </div>
 
+    <PlanDayPicker
+      meal={scheduling}
+      title={scheduling?.recipe ? getTitle(scheduling.recipe) : ''}
+      onPick={(date, mealType) => { if (scheduling) void schedule(scheduling, date, mealType); }}
+      onClose={() => setScheduling(null)}
+    />
     <PlanRecipePicker
       slot={mobilePicker}
       translationsCache={translationsCache}

@@ -151,8 +151,10 @@ export function ShoppingList({
     { id: 'pantry', label: t('Pantry'), icon: Package, count: pantryItems.length || undefined },
   ];
 
-  const dayOf = (meal: MealPlan) =>
-    new Date(`${meal.date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  // When the meal is cooked: its day and meal, or that it has no day yet.
+  const whenOf = (meal: MealPlan) => meal.date
+    ? `${new Date(`${meal.date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} · ${t(meal.meal_type ?? '')}`
+    : t('No day yet');
 
   const itemRow = (item: ShoppingItem) => (
     <li key={item.id} className="flex items-center gap-1 pl-1">
@@ -242,7 +244,7 @@ export function ShoppingList({
                         >
                           <span className="block font-serif text-base leading-snug text-sk-on-surface dark:text-foreground truncate">{title}</span>
                           <span className="block text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-                            {dayOf(meal)} · {t(meal.meal_type)}
+                            {whenOf(meal)}
                           </span>
                         </button>
                         {/* Portions: − n +. The number is what the amounts on the list are scaled to. */}

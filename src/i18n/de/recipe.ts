@@ -80,6 +80,7 @@ const recipe: Record<string, string> = {
   // Meal plan
   'Adding…': 'Wird hinzugefügt…',
   'Added to {meal} on {day}': 'Eingeplant: {meal}, {day}',
+  'Added to the plan, without a day yet': 'Eingeplant, noch ohne Tag',
   'Failed to add to meal plan.': 'Das Rezept konnte nicht eingeplant werden.',
 
   // Tags and nutrition

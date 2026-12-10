@@ -4,7 +4,7 @@ import type { MealPlan } from '@/types';
 
 const NOW = new Date(2026, 10, 28, 18, 30); // Saturday evening, local time
 
-const meal = (over: Partial<MealPlan> & { id: string; date: string }): MealPlan => ({
+const meal = (over: Partial<MealPlan> & { id: string; date: string | null }): MealPlan => ({
   recipe_id: 'r', meal_type: 'Dinner',
   recipe: { servings: 4, ingredients: [{ amount: '800 g', name: 'potatoes', details: '' }, { amount: '', name: 'salt', details: '' }] } as never,
   ...over,
@@ -28,6 +28,12 @@ describe('upcomingMeals', () => {
     // Compared as moments, a meal planned for today was "past" by the morning.
     expect(upcomingMeals(plans, new Date(2026, 10, 28, 23, 59)).map((m) => m.id)).toContain('today-dinner');
     expect(upcomingMeals(plans, new Date(2026, 10, 28, 0, 1)).map((m) => m.id)).toContain('today-dinner');
+  });
+
+  it('adds the dishes planned without a day after the week, whatever the date', () => {
+    const withNoDay = [meal({ id: 'no-day', date: null, meal_type: null }), ...plans];
+    expect(upcomingMeals(withNoDay, NOW).map((m) => m.id)).toEqual(['today-breakfast', 'today-dinner', 'tomorrow', 'in-7', 'no-day']);
+    expect(upcomingMeals(withNoDay, new Date(2027, 5, 1)).map((m) => m.id)).toEqual(['no-day']);
   });
 
   it('writes a day the way the plan stores it', () => {
