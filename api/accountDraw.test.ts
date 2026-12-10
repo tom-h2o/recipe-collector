@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 /**
- * "Draw a picture" / "Draw the picture again" in a recipe's ⋯ menu
+ * "Create a drawing" / "Draw again" in a recipe's ⋯ menu
  * (POST /api/account?action=draw, migration 0085): own recipes only, only
  * while the admin has drawing on, one unit of the allowance taken first, and a
  * failure said in words, the recipe keeping its picture.
@@ -76,7 +76,7 @@ describe('POST /api/account?action=draw', () => {
     h.model.mockResolvedValueOnce(null);
     const res = await draw();
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'Drawing pictures is not switched on.' });
+    expect(res.body).toEqual({ error: 'Drawing is not switched on.' });
     expect(h.allowed).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe('POST /api/account?action=draw', () => {
     h.illustrate.mockResolvedValueOnce({ outcome: 'failed', error: '{"error":{"code":403}}' });
     const failed = await draw();
     expect(failed.statusCode).toBe(502);
-    expect(failed.body).toEqual({ error: 'The picture could not be drawn. The recipe keeps its picture.' });
+    expect(failed.body).toEqual({ error: 'The drawing could not be created. The recipe keeps its picture.' });
     h.illustrate.mockResolvedValueOnce({ outcome: 'no-look' });
     expect((await draw()).statusCode).toBe(422);
   });

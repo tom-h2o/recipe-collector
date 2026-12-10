@@ -18,7 +18,7 @@ test('no settings dropdown overflows its trigger', async ({ page }) => {
   await page.goto('/');
   await openSettings(page);
   await page.getByRole('tab', { name: 'AI models' }).click();
-  await page.getByText('Main model', { exact: true }).waitFor();
+  await page.getByText('Model per task', { exact: true }).waitFor();
 
   const overflowing = await page.evaluate(() => {
     const out: string[] = [];
@@ -46,8 +46,10 @@ test('the model trigger shows the tier, not the whole option block', async ({ pa
   // Derived, not hardcoded: this test is about the trigger showing the tier
   // name rather than the whole option block, and it broke on a tier rename
   // ("Flash" -> "Standard") that was not a regression in what it guards.
+  // There is no main model any more (0086); "Questions about a recipe" runs
+  // on the default model in the test backend, which gives it no entry.
   const tier = MODEL_OPTIONS.find((m) => m.id === DEFAULT_MODEL)?.name ?? '';
-  const trigger = page.getByLabel('Main model');
+  const trigger = page.getByLabel('Model for Questions about a recipe');
   await expect(trigger).toContainText(tier);
   // The description and price belong in the open list, never in the trigger.
   await expect(trigger).not.toContainText('per 1M tokens');

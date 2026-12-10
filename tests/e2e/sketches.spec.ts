@@ -124,7 +124,7 @@ test('the recipe menu offers no drawing while drawing is off', async ({ page }) 
   await expect(menu.getByRole('button', { name: /Draw/ })).toHaveCount(0);
 });
 
-test('"Draw a picture" draws the dish, and the drawing becomes the picture of a recipe without one', async ({ page }) => {
+test('"Create a drawing" draws the dish, and the drawing becomes the picture of a recipe without one', async ({ page }) => {
   await installMockBackend(page);
   await drawingSwitchedOn(page, true);
   await page.route('**/storage/v1/object/public/recipe-images/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
@@ -134,21 +134,21 @@ test('"Draw a picture" draws the dish, and the drawing becomes the picture of a 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_url: SKETCH, image_url: '' }) });
   });
   const { dialog, menu } = await openPizza(page);
-  await menu.getByRole('button', { name: 'Draw a picture' }).click();
-  await expect(page.getByText('Picture drawn. It is with the photos, where you can make it the cover.')).toBeVisible();
+  await menu.getByRole('button', { name: 'Create a drawing' }).click();
+  await expect(page.getByText('Drawing created. It is with the photos, where you can make it the cover.')).toBeVisible();
   expect(sent).toEqual([{ recipeId: 'recipe-a' }]);
   await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
   await dialog.getByTitle('More options').click();
-  await expect(menu.getByRole('button', { name: 'Draw the picture again' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Draw again' })).toBeVisible();
 });
 
 test('a drawing that fails is said, and the recipe stays as it was', async ({ page }) => {
   await installMockBackend(page);
   await drawingSwitchedOn(page, true);
   await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'draw', (route) =>
-    route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The picture could not be drawn. The recipe keeps its picture.' }) }));
+    route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The drawing could not be created. The recipe keeps its picture.' }) }));
   const { dialog, menu } = await openPizza(page);
-  await menu.getByRole('button', { name: 'Draw a picture' }).click();
-  await expect(page.getByText('The picture could not be drawn. The recipe keeps its picture.')).toBeVisible();
+  await menu.getByRole('button', { name: 'Create a drawing' }).click();
+  await expect(page.getByText('The drawing could not be created. The recipe keeps its picture.')).toBeVisible();
   await expect(dialog.locator('[data-hero="placeholder"]')).toBeVisible();
 });

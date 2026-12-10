@@ -16,7 +16,7 @@ async function openSettings(page: import('@playwright/test').Page, logs: unknown
   await page.goto('/');
   await openSettingsPanel(page);
   await page.getByRole('tab', { name: 'AI models' }).click();
-  await page.getByText('Main model', { exact: true }).waitFor();
+  await page.getByText('Model per task', { exact: true }).waitFor();
 }
 
 test('shows what a configured id actually ran as', async ({ page }) => {

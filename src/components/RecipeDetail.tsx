@@ -437,14 +437,14 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   }
 
   /**
-   * "Draw a picture" / "Draw the picture again" (migration 0085): the drawing
+   * "Create a drawing" / "Draw again" (migration 0085): the drawing
    * goes into the photos, where it can be made the cover like any other. A
    * failure leaves the recipe as it was.
    */
   async function handleDraw() {
     if (!recipe) return;
     setIsDrawing(true);
-    const progress = toast.loading(t('Drawing a picture of the dish…'));
+    const progress = toast.loading(t('Creating a drawing of the dish…'));
     try {
       const res = await apiFetch('/api/account?action=draw', {
         method: 'POST',
@@ -455,7 +455,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       if (!res.ok) throw new Error(body.error ?? 'Request failed.');
       onUpdateRecipe(recipe.id, { sketch_url: body.sketch_url, image_url: body.image_url });
       void fetchImages();
-      toast.success(t('Picture drawn. It is with the photos, where you can make it the cover.'), { id: progress });
+      toast.success(t('Drawing created. It is with the photos, where you can make it the cover.'), { id: progress });
     } catch (err) {
       toast.error(translateMessage(err instanceof Error ? err.message : 'Request failed.'), { id: progress });
     } finally {
@@ -736,7 +736,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                               className={MENU_ITEM}
                             >
                               {isDrawing ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <PenLine className="w-3.5 h-3.5 shrink-0" />}
-                              {recipe.sketch_url ? t('Draw the picture again') : t('Draw a picture')}
+                              {recipe.sketch_url ? t('Draw again') : t('Create a drawing')}
                             </button>
                           )}
 

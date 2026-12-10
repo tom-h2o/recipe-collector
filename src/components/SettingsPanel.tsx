@@ -120,20 +120,14 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isA
     onClose();
   };
 
-  const setTaskModel = (task: AiTask, model: string | null) =>
-    setLocal((p) => {
-      const next = { ...(p.task_models ?? {}) };
-      // An empty selection means "follow the main model" — store nothing rather
-      // than a copy of it, so changing the main model still moves this task.
-      if (model) next[task] = model;
-      else delete next[task];
-      return { ...p, task_models: next };
-    });
+  // Every task has its own model (the "main model" was taken out of Settings:
+  // once each task had one, changing it changed almost nothing). The hidden
+  // gemini_model stays the fallback for a task that has no entry, such as one
+  // added in a later release; the list shows that fallback as the task's model.
+  const setTaskModel = (task: AiTask, model: string) =>
+    setLocal((p) => ({ ...p, task_models: { ...(p.task_models ?? {}), [task]: model } }));
 
-  const mainModelName = MODEL_OPTIONS.find((m) => m.id === local.gemini_model)?.name ?? local.gemini_model;
-  const overrideCount = Object.keys(local.task_models ?? {}).length;
-  const usingRecommended =
-    JSON.stringify(local.task_models ?? {}) === JSON.stringify(RECOMMENDED_TASK_MODELS);
+  const usingRecommended = AI_TASKS.every((task) => (local.task_models?.[task.task] || local.gemini_model) === task.recommended);
   const modelOf = (task: AiTask) => local.task_models?.[task] || local.gemini_model;
   const modelsInUse = [...new Set(AI_TASKS.map((task) => modelOf(task.task)))];
 
@@ -215,53 +209,6 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isA
                     <p className="text-xs rounded-xl px-3 py-2 bg-sk-surface-high dark:bg-muted text-sk-on-surface-variant dark:text-muted-foreground">
                       {t('You are the admin: the AI models below apply to everyone using the app. Nobody else can change them.')}
                     </p>
-                  <div className="space-y-2">
-                    <Label className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Main model')}</Label>
-                    <Select value={local.gemini_model} onValueChange={(v) => { if (v) setLocal((p) => ({ ...p, gemini_model: v })); }}>
-                      <SelectTrigger aria-label={t('Main model')} className="w-full h-auto min-h-9 py-1.5">
-                        {/* An explicit label: without it the trigger renders the
-                            selected item's entire block — description and price
-                            included — inside a fixed-height, nowrap box. */}
-                        <SelectValue placeholder={t('Select model')}>
-                          {(value: string) => {
-                            const m = MODEL_OPTIONS.find((o) => o.id === value);
-                            if (!m) return t('Select model');
-                            return (
-                              <span className="flex items-center gap-2 min-w-0">
-                                <span className="font-semibold shrink-0">{m.name}</span>
-                                <span className="text-xs text-zinc-600 dark:text-zinc-400 truncate">{m.id}</span>
-                              </span>
-                            );
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {MODEL_OPTIONS.map((m) => (
-                          <SelectItem key={m.id} value={m.id}>
-                            <div className="flex flex-col gap-0.5 py-0.5 max-w-[26rem]">
-                              <span className="flex items-center gap-2 font-semibold">
-                                {m.name}
-                                {m.badge && (
-                                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-sk-surface-high dark:bg-muted text-sk-on-surface-variant dark:text-muted-foreground">
-                                    {t(m.badge)}
-                                  </span>
-                                )}
-                                <span className="text-[11px] font-normal text-zinc-600 dark:text-zinc-400">{m.id}</span>
-                              </span>
-                              <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400 whitespace-normal">{t(m.description)}</span>
-                              <span className="text-[11px] font-normal text-zinc-600 dark:text-zinc-400">{t(m.price)}</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                      {t('Used by every task that has no model of its own below.')}
-                    </p>
-
-                    <ModelResolutionList ids={MODEL_OPTIONS.map((m) => m.id)} resolutionFor={resolutionFor} />
-                  </div>
-
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
@@ -288,22 +235,17 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isA
                             <p className="text-xs text-zinc-600 dark:text-zinc-400">{t(task.description)}</p>
                           </div>
                           <Select
-                            value={local.task_models?.[task.task] ?? ''}
-                            onValueChange={(v) => setTaskModel(task.task, v === '' ? null : (v as string))}
+                            value={modelOf(task.task)}
+                            onValueChange={(v) => { if (v) setTaskModel(task.task, v as string); }}
                           >
                             <SelectTrigger aria-label={t('Model for {task}', { task: t(task.label) })} className="w-[11rem] shrink-0">
-                              <SelectValue placeholder={t('Same as main')}>
+                              <SelectValue>
                                 {(value: string) => (
-                                  <span className="truncate">
-                                    {value ? (MODEL_OPTIONS.find((o) => o.id === value)?.name ?? value) : t('Same as main')}
-                                  </span>
+                                  <span className="truncate">{MODEL_OPTIONS.find((o) => o.id === value)?.name ?? value}</span>
                                 )}
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">
-                                <span className="text-sm">{t('Same as main ({model})', { model: mainModelName })}</span>
-                              </SelectItem>
                               {MODEL_OPTIONS.map((m) => (
                                 <SelectItem key={m.id} value={m.id}>
                                   <span className="text-sm">
@@ -321,11 +263,7 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isA
                         </div>
                       ))}
                     </div>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                      {overrideCount === 0
-                        ? t('Every task uses the main model ({model}).', { model: mainModelName })
-                        : t('{n} of {total} tasks have their own model.', { n: overrideCount, total: AI_TASKS.length })}
-                    </p>
+                    <ModelResolutionList ids={MODEL_OPTIONS.map((m) => m.id)} resolutionFor={resolutionFor} />
                   </div>
                   </>
                 ) : (

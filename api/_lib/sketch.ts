@@ -261,8 +261,8 @@ async function storeDrawing(supabase: SupabaseClient, row: SketchRow, drawing: {
  * Gives a recipe a drawing if it needs one and drawing is on. Never throws:
  * it runs after a save (in the background) and in the admin's batch, and a
  * failure there must not undo anything; the recipe keeps its picture.
- * `model` skips reading the setting. `force` is the person's own "Draw a
- * picture" / "Draw the picture again": no cover check, an existing drawing
+ * `model` skips reading the setting. `force` is the person's own "Create a
+ * drawing" / "Draw again": no cover check, an existing drawing
  * is replaced.
  */
 export async function illustrateRecipe(

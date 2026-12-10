@@ -53,7 +53,7 @@ test('Settings: arrow keys move between tabs, and the pill follows', async ({ pa
   const ai = page.getByRole('tab', { name: 'AI models' });
   await expect(ai).toHaveAttribute('aria-selected', 'true');
   await expect(ai).toBeFocused();
-  await expect(page.getByRole('tabpanel')).toContainText('Main model');
+  await expect(page.getByRole('tabpanel')).toContainText('Model per task');
   await page.keyboard.press('End');
   await expect(page.getByRole('tab', { name: 'Usage' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tabpanel')).toContainText("Today's AI usage");
@@ -76,11 +76,11 @@ test('Settings: the AI models have their own tab, with Save for the admin only',
 
   // General is the everyday things: no model pickers in it any more.
   await expect(page.getByRole('tabpanel')).toContainText('Temperature Unit');
-  await expect(page.getByLabel('Main model')).toHaveCount(0);
+  await expect(page.getByLabel(/^Model for /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Save Settings' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'AI models' }).click();
-  await expect(page.getByLabel('Main model')).toBeVisible();
+  await expect(page.getByLabel('Model for Tagging')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save Settings' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Connections' }).click();

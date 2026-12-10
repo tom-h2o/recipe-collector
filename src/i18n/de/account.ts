@@ -148,9 +148,7 @@ const account: Record<string, string> = {
     'Alle Temperaturen in Rezepten werden in deiner bevorzugten Einheit angezeigt.',
   'You are the admin: the AI models below apply to everyone using the app. Nobody else can change them.':
     'Du bist Admin: Die KI-Modelle unten gelten für alle, die die App nutzen. Niemand sonst kann sie ändern.',
-  'Main model': 'Hauptmodell',
   'Select model': 'Modell wählen',
-  'Used by every task that has no model of its own below.': 'Gilt für jede Aufgabe, die unten kein eigenes Modell hat.',
   'alias': 'Alias',
   'last run {date}': 'zuletzt am {date}',
   'not used yet': 'noch nicht verwendet',
@@ -161,11 +159,7 @@ const account: Record<string, string> = {
     'Eine fotografierte Seite zu lesen ist viel schwerer, als ein vorhandenes Rezept zu taggen. Leg die einfachen Aufgaben auf Haiku und lass das Einlesen auf einem stärkeren Modell. Fällt ein Claude-Modell aus, übernimmt automatisch Gemini.',
   'Use recommended': 'Empfehlung übernehmen',
   'Model for {task}': 'Modell für {task}',
-  'Same as main': 'Wie Hauptmodell',
-  'Same as main ({model})': 'Wie Hauptmodell ({model})',
   'suggested': 'empfohlen',
-  'Every task uses the main model ({model}).': 'Jede Aufgabe läuft auf dem Hauptmodell ({model}).',
-  '{n} of {total} tasks have their own model.': '{n} von {total} Aufgaben haben ein eigenes Modell.',
   "Chosen by the app's admin for everyone. This is the model each task runs on.":
     'Vom Admin der App für alle festgelegt. Auf diesem Modell läuft die jeweilige Aufgabe.',
   'AI model per task': 'KI-Modell pro Aufgabe',

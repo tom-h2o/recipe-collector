@@ -1,0 +1,19 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { AI_TASK_IDS } from '../../api/_lib/supabase';
+
+/**
+ * Migration 0086 gave every task its own model, because Settings no longer
+ * offers a main model to follow. It names the tasks itself (SQL cannot import
+ * AI_TASK_IDS), so a task it missed would silently keep following a setting
+ * nobody can see any more.
+ */
+describe('0086: every task has its own model', () => {
+  it('names exactly the tasks the app has', () => {
+    const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/0086_every_task_its_model.sql'), 'utf8');
+    const list = sql.match(/unnest\(array\[([^\]]+)\]\)/)?.[1] ?? '';
+    const tasks = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect([...tasks].sort()).toEqual([...AI_TASK_IDS].sort());
+  });
+});
