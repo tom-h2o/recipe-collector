@@ -102,14 +102,14 @@ export const tagResponseSchema: Schema = {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        // One short question per language, shown in full on its chip and
-        // asked as written (it was a chip label plus a longer question).
         properties: {
+          label_en: { type: Type.STRING },
           question_en: { type: Type.STRING },
+          label_de: { type: Type.STRING },
           question_de: { type: Type.STRING },
         },
-        required: ['question_en', 'question_de'],
-        propertyOrdering: ['question_en', 'question_de'],
+        required: ['label_en', 'question_en', 'label_de', 'question_de'],
+        propertyOrdering: ['label_en', 'question_en', 'label_de', 'question_de'],
       },
     },
     // How the dish looks, for its drawn picture (migration 0084).

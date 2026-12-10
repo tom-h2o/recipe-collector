@@ -153,23 +153,21 @@ describe('/api/tag', () => {
     expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1], ask_questions: [], dish_look: '' });
   });
 
-  // Migration 0083: the same call writes questions for "Ask about this
-  // recipe"; since 0087 one short question per language, shown in full.
+  // Migration 0083: the same call writes questions for "Ask about this recipe".
   const PIZZA_QUESTION = {
-    question_en: 'Can I bake it on a tray?',
-    question_de: 'Kann ich sie auf dem Blech backen?',
+    label_en: 'No pizza stone?', question_en: 'Can I bake this on a tray instead of a stone?',
+    label_de: 'Kein Pizzastein?', question_de: 'Kann ich das auf einem Blech statt auf einem Stein backen?',
   };
-  const PIZZA_STORED = { en: { question: 'Can I bake it on a tray?' }, de: { question: 'Kann ich sie auf dem Blech backen?' } };
 
   it('stores the questions with the tags, in both languages, cleaned', async () => {
     const { handler, update } = await loadHandler({
       tags: ['Italian'],
       search_words: [],
       ask_questions: [
-        { ...PIZZA_QUESTION, question_en: '  Can I bake it\non a tray? ' },
+        { ...PIZZA_QUESTION, label_en: '  No pizza\nstone? ' },
         PIZZA_QUESTION, // the same question again
-        { ...PIZZA_QUESTION, question_en: 'Overnight dough?', question_de: '' }, // a language missing
-        { ...PIZZA_QUESTION, question_en: `Too long? ${'x'.repeat(70)}` }, // too long to show in full on a chip
+        { ...PIZZA_QUESTION, question_en: 'Overnight dough?', label_de: '' }, // a part missing
+        { ...PIZZA_QUESTION, question_en: 'Too long?', label_en: 'x'.repeat(40) }, // a chip text too long to show
         { ...PIZZA_QUESTION, question_en: 'Two?' },
         { ...PIZZA_QUESTION, question_en: 'Three?' },
         { ...PIZZA_QUESTION, question_en: 'Four?' },
@@ -181,9 +179,9 @@ describe('/api/tag', () => {
     expect(res.statusCode).toBe(200);
     const stored = ((update.mock.calls[0] as unknown[])[0] as { ask_questions: unknown[] }).ask_questions;
     expect(stored).toEqual([
-      PIZZA_STORED,
-      { ...PIZZA_STORED, en: { question: 'Two?' } },
-      { ...PIZZA_STORED, en: { question: 'Three?' } },
+      { en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a stone?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } },
+      { en: { label: 'No pizza stone?', question: 'Two?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } },
+      { en: { label: 'No pizza stone?', question: 'Three?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } },
     ]);
   });
 
@@ -225,7 +223,7 @@ describe('/api/tag', () => {
     expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: null, ask_questions: null, dish_look: null })).toBe(true);
     expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{
       search_keywords: 'eier eggs',
-      ask_questions: [PIZZA_STORED],
+      ask_questions: [{ en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a stone?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } }],
       dish_look: 'Soft yellow scrambled eggs on a plate.',
     }]);
     expect(rateLimit.checkRateLimit).not.toHaveBeenCalled();

@@ -36,9 +36,9 @@ export const RELEASES: ReleaseNote[] = [
     date: '2026-12-10',
     title: msg('Asking about a recipe'),
     items: [
-      msg('The suggestions under the question field are now whole, short questions, and a tap puts exactly that question in the field.'),
+      msg('Tap a suggestion and you see the whole question: the field now grows with it.'),
       msg('“I’m missing …” and “I only have …” start the question for you: just add the ingredient.'),
-      msg('A long question now fits: the field grows with it.'),
+      msg('Under “Ask about this recipe” you now see a question that fits the dish.'),
     ],
   },
   {

@@ -24,7 +24,7 @@ const VEGETARIAN = { label: msg('How do I make this vegetarian?'), fill: msg('Ho
 
 /**
  * After the templates, for a recipe whose own questions have not been written
- * (not yet tagged since migration 0087, or the model gave none).
+ * (tagged before migration 0083, or the model gave none).
  */
 const GENERAL = [
   { label: msg('Can I prepare this ahead?'), fill: msg('Can I prepare this ahead?'), open: false },
@@ -37,16 +37,17 @@ const ALREADY_VEGETARIAN = ['Vegetarian', 'Vegan'];
 /**
  * The chips under the field: the two templates, then the recipe's own
  * questions (written by the AI when it was tagged, `recipes.ask_questions`),
- * each shown in full and put into the field exactly as shown. Without its own
- * questions, two general ones, minus "vegetarian" for a dish that already is:
- * a vegetarian pizza used to be offered it.
+ * each a short label whose tap puts the whole question into the field, which
+ * grows to show all of it. Without its own questions, two general ones, minus
+ * "vegetarian" for a dish that already is: a vegetarian pizza used to be
+ * offered it.
  */
 export function askStarters(stored: unknown, tags: readonly string[], language: string, t: (key: string) => string): AskStarter[] {
   const translated = (s: AskStarter) => ({ ...s, label: t(s.label), fill: t(s.fill) });
   const templates = TEMPLATES.map(translated);
   const own = askQuestionsFor(stored, language);
   if (own.length) {
-    return [...templates, ...own.map((q) => ({ label: q.question, fill: q.question, open: false }))];
+    return [...templates, ...own.map((q) => ({ label: q.label, fill: q.question, open: false }))];
   }
   const vegetarian = tags.some((tag) => ALREADY_VEGETARIAN.includes(tag));
   return [...templates, ...GENERAL.filter((s) => !(vegetarian && s === VEGETARIAN)).map(translated)];

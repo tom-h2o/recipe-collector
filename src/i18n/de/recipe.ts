@@ -223,7 +223,7 @@ const recipe: Record<string, string> = {
   'That is as far as one conversation goes. Start a new one to ask more.':
     'Weiter geht ein Gespräch nicht. Fang ein neues an, um mehr zu fragen.',
   'Ask a follow-up…': 'Nachfrage stellen…',
-  'e.g. Can I use yoghurt instead of cream?': 'z. B. Geht Joghurt statt Sahne?',
+  'Your question…': 'Deine Frage …',
   'Send question': 'Frage senden',
   'Ideas': 'Ideen',
   'Each question counts as one AI call. The conversation is not saved.':

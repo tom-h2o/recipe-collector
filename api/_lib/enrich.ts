@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateJson, EMBEDDING_MODEL } from './gemini.js';
 import { modelFor, thinkingFor, type Settings } from './supabase.js';
 import { nutritionResponseSchema, tagResponseSchema } from './responseSchemas.js';
-import { nutritionResultSchema, tagResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_QUESTION, MAX_DISH_LOOK } from './schemas.js';
+import { nutritionResultSchema, tagResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_LABEL, MAX_ASK_QUESTION, MAX_DISH_LOOK } from './schemas.js';
 import type { AskQuestion } from '../../shared/askQuestions.js';
 import { makeCacheKey, getCached, setCached } from './cache.js';
 import { NUTRITION_TEMPLATE, TAG_TEMPLATE, AVAILABLE_TAGS } from './prompts.js';
@@ -65,7 +65,7 @@ export interface TagAnswer {
   dishLook: string;
 }
 
-type RawAskQuestion = { question_en?: string; question_de?: string };
+type RawAskQuestion = { label_en?: string; question_en?: string; label_de?: string; question_de?: string };
 
 /** One line of the model's text: no line breaks, no runs of spaces. */
 function oneLine(value: unknown): string {
@@ -73,9 +73,9 @@ function oneLine(value: unknown): string {
 }
 
 /**
- * The model's questions as they are stored: each on one line, a question with
- * a language missing or too long left out (it is shown in full on a chip, and
- * one cut in half reads worse than no chip), no repeats, at most three. Model output that the app
+ * The model's questions as they are stored: each part on one line, a question
+ * with any part missing or too long left out (a chip text cut in half reads
+ * worse than no chip), no repeats, at most three. Model output that the app
  * shows as a button, so nothing about it is trusted.
  */
 export function cleanAskQuestions(questions: readonly RawAskQuestion[]): AskQuestion[] {
@@ -83,11 +83,11 @@ export function cleanAskQuestions(questions: readonly RawAskQuestion[]): AskQues
   const seen = new Set<string>();
   for (const raw of questions) {
     const q = {
-      en: { question: oneLine(raw.question_en) },
-      de: { question: oneLine(raw.question_de) },
+      en: { label: oneLine(raw.label_en), question: oneLine(raw.question_en) },
+      de: { label: oneLine(raw.label_de), question: oneLine(raw.question_de) },
     };
     const parts = [q.en, q.de];
-    if (parts.some((p) => !p.question || p.question.length > MAX_ASK_QUESTION)) continue;
+    if (parts.some((p) => !p.label || !p.question || p.label.length > MAX_ASK_LABEL || p.question.length > MAX_ASK_QUESTION)) continue;
     const key = q.en.question.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -109,7 +109,7 @@ export function cleanDishLook(value: unknown): string {
 
 /** The stored questions back in the answer's flat shape, for the cache. */
 function flatQuestions(questions: readonly AskQuestion[]): RawAskQuestion[] {
-  return questions.map((q) => ({ question_en: q.en.question, question_de: q.de.question }));
+  return questions.map((q) => ({ label_en: q.en.label, question_en: q.en.question, label_de: q.de.label, question_de: q.de.question }));
 }
 
 /**
@@ -215,11 +215,10 @@ async function readTags(
   const instructionPreview = (recipe.instructions || '').substring(0, 1000);
   const prompt = buildTagPrompt(TAG_TEMPLATE, recipe.title, recipe.description ?? '', ingredientText, instructionPreview);
 
-  // 'tag-v4': answers cached before 0087 carry the old two-part questions,
-  // and the backfill that rewrites them would be served those again. ('tag-v3'
-  // added the questions (0083) and the dish's look (0084), 'tag-v2' the
-  // search words.)
-  const cacheKey = makeCacheKey('tag-v4', { title: recipe.title, description: recipe.description ?? '', ingredientText, instructions: instructionPreview });
+  // 'tag-v3': answers cached before the questions (0083) and the dish's look
+  // (0084) existed have neither, and serving one would leave the recipe
+  // without them. ('tag-v2' was the same for search words.)
+  const cacheKey = makeCacheKey('tag-v3', { title: recipe.title, description: recipe.description ?? '', ingredientText, instructions: instructionPreview });
   const cached = await getCached<unknown>(supabase, cacheKey);
   if (cached) {
     const answer = parseTagResult(cached);

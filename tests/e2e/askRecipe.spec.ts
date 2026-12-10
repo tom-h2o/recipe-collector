@@ -120,20 +120,24 @@ test.describe('asking about a recipe', () => {
     await expect(page.getByRole('button', { name: /Ask about this recipe/ })).toContainText('The AI knows this recipe.');
   });
 
-  test('a recipe with its own questions: the templates, then its questions, each shown as asked', async ({ page }) => {
+  test('a recipe with its own questions: the templates, then its questions, the whole question in a field that shows it', async ({ page }) => {
     await installMockBackend(page);
     await withOwnQuestions(page);
     const sent = await answerQuestions(page);
     await openRecipe(page);
     // The line under the entry is the recipe's first question.
     const entry = page.getByRole('button', { name: /Ask about this recipe/ });
-    await expect(entry).toContainText('Can I bake it on a tray?');
+    await expect(entry).toContainText('Can I bake this on a tray instead of a pizza stone?');
     await entry.click();
 
     const chips = sheet(page).getByRole('group', { name: 'Ideas' }).getByRole('button');
-    await expect(chips).toHaveText(["I'm missing …", 'I only have …', 'Can I bake it on a tray?', 'Can the dough rest overnight?']);
-    await chips.nth(3).click();
-    await expect(page.getByLabel('Your question')).toHaveValue('Can the dough rest overnight?');
+    await expect(chips).toHaveText(["I'm missing …", 'I only have …', 'No pizza stone?', 'Dough overnight?']);
+    await chips.nth(2).click();
+    const field = page.getByLabel('Your question');
+    await expect(field).toHaveValue('Can I bake this on a tray instead of a pizza stone?');
+    // All of it in view, without scrolling the field.
+    const size = await field.evaluate((el) => ({ height: el.clientHeight, scroll: el.scrollHeight }));
+    expect(size.scroll).toBeLessThanOrEqual(size.height + 1);
     expect(sent).toHaveLength(0);
   });
 
@@ -153,18 +157,18 @@ test.describe('asking about a recipe', () => {
 
 const OWN_QUESTIONS = [
   {
-    en: { question: 'Can I bake it on a tray?' },
-    de: { question: 'Kann ich sie auf dem Blech backen?' },
+    en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a pizza stone?' },
+    de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Pizzastein backen?' },
   },
   {
-    en: { question: 'Can the dough rest overnight?' },
-    de: { question: 'Kann der Teig über Nacht gehen?' },
+    en: { label: 'Dough overnight?', question: 'Can the dough rest in the fridge overnight?' },
+    de: { label: 'Teig über Nacht?', question: 'Kann der Teig über Nacht im Kühlschrank gehen?' },
   },
   // Not shown: the shape is the column's, and a broken item is left out.
-  { en: { question: '' } },
+  { en: { label: '' } },
 ];
 
-/** The pizza as stored after tagging since migration 0087: with short questions of its own. */
+/** The pizza as stored after tagging since migration 0083: with questions of its own. */
 async function withOwnQuestions(page: Page) {
   // Registered after the mock backend's, so it is asked first.
   await page.route('**/rest/v1/recipes*', async (route) => {
@@ -270,9 +274,9 @@ test("in German, a recipe's own questions are offered in German", async ({ brows
   await openRecipe(page);
   await page.getByRole('button', { name: /Frag zu diesem Rezept/ }).click();
   const chips = page.getByRole('dialog', { name: 'Frag zu diesem Rezept' }).getByRole('group').getByRole('button');
-  await expect(chips).toHaveText(['Mir fehlt …', 'Ich habe nur …', 'Kann ich sie auf dem Blech backen?', 'Kann der Teig über Nacht gehen?']);
+  await expect(chips).toHaveText(['Mir fehlt …', 'Ich habe nur …', 'Kein Pizzastein?', 'Teig über Nacht?']);
   await chips.nth(3).click();
-  await expect(page.getByLabel('Deine Frage')).toHaveValue('Kann der Teig über Nacht gehen?');
+  await expect(page.getByLabel('Deine Frage')).toHaveValue('Kann der Teig über Nacht im Kühlschrank gehen?');
   await chips.first().click();
   await expect(page.getByLabel('Deine Frage')).toHaveValue('Mir fehlt: ');
   await context.close();

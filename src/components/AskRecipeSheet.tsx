@@ -232,7 +232,7 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, t
             }}
             maxLength={MAX_QUESTION_LENGTH}
             aria-label={turns.length ? t('Your follow-up question') : t('Your question')}
-            placeholder={turns.length ? t('Ask a follow-up…') : t('e.g. Can I use yoghurt instead of cream?')}
+            placeholder={turns.length ? t('Ask a follow-up…') : t('Your question…')}
             enterKeyHint="send"
             autoComplete="off"
             className="flex-1 min-w-0 min-h-11 max-h-28 resize-none overflow-y-auto py-3 px-4 leading-5 rounded-[1.375rem] border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground text-sm font-sans focus:outline-none focus:ring-2 focus:ring-sk-primary/25 dark:focus:ring-primary/25 transition placeholder:text-sk-outline dark:placeholder:text-muted-foreground"

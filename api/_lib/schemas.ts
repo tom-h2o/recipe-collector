@@ -161,7 +161,9 @@ export const tagResultSchema = z.object({
   search_words: z.array(z.string()).default([]),
   // Optional for the same reason; enrich.ts cleans and bounds them.
   ask_questions: z.array(z.object({
+    label_en: z.string().default(''),
     question_en: z.string().default(''),
+    label_de: z.string().default(''),
     question_de: z.string().default(''),
   })).default([]),
   dish_look: z.string().default(''),
@@ -170,9 +172,10 @@ export const tagResultSchema = z.object({
 /** How long the description of a dish's look may be (migration 0084); a longer one is dropped, not cut. */
 export const MAX_DISH_LOOK = 400;
 
-/** How many questions are kept per recipe (migration 0083), and how long each may be (0087: one short question, shown in full on its chip). */
+/** How many questions are kept per recipe, and how long each part may be (migration 0083). */
 export const MAX_ASK_QUESTIONS = 3;
-export const MAX_ASK_QUESTION = 70;
+export const MAX_ASK_LABEL = 32;
+export const MAX_ASK_QUESTION = 160;
 
 export const nutritionResultSchema = z.object({
   calories: z.coerce.number().int().nonnegative(),
