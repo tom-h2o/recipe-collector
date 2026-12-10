@@ -189,7 +189,7 @@ function AboutContent() {
         <p className="mt-3 inline-flex items-center rounded-full border border-sk-primary/30 dark:border-primary/30 px-3 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.2em] text-sk-primary dark:text-primary">
           {t('Est. {year}', { year: ESTABLISHED })}
         </p>
-        <p className="mt-4 max-w-sm font-sans text-sm leading-relaxed text-sk-on-surface-variant dark:text-muted-foreground">{t(PITCH.story)}</p>
+        <p className="mt-4 max-w-sm font-sans text-sm leading-relaxed text-sk-on-surface-variant dark:text-muted-foreground">{t(PITCH.motto)}</p>
 
         <dl className="mt-6 w-full max-w-sm divide-y divide-sk-outline-variant/40 dark:divide-border text-sm font-sans text-left">
           <div className="flex items-center justify-between gap-4 py-2.5">

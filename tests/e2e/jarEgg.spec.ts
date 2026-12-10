@@ -34,7 +34,7 @@ test('the account list opens About Speisekammer: the jar, since when, who made i
   await openAbout(page, new Date(2027, 6, 14, 12));
   await expect(sheet(page).getByRole('heading', { name: 'Speisekammer', exact: true })).toBeVisible();
   await expect(sheet(page)).toContainText('Est. 2026');
-  await expect(sheet(page)).toContainText('It began as a tool for one kitchen.');
+  await expect(sheet(page)).toContainText('Saved is not cooked.');
   await expect(sheet(page).getByRole('link', { name: /Thomas Holder/ })).toHaveAttribute('href', 'https://github.com/tom-h2o');
   await expect(sheet(page)).toContainText('App version');
   await expect(sheet(page).getByRole('link', { name: 'Your data' })).toHaveAttribute('href', '/about#your-data');
@@ -192,6 +192,7 @@ test.describe('in German', () => {
     await page.getByRole('button', { name: 'Über Speisekammer' }).click();
     const about = page.getByRole('dialog', { name: 'Über Speisekammer' });
     await expect(about).toContainText('Seit 2026');
+    await expect(about).toContainText('Gespeichert ist nicht gekocht. Speisekammer holt deine Rezepte aus Screenshots, Notizen und vergessenen Links an einen Ort, damit du nicht immer dasselbe kochst.');
     for (let i = 0; i < 5; i++) await about.getByRole('button', { name: 'Speisekammer-Glas' }).click();
     await expect(note(page).locator('figcaption')).toHaveText('Einen schönen ersten Advent!');
     await expect(note(page).getByRole('button', { name: 'Deckel drauf' })).toBeVisible();
