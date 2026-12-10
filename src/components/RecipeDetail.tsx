@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
 import { cookButtonLabel } from '@/lib/cookLabel';
-import { Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion } from 'lucide-react';
+import { PenLine, Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
@@ -21,6 +21,7 @@ import { AnchoredMenu } from '@/components/AnchoredMenu';
 import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { RecipePrintSheet } from '@/components/RecipePrintSheet';
 import { useRecipeImages } from '@/hooks/useRecipeImages';
+import { useDrawingOn } from '@/hooks/useDrawingOn';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage } from '@/i18n';
@@ -204,6 +205,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [showTagEditor, setShowTagEditor] = useState(false);
   const [notesValue, setNotesValue] = useState(recipe?.notes || '');
   const [isRegeneratingTags, setIsRegeneratingTags] = useState(false);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const drawingOn = useDrawingOn();
   const [isRegeneratingNutrition, setIsRegeneratingNutrition] = useState(false);
 
   // Sync notes when a different recipe is opened
@@ -430,6 +433,33 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       toast.error(t('Failed to regenerate tags.'));
     } finally {
       setIsRegeneratingTags(false);
+    }
+  }
+
+  /**
+   * "Draw a picture" / "Draw the picture again" (migration 0085): the drawing
+   * goes into the photos, where it can be made the cover like any other. A
+   * failure leaves the recipe as it was.
+   */
+  async function handleDraw() {
+    if (!recipe) return;
+    setIsDrawing(true);
+    const progress = toast.loading(t('Drawing a picture of the dish…'));
+    try {
+      const res = await apiFetch('/api/account?action=draw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipeId: recipe.id }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? 'Request failed.');
+      onUpdateRecipe(recipe.id, { sketch_url: body.sketch_url, image_url: body.image_url });
+      void fetchImages();
+      toast.success(t('Picture drawn. It is with the photos, where you can make it the cover.'), { id: progress });
+    } catch (err) {
+      toast.error(translateMessage(err instanceof Error ? err.message : 'Request failed.'), { id: progress });
+    } finally {
+      setIsDrawing(false);
     }
   }
 
@@ -699,6 +729,16 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                             {isRegeneratingNutrition ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <Salad className="w-3.5 h-3.5 shrink-0" />}
                             {isRegeneratingNutrition ? t('Regenerating…') : t('Regenerate nutrition')}
                           </button>
+                          {drawingOn && (
+                            <button
+                              onClick={() => { handleDraw(); setShowMoreOptions(false); }}
+                              disabled={isDrawing}
+                              className={MENU_ITEM}
+                            >
+                              {isDrawing ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <PenLine className="w-3.5 h-3.5 shrink-0" />}
+                              {recipe.sketch_url ? t('Draw the picture again') : t('Draw a picture')}
+                            </button>
+                          )}
 
                           {/* Deleting a translation lives here, not on the
                               language chips. It is only wanted when one came

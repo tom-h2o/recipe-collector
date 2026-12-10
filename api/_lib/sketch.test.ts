@@ -25,16 +25,20 @@ type Row = Record<string, unknown>;
 /** Just enough of the tables and the bucket for one recipe's drawing. */
 function fakeDatabase(tables: Record<string, Row[]>) {
   const uploads: string[] = [];
+  const removedFiles: string[] = [];
   const logs: Row[] = [];
   const from = (table: string) => {
     const filters: ((r: Row) => boolean)[] = [];
     let update: Row | null = null;
+    let remove = false;
     const rows = () => (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
     const chain = {
       select: () => chain,
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
       limit: () => chain,
+      order: () => chain,
       update: (values: Row) => { update = values; return chain; },
+      delete: () => { remove = true; return chain; },
       insert: async (row: Row) => {
         if (table === 'gemini_logs') logs.push(row);
         else (tables[table] ??= []).push(row);
@@ -43,8 +47,10 @@ function fakeDatabase(tables: Record<string, Row[]>) {
       single: async () => ({ data: rows()[0] ?? null, error: null }),
       maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
       then: (resolve: (v: unknown) => unknown) => {
-        if (update) for (const r of rows()) Object.assign(r, update);
-        return Promise.resolve({ data: rows(), error: null }).then(resolve);
+        const hit = rows();
+        if (update) for (const r of hit) Object.assign(r, update);
+        if (remove) tables[table] = (tables[table] ?? []).filter((r) => !hit.includes(r));
+        return Promise.resolve({ data: hit, error: null }).then(resolve);
       },
     };
     return chain;
@@ -55,10 +61,11 @@ function fakeDatabase(tables: Record<string, Row[]>) {
       from: () => ({
         upload: async (path: string) => { uploads.push(path); return { error: null }; },
         getPublicUrl: (path: string) => ({ data: { publicUrl: OWN(path) } }),
+        remove: async (paths: string[]) => { removedFiles.push(...paths); return { error: null }; },
       }),
     },
   };
-  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, logs };
+  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, removedFiles, logs };
 }
 
 function imageClient(answer: () => Promise<unknown>) {
@@ -109,13 +116,41 @@ describe('illustrateRecipe', () => {
     expect(generateContent).not.toHaveBeenCalled();
   });
 
-  it('draws a recipe without a picture and stores the drawing', async () => {
-    const db = fakeDatabase({ recipes: [recipe()] });
+  it('draws a recipe without a picture and stores the drawing, in the gallery too', async () => {
+    const db = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
     const { client } = imageClient(drawing);
-    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'drawn' });
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
     expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
     expect(db.tables.recipes[0].sketch_url).toBe(OWN(db.uploads[0]));
     expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'success', recipe_id: 'r1', user_id: 'u1' })]);
+    // In the gallery, so it can be chosen as the cover like any photo.
+    expect(db.tables.recipe_images).toEqual([expect.objectContaining({ recipe_id: 'r1', url: OWN(db.uploads[0]), source: 'sketch' })]);
+  });
+
+  it('draws again on request: the new drawing replaces the old, in the gallery and as the chosen cover', async () => {
+    const old = OWN('sketches/r1-old.png');
+    const db = fakeDatabase({
+      recipes: [recipe({ image_url: old, cover_shows_dish: true, sketch_url: old })],
+      recipe_images: [{ recipe_id: 'r1', url: OWN('card.jpg'), sort_order: 0 }, { recipe_id: 'r1', url: old, source: 'sketch', sort_order: 1 }],
+    });
+    const { client } = imageClient(drawing);
+    const result = await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client, force: true });
+    const fresh = OWN(db.uploads[0]);
+    expect(result).toMatchObject({ outcome: 'drawn', sketch_url: fresh, image_url: fresh });
+    expect(db.tables.recipes[0]).toMatchObject({ sketch_url: fresh, image_url: fresh });
+    expect(db.tables.recipe_images.map((i) => i.url)).toEqual([OWN('card.jpg'), fresh]);
+    expect(db.removedFiles).toEqual(['sketches/r1-old.png']);
+  });
+
+  it('draws again without touching a cover the person chose that is not the drawing', async () => {
+    const old = OWN('sketches/r1-old.png');
+    const db = fakeDatabase({
+      recipes: [recipe({ image_url: OWN('dish.jpg'), cover_shows_dish: true, sketch_url: old })],
+      recipe_images: [{ recipe_id: 'r1', url: OWN('dish.jpg') }, { recipe_id: 'r1', url: old, source: 'sketch' }],
+    });
+    const { client } = imageClient(drawing);
+    await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client, force: true });
+    expect(db.tables.recipes[0].image_url).toBe(OWN('dish.jpg'));
   });
 
   it('takes a picture from a web page to show the dish, without asking a model', async () => {
@@ -132,10 +167,13 @@ describe('illustrateRecipe', () => {
     vi.mocked(generateFromParts).mockResolvedValue({ text: '{"shows_dish": false}', modelVersion: 'v' });
     const db = fakeDatabase({ recipes: [recipe({ image_url: OWN('card.jpg') })], recipe_images: [] });
     const { client } = imageClient(drawing);
-    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'drawn' });
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
     expect(db.tables.recipes[0]).toMatchObject({ cover_shows_dish: false, image_url: OWN('card.jpg') });
     expect(db.tables.recipes[0].sketch_url).toBeTruthy();
-    expect(db.tables.recipe_images).toEqual([expect.objectContaining({ recipe_id: 'r1', url: OWN('card.jpg'), storage_path: 'card.jpg' })]);
+    expect(db.tables.recipe_images).toEqual([
+      expect.objectContaining({ recipe_id: 'r1', url: OWN('card.jpg'), storage_path: 'card.jpg' }),
+      expect.objectContaining({ recipe_id: 'r1', source: 'sketch' }),
+    ]);
     expect(db.logs.map((l) => l.endpoint)).toEqual(['cover-check', 'sketch']);
   });
 

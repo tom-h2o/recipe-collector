@@ -4,14 +4,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { setCorsHeaders } from './_lib/cors.js';
 import {
-  getServerSupabase, getUserId, getSettings, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
+  getServerSupabase, getUserId, getSettings, canEditRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
   AI_TASK_IDS, OFFERED_MODELS, type AiTask,
 } from './_lib/supabase.js';
 import { captureException } from './_lib/sentry.js';
 import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
-import { addSearchWordsAndQuestions } from './_lib/enrich.js';
+import { addSearchWordsAndQuestions, DailyLimitError } from './_lib/enrich.js';
+import { checkRateLimit } from './_lib/rateLimit.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { illustrateRecipe, readSketchModel, saveSketchModel } from './_lib/sketch.js';
@@ -57,6 +58,9 @@ const searchWordsSchema = z.object({
 const sketchModelSchema = z.object({
   model: z.string().nullable().refine((id) => id === null || isSketchModel(id), { message: 'Not an image model this app offers' }),
 }).strict();
+
+/** A person's own "Draw a picture". */
+const drawSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
 /** The drawings backfill: how many recipes this request looks at, and which to leave out. */
 const sketchesSchema = z.object({
@@ -759,6 +763,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const after = await missing();
       if (after.error) throw after.error;
       return res.status(200).json({ done: results.length - failed.length, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
+    }
+
+    // ── POST /api/account?action=draw — a person: draw one of their recipes ───
+    // "Draw a picture" / "Draw the picture again" in the recipe's ⋯ menu, own
+    // recipes only, while the admin has drawing on (0085). One unit of the
+    // person's allowance, taken before the call. The drawing goes into the
+    // gallery; a failure leaves the recipe as it was.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'draw') {
+      const userId = await getUserId(auth);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const parsed = drawSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+      const supabase = getServerSupabase();
+      if (!await canEditRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
+      const model = await readSketchModel(supabase);
+      if (!model) return res.status(409).json({ error: 'Drawing pictures is not switched on.' });
+      const rl = await checkRateLimit(supabase, userId);
+      if (!rl.allowed) return res.status(429).json({ error: new DailyLimitError(rl.limit).message });
+      const result = await illustrateRecipe(supabase, parsed.data.recipeId, { model, force: true });
+      if (result.outcome === 'no-look') {
+        return res.status(422).json({ error: 'This recipe has no description of the dish yet. Regenerate its tags first.' });
+      }
+      if (result.outcome !== 'drawn') {
+        return res.status(502).json({ error: 'The picture could not be drawn. The recipe keeps its picture.' });
+      }
+      return res.status(200).json({ sketch_url: result.sketch_url, image_url: result.image_url });
     }
 
     // ── POST /api/account?action=sketch-model — admin: drawings on or off ─────

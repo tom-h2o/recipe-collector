@@ -83,7 +83,7 @@ function extensionFor(mimeType: string): string {
 export async function drawDish(
   supabase: SupabaseClient,
   input: { recipeId: string; dishLook: string; model: string; userId?: string | null; client?: GoogleGenAI },
-): Promise<string> {
+): Promise<{ url: string; path: string }> {
   const prompt = sketchPrompt(input.dishLook);
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
   const startedAt = Date.now();
@@ -107,7 +107,7 @@ export async function drawDish(
     const path = `sketches/${input.recipeId}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
     if (error) throw new SketchError(`The drawing could not be stored: ${error.message}`);
-    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    return { url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, path };
   } catch (err) {
     errorMessage = err instanceof Error ? err.message : String(err);
     throw err;
@@ -221,11 +221,55 @@ export const SKETCH_COLUMNS = 'id, user_id, image_url, cover_shows_dish, sketch_
  * it runs after a save (in the background) and in the admin's batch, and a
  * failure there must not undo anything. `model` skips reading the setting.
  */
+type SketchRow = { id: string; user_id: string | null; image_url: string | null; cover_shows_dish: boolean | null; sketch_url: string | null; dish_look: string | null };
+
+/**
+ * Puts a new drawing on the recipe: sketch_url, a gallery entry (source
+ * `sketch`, so it can be chosen as the cover like any photo), and, when the
+ * old drawing was the chosen cover, the cover too. The old drawing's entry
+ * goes, and its file unless a shared copy of the recipe still shows it.
+ */
+async function storeDrawing(supabase: SupabaseClient, row: SketchRow, drawing: { url: string; path: string }): Promise<{ image_url: string | null }> {
+  const old = row.sketch_url;
+  const image_url = old && row.image_url === old ? drawing.url : row.image_url;
+  const { error } = await supabase.from('recipes').update({ sketch_url: drawing.url, image_url }).eq('id', row.id);
+  if (error) throw error;
+
+  const { data: last } = await supabase.from('recipe_images').select('sort_order').eq('recipe_id', row.id).order('sort_order', { ascending: false }).limit(1);
+  const next = ((last as { sort_order?: number }[] | null)?.[0]?.sort_order ?? -1) + 1;
+  const { error: galleryError } = await supabase.from('recipe_images').insert({
+    recipe_id: row.id, user_id: row.user_id, url: drawing.url, storage_path: drawing.path, source: 'sketch', sort_order: next,
+  });
+  if (galleryError) throw galleryError;
+
+  if (old) {
+    await supabase.from('recipe_images').delete().eq('recipe_id', row.id).eq('url', old);
+    const oldPath = old.split(PHOTO_PATH_MARKER)[1]?.split('?')[0];
+    if (oldPath) {
+      const [bySketch, byCover] = await Promise.all([
+        supabase.from('recipes').select('id').eq('sketch_url', old).limit(1),
+        supabase.from('recipes').select('id').eq('image_url', old).limit(1),
+      ]);
+      const stillShown = (bySketch.data?.length ?? 0) + (byCover.data?.length ?? 0) > 0;
+      if (!bySketch.error && !byCover.error && !stillShown) await supabase.storage.from(BUCKET).remove([decodeURIComponent(oldPath)]);
+    }
+  }
+  return { image_url };
+}
+
+/**
+ * Gives a recipe a drawing if it needs one and drawing is on. Never throws:
+ * it runs after a save (in the background) and in the admin's batch, and a
+ * failure there must not undo anything; the recipe keeps its picture.
+ * `model` skips reading the setting. `force` is the person's own "Draw a
+ * picture" / "Draw the picture again": no cover check, an existing drawing
+ * is replaced.
+ */
 export async function illustrateRecipe(
   supabase: SupabaseClient,
   recipeId: string,
-  options: { model?: string | null; client?: GoogleGenAI } = {},
-): Promise<{ outcome: IllustrateOutcome; error?: string }> {
+  options: { model?: string | null; client?: GoogleGenAI; force?: boolean } = {},
+): Promise<{ outcome: IllustrateOutcome; error?: string; sketch_url?: string; image_url?: string | null }> {
   try {
     const model = options.model === undefined ? await readSketchModel(supabase) : options.model;
     if (!model) return { outcome: 'off' };
@@ -233,11 +277,11 @@ export async function illustrateRecipe(
     const { data: recipe, error } = await supabase.from('recipes').select(SKETCH_COLUMNS).eq('id', recipeId).maybeSingle();
     if (error) throw error;
     if (!recipe) return { outcome: 'missing' };
-    const row = recipe as { id: string; user_id: string | null; image_url: string | null; cover_shows_dish: boolean | null; sketch_url: string | null; dish_look: string | null };
-    if (row.sketch_url) return { outcome: 'has-sketch' };
+    const row = recipe as SketchRow;
+    if (row.sketch_url && !options.force) return { outcome: 'has-sketch' };
     if (!row.dish_look?.trim()) return { outcome: 'no-look' };
 
-    if (row.image_url?.trim() && row.cover_shows_dish !== false) {
+    if (!options.force && row.image_url?.trim() && row.cover_shows_dish !== false) {
       if (row.cover_shows_dish === true) return { outcome: 'cover-shows-dish' };
       // A picture from a web page is the site's photo of the dish; only our
       // own uploads can be a page of a book or a handwritten card.
@@ -253,14 +297,15 @@ export async function illustrateRecipe(
       await supabase.from('recipes').update({ cover_shows_dish: shows }).eq('id', recipeId);
       if (shows) return { outcome: 'cover-shows-dish' };
     }
-    // The drawing takes the cover's place on screen; the cover itself must
+    // The drawing may take the cover's place on screen; the cover itself must
     // stay visible in the gallery, where nearly every own photo already is.
-    if (row.image_url?.trim()) await keepCoverInGallery(supabase, { id: row.id, user_id: row.user_id, image_url: row.image_url });
+    if (row.image_url?.trim() && row.image_url !== row.sketch_url) {
+      await keepCoverInGallery(supabase, { id: row.id, user_id: row.user_id, image_url: row.image_url });
+    }
 
-    const url = await drawDish(supabase, { recipeId, dishLook: row.dish_look, model, userId: row.user_id, client: options.client });
-    const { error: saveError } = await supabase.from('recipes').update({ sketch_url: url }).eq('id', recipeId);
-    if (saveError) throw saveError;
-    return { outcome: 'drawn' };
+    const drawing = await drawDish(supabase, { recipeId, dishLook: row.dish_look, model, userId: row.user_id, client: options.client });
+    const { image_url } = await storeDrawing(supabase, row, drawing);
+    return { outcome: 'drawn', sketch_url: drawing.url, image_url };
   } catch (err) {
     captureException(err);
     return { outcome: 'failed', error: err instanceof Error ? err.message : String(err) };

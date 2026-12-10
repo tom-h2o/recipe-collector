@@ -111,7 +111,7 @@ export interface PantryItem {
 }
 
 /** Where a gallery image came from, shown as a badge. */
-export type RecipeImageSource = 'upload' | 'website' | 'stock';
+export type RecipeImageSource = 'upload' | 'website' | 'stock' | 'sketch';
 
 export interface RecipeImage {
   id: string;

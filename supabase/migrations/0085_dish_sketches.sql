@@ -26,6 +26,13 @@ comment on column public.recipes.cover_shows_dish is
 comment on column public.settings.sketch_model is
   'The image model for drawings of dishes, global row only; null: drawing is off.';
 
+-- A drawing is also one of the recipe's pictures, so the person can choose it
+-- as the cover like any photo. recipe_images.source names it. 0046's inline
+-- check is named recipe_images_source_check by Postgres.
+alter table public.recipe_images drop constraint if exists recipe_images_source_check;
+alter table public.recipe_images add constraint recipe_images_source_check
+  check (source in ('upload', 'website', 'stock', 'sketch'));
+
 -- The public page shows the same picture as the app, so it needs both columns.
 -- Same function as 0074 otherwise; a changed return type needs a drop.
 drop function if exists public.get_shared_recipe(uuid);

@@ -8,6 +8,7 @@ const SOURCE_LABEL: Record<RecipeImageSource, string> = {
   upload: msg('Uploaded'),
   website: msg('From website'),
   stock: msg('Stock photo'),
+  sketch: msg('Drawing'),
 };
 
 interface Props {

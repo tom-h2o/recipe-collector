@@ -100,3 +100,55 @@ test('drawing runs until none are left, and a refused drawing is said, the recip
   // The failed recipe is left out of the rest of the run.
   expect(bodies).toEqual([{ limit: 2, skip: [] }, { limit: 2, skip: ['00000000-0000-4000-8000-000000000002'] }]);
 });
+
+async function drawingSwitchedOn(page: Page, on: boolean) {
+  await page.route((url) => url.pathname.endsWith('/rest/v1/settings') && (url.searchParams.get('select') ?? '').includes('sketch_model'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_model: on ? 'gemini-nano-banana-3' : null }) }));
+}
+
+async function openPizza(page: Page) {
+  await page.goto('/');
+  await page.getByText('Classic Margherita Pizza').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Prepare dough.', { exact: false })).toBeVisible();
+  await dialog.getByTitle('More options').click();
+  // The ⋯ menu is drawn outside the dialog (AnchoredMenu, a portal).
+  return { dialog, menu: page.getByRole('menu') };
+}
+
+test('the recipe menu offers no drawing while drawing is off', async ({ page }) => {
+  await installMockBackend(page);
+  await drawingSwitchedOn(page, false);
+  const { menu } = await openPizza(page);
+  await expect(menu.getByRole('button', { name: 'Regenerate tags' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /Draw/ })).toHaveCount(0);
+});
+
+test('"Draw a picture" draws the dish, and the drawing becomes the picture of a recipe without one', async ({ page }) => {
+  await installMockBackend(page);
+  await drawingSwitchedOn(page, true);
+  await page.route('**/storage/v1/object/public/recipe-images/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  const sent: unknown[] = [];
+  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'draw', (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_url: SKETCH, image_url: '' }) });
+  });
+  const { dialog, menu } = await openPizza(page);
+  await menu.getByRole('button', { name: 'Draw a picture' }).click();
+  await expect(page.getByText('Picture drawn. It is with the photos, where you can make it the cover.')).toBeVisible();
+  expect(sent).toEqual([{ recipeId: 'recipe-a' }]);
+  await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
+  await dialog.getByTitle('More options').click();
+  await expect(menu.getByRole('button', { name: 'Draw the picture again' })).toBeVisible();
+});
+
+test('a drawing that fails is said, and the recipe stays as it was', async ({ page }) => {
+  await installMockBackend(page);
+  await drawingSwitchedOn(page, true);
+  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'draw', (route) =>
+    route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The picture could not be drawn. The recipe keeps its picture.' }) }));
+  const { dialog, menu } = await openPizza(page);
+  await menu.getByRole('button', { name: 'Draw a picture' }).click();
+  await expect(page.getByText('The picture could not be drawn. The recipe keeps its picture.')).toBeVisible();
+  await expect(dialog.locator('[data-hero="placeholder"]')).toBeVisible();
+});
