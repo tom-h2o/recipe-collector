@@ -150,7 +150,7 @@ describe('/api/tag', () => {
 
     expect(res.statusCode).toBe(200);
     expect(update).toHaveBeenCalledTimes(2);
-    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1], ask_questions: [] });
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1], ask_questions: [], dish_look: '' });
   });
 
   // Migration 0083: the same call writes questions for "Ask about this recipe".
@@ -200,7 +200,7 @@ describe('/api/tag', () => {
     await handler(REQUEST, res);
 
     expect(res.statusCode).toBe(200);
-    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza' });
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza', dish_look: '' });
   });
 
   it('keeps at most 60 search words', async () => {
@@ -211,7 +211,7 @@ describe('/api/tag', () => {
 
   it('adds search words and questions to an older recipe without touching its tags or the allowance', async () => {
     // The admin's backfill: the owner may have edited the tags since.
-    const { enrich, update, generateJson } = await loadHandler({ tags: ['Breakfast'], search_words: ['eier', 'eggs'], ask_questions: [PIZZA_QUESTION] });
+    const { enrich, update, generateJson } = await loadHandler({ tags: ['Breakfast'], search_words: ['eier', 'eggs'], ask_questions: [PIZZA_QUESTION], dish_look: 'Soft yellow scrambled eggs on a plate.' });
     const rateLimit = await import('./_lib/rateLimit.js');
     const ctx = {
       supabase: { from: () => ({ update }) },
@@ -220,10 +220,11 @@ describe('/api/tag', () => {
       userId: 'admin',
     } as unknown as Parameters<typeof enrich.addSearchWordsAndQuestions>[0];
 
-    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: null, ask_questions: null })).toBe(true);
+    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: null, ask_questions: null, dish_look: null })).toBe(true);
     expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{
       search_keywords: 'eier eggs',
       ask_questions: [{ en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a stone?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } }],
+      dish_look: 'Soft yellow scrambled eggs on a plate.',
     }]);
     expect(rateLimit.checkRateLimit).not.toHaveBeenCalled();
     expect(generateJson.mock.calls[0][3]).toMatchObject({ endpoint: 'search-words' });
@@ -238,8 +239,32 @@ describe('/api/tag', () => {
       userId: 'admin',
     } as unknown as Parameters<typeof enrich.addSearchWordsAndQuestions>[0];
 
-    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: 'eier eggs', ask_questions: null })).toBe(false);
+    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: 'eier eggs', ask_questions: null, dish_look: 'Scrambled eggs.' })).toBe(false);
     // An empty list, so the recipe is not read again on the next run.
     expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ ask_questions: [] }]);
+  });
+
+  // Migration 0084: the same call describes how the dish looks, for its drawing.
+  it('stores how the dish looks on one line', async () => {
+    const { handler, update } = await loadHandler({ tags: ['Baking'], search_words: [], ask_questions: [], dish_look: '  Triangular shortbread pastries\n topped with hazelnuts. ' });
+    await handler(REQUEST, createResponse());
+    expect((update.mock.calls[0] as unknown[])[0]).toMatchObject({ dish_look: 'Triangular shortbread pastries topped with hazelnuts.' });
+  });
+
+  it('drops a description too long to draw from rather than cutting it', async () => {
+    const { enrich } = await loadHandler(null);
+    expect(enrich.cleanDishLook('x'.repeat(401))).toBe('');
+    expect(enrich.cleanDishLook('A bowl of soup.')).toBe('A bowl of soup.');
+  });
+
+  it('stores tags, words and questions without the look until migration 0084 has run', async () => {
+    const { handler, update } = await loadHandler(
+      { tags: ['Italian'], search_words: ['pizza'], ask_questions: [], dish_look: 'A round pizza.' },
+      [{ code: 'PGRST204', message: "Could not find the 'dish_look' column of 'recipes' in the schema cache" }],
+    );
+    const res = createResponse();
+    await handler(REQUEST, res);
+    expect(res.statusCode).toBe(200);
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza', ask_questions: [] });
   });
 });

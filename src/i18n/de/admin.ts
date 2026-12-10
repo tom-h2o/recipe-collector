@@ -524,8 +524,8 @@ const admin: Record<string, string> = {
   'Your recipes stay in the language they were written in; translating a recipe works as before.':
     'Deine Rezepte bleiben in der Sprache, in der sie geschrieben wurden; ein Rezept übersetzen kannst du wie bisher.',
   'Search words and questions for existing recipes': 'Suchwörter und Fragen für vorhandene Rezepte',
-  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, and three questions that fit the dish for “Ask about this recipe”. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
-    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, und drei passende Fragen für „Frag zu diesem Rezept“. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
+  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and a sentence on how the dish looks, for a drawn picture later. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
+    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, drei passende Fragen für „Frag zu diesem Rezept“ und einen Satz dazu, wie das Gericht aussieht, für eine spätere Zeichnung. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
   'Add search words and questions': 'Suchwörter und Fragen ergänzen',
   'Stop': 'Stopp',
   'Working…': 'Läuft…',
@@ -654,6 +654,12 @@ const admin: Record<string, string> = {
   'Changing the servings of a recipe.': 'Wenn die Portionen eines Rezepts geändert werden.',
   'Making the list from the meals ticked on the shopping page, with the pantry.': 'Die Liste aus den auf der Einkaufsseite angehakten Gerichten, mit dem Vorrat.',
   'The ingredients a person typed and up to 30 of their recipes.': 'Die eingegebenen Zutaten und bis zu 30 der eigenen Rezepte.',
+  'Drawing of a dish': 'Zeichnung eines Gerichts',
+  'How the dish looks': 'So sieht das Gericht aus',
+  'Copy drawing prompt': 'Zeichen-Prompt kopieren',
+  'Not written yet: Admin → System → Add search words and questions adds it.': 'Noch nicht geschrieben: Admin → System → Suchwörter und Fragen ergänzen holt das nach.',
+  'The AI gave no description for this recipe.': 'Die KI hat für dieses Rezept keine Beschreibung geliefert.',
+  'Not sent yet. A drawn picture for a recipe without a photo, from how the dish looks; copy it from a recipe in Admin → Recipes to try it in an image model.': 'Wird noch nicht gesendet. Eine Zeichnung für ein Rezept ohne Foto, nach dem Aussehen des Gerichts; aus einem Rezept unter Admin → Rezepte kopieren, um sie in einem Bildmodell auszuprobieren.',
   'JSON repair': 'JSON-Reparatur',
   'Only when an answer is not valid JSON: sent once more, to the model that gave it.': 'Nur wenn eine Antwort kein gültiges JSON ist: noch einmal geschickt, an das Modell, das sie gab.',
   'System check (Gemini)': 'Systemprüfung (Gemini)',

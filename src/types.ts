@@ -55,6 +55,12 @@ export interface Recipe {
    * null: not written yet. Read only through `askQuestionsFor()`.
    */
   ask_questions?: unknown;
+  /**
+   * How the finished dish looks, in English, written by the AI when it is
+   * tagged (migration 0084): the subject of its drawn picture
+   * (`sketchPrompt()` in shared/sketchPrompt.ts). null: not written yet.
+   */
+  dish_look?: string | null;
 }
 
 export interface RecipeTranslation {

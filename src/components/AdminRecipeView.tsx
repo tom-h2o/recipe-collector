@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
-import { Pencil, RefreshCw, Loader2, ShieldCheck, Users, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Check, Copy, Pencil, RefreshCw, Loader2, ShieldCheck, Users, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
 import type { Recipe } from '@/types';
+import { sketchPrompt } from '../../shared/sketchPrompt';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import {
@@ -160,6 +161,8 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                     )}
                   </div>
                 </div>
+
+                <DishLook look={recipe.dish_look} />
               </>
             ) : (
               <div role="status" className="flex items-center justify-center py-16 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
@@ -171,5 +174,45 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
         {nestedDialogs}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * How the dish looks (migration 0084) and the drawing prompt made from it,
+ * with Copy: while the drawing style is being chosen, the admin tries the
+ * prompt in an image model by hand. Nothing in the app draws yet.
+ */
+function DishLook({ look }: { look: string | null | undefined }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const text = look?.trim() ?? '';
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(sketchPrompt(text));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard refused: the description is on screen to select.
+    }
+  };
+
+  return (
+    <section aria-label={t('How the dish looks')} className="pt-2">
+      <p className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground mb-3">{t('How the dish looks')}</p>
+      {text ? (
+        <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+          <p className="flex-1 font-serif italic text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{text}</p>
+          <button type="button" onClick={copy} className={`${ACTION} self-start shrink-0`}>
+            {copied ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
+            {copied ? t('Copied') : t('Copy drawing prompt')}
+          </button>
+        </div>
+      ) : (
+        <p className="text-xs font-sans text-sk-outline dark:text-muted-foreground">
+          {look == null ? t('Not written yet: Admin → System → Add search words and questions adds it.') : t('The AI gave no description for this recipe.')}
+        </p>
+      )}
+    </section>
   );
 }

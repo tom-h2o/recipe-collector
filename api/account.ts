@@ -13,8 +13,8 @@ import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type Usag
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
 import { addSearchWordsAndQuestions } from './_lib/enrich.js';
 
-/** A recipe the backfill still has to read: no search words (0080) or no questions (0083). */
-const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null';
+/** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
+const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null';
 import { promptCatalog } from './_lib/promptCatalog.js';
 
 const MAX_PAGE_SIZE = 100;
@@ -640,7 +640,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const before = await missing();
       if (before.error) {
         // The minutes after a deploy, before the migration job has run.
-        if (before.error.code === '42703' || /search_keywords|ask_questions/.test(before.error.message ?? '')) {
+        if (before.error.code === '42703' || /search_keywords|ask_questions|dish_look/.test(before.error.message ?? '')) {
           return res.status(503).json({ error: 'Search words and questions need the latest database migration. Try again in a few minutes.' });
         }
         throw before.error;
@@ -649,7 +649,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({ done: 0, failed: [], remaining: before.count ?? 0 });
       }
 
-      let rows = supabase.from('recipes').select('id, title, description, ingredients, instructions, search_keywords, ask_questions').or(MISSING_READING);
+      let rows = supabase.from('recipes').select('id, title, description, ingredients, instructions, search_keywords, ask_questions, dish_look').or(MISSING_READING);
       if (parsed.data.skip.length) rows = rows.not('id', 'in', `(${parsed.data.skip.join(',')})`);
       const { data: batch, error: batchError } = await rows.order('created_at', { ascending: true }).limit(parsed.data.limit);
       if (batchError) throw batchError;

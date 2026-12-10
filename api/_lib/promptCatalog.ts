@@ -4,6 +4,7 @@ import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
 import { buildAskPrompt } from './askRecipe.js';
 import { CLAUDE_PROBE_PROMPT, PROBE_PROMPT } from './systemCheck.js';
+import { sketchPrompt } from '../../shared/sketchPrompt.js';
 import { modelFor, thinkingFor, type AiTask, type Settings } from './supabase.js';
 
 /**
@@ -114,6 +115,8 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
       runs: [run('suggest')],
       text: suggestPrompt([slot('the ingredients the person typed')], slot('up to 30 recipes, one per line: ID | Title | Ingredients')),
     },
+    // Not sent yet: the drawn picture of a dish, while its style is chosen.
+    { id: 'sketch', endpoints: [], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged')) },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },
     { id: 'probe-claude', endpoints: ['health-check'], runs: [], text: CLAUDE_PROBE_PROMPT },

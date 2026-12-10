@@ -54,6 +54,10 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     title: msg('What can I cook?'),
     when: msg('The ingredients a person typed and up to 30 of their recipes.'),
   },
+  sketch: {
+    title: msg('Drawing of a dish'),
+    when: msg('Not sent yet. A drawn picture for a recipe without a photo, from how the dish looks; copy it from a recipe in Admin → Recipes to try it in an image model.'),
+  },
   repair: {
     title: msg('JSON repair'),
     when: msg('Only when an answer is not valid JSON: sent once more, to the model that gave it.'),

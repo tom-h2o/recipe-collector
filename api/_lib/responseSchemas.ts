@@ -112,9 +112,11 @@ export const tagResponseSchema: Schema = {
         propertyOrdering: ['label_en', 'question_en', 'label_de', 'question_de'],
       },
     },
+    // How the dish looks, for its drawn picture (migration 0084).
+    dish_look: { type: Type.STRING },
   },
-  required: ['tags', 'search_words', 'ask_questions'],
-  propertyOrdering: ['tags', 'search_words', 'ask_questions'],
+  required: ['tags', 'search_words', 'ask_questions', 'dish_look'],
+  propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look'],
 };
 
 export const nutritionResponseSchema: Schema = {

@@ -166,7 +166,11 @@ export const tagResultSchema = z.object({
     label_de: z.string().default(''),
     question_de: z.string().default(''),
   })).default([]),
+  dish_look: z.string().default(''),
 });
+
+/** How long the description of a dish's look may be (migration 0084); a longer one is dropped, not cut. */
+export const MAX_DISH_LOOK = 400;
 
 /** How many questions are kept per recipe, and how long each part may be (migration 0083). */
 export const MAX_ASK_QUESTIONS = 3;

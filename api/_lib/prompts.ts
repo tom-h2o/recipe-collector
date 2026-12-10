@@ -111,7 +111,12 @@ Also write "ask_questions": three questions a home cook would really ask about T
 - Never ask what the recipe already answers, and never offer to make it vegetarian or vegan if it already is.
 - Each in English and in German (German addresses the cook with "du"). "label" is a short chip text of 2 to 4 words, at most 30 characters, usually a question (e.g. "No pizza stone?" / "Kein Pizzastein?"); "question" is the full question, one sentence, at most 140 characters.
 
-Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"], "ask_questions": [{"label_en": "No fresh basil?", "question_en": "What can I use instead of fresh basil?", "label_de": "Kein frisches Basilikum?", "question_de": "Was kann ich statt frischem Basilikum nehmen?"}]}`;
+Also write "dish_look": what the finished dish looks like as it is served, for someone who will draw it and has never heard of it.
+- One or two plain English sentences, at most 300 characters, whatever language the recipe is written in.
+- Describe, do not just name: the shape, the main things you can see and how it is served (a slice on a plate, a bowl, a tray, a glass). A regional or unusual dish gets its look spelled out, e.g. "Triangular shortbread pastries topped with a thick layer of caramelised hazelnuts, two corners of each dipped in dark chocolate."
+- Only the food and what it is served in or on: no people, hands, table setting, background or text.
+
+Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"], "ask_questions": [{"label_en": "No fresh basil?", "question_en": "What can I use instead of fresh basil?", "label_de": "Kein frisches Basilikum?", "question_de": "Was kann ich statt frischem Basilikum nehmen?"}], "dish_look": "A shallow bowl of spaghetti in a bright tomato sauce, a few torn basil leaves on top."}`;
 
 // ─── Nutrition ────────────────────────────────────────────────────────────────
 
