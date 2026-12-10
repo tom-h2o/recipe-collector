@@ -1,0 +1,268 @@
+import { randomUUID } from 'node:crypto';
+import type { GoogleGenAI, Part } from '@google/genai';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { callWithRetry, generateFromParts, getGeminiClient, insertGeminiLog } from './gemini.js';
+import { GLOBAL_SETTINGS_ID, getSettings, modelFor, resolveApiKey } from './supabase.js';
+import { coverCheckPrompt } from './prompts.js';
+import { coverCheckResponseSchema } from './responseSchemas.js';
+import { coverCheckResultSchema } from './schemas.js';
+import { sniffImageType } from './imageBytes.js';
+import { captureException } from './sentry.js';
+import { sketchPrompt } from '../../shared/sketchPrompt.js';
+import { isSketchModel } from '../../shared/sketchModels.js';
+import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
+
+/**
+ * Drawings of dishes (migration 0085). Prepared before any image model runs:
+ * nothing here calls one until the admin chooses a model in Admin → System
+ * (settings.sketch_model on the global row), and image output has no free
+ * allowance, so the Gemini key needs billing first.
+ *
+ * A recipe gets a drawing when it has a description of how the dish looks
+ * (dish_look, 0084) and no photo of the dish: no picture at all, or its own
+ * photo turned out to be a cookbook page or a handwritten card. A picture
+ * from a web page is taken to show the dish without asking. Each recipe is
+ * looked at once (cover_shows_dish is stored) and drawn once (sketch_url).
+ *
+ * Neither call takes from the person's daily allowance: each happens at most
+ * once per recipe, and the admin turns it on knowing it is paid. Both leave a
+ * gemini_logs row (endpoints `cover-check` and `sketch`).
+ */
+
+const BUCKET = 'recipe-images';
+const MAX_COVER_BYTES = 8 * 1024 * 1024;
+const COVER_TIMEOUT_MS = 15_000;
+/** Within the function's time; a drawing has taken 10–30 s in Google's examples. */
+const DRAW_DEADLINE_MS = 120_000;
+
+/** The image model the admin chose, or null: drawing is off. */
+export async function readSketchModel(supabase: SupabaseClient): Promise<string | null> {
+  try {
+    const { data } = await supabase.from('settings').select('sketch_model').eq('id', GLOBAL_SETTINGS_ID).single();
+    const id = (data as { sketch_model?: unknown } | null)?.sketch_model;
+    return isSketchModel(id) ? id : null;
+  } catch {
+    // The column is missing in the minutes before the migration job: off.
+    return null;
+  }
+}
+
+/** Sets or clears the image model. Service key only, like the other models. */
+export async function saveSketchModel(supabase: SupabaseClient, model: string | null): Promise<void> {
+  const { error } = await supabase.from('settings').update({ sketch_model: model }).eq('id', GLOBAL_SETTINGS_ID);
+  if (error) throw error;
+}
+
+export class SketchError extends Error {}
+
+/** The first picture in an image model's answer, or why there is none. */
+export function pictureFromAnswer(answer: {
+  candidates?: { content?: { parts?: Part[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+}): { bytes: Uint8Array; mimeType: string } {
+  if (answer.promptFeedback?.blockReason) throw new SketchError(`The image model refused the prompt (${answer.promptFeedback.blockReason}).`);
+  const candidate = answer.candidates?.[0];
+  for (const part of candidate?.content?.parts ?? []) {
+    const data = part.inlineData?.data;
+    const mimeType = part.inlineData?.mimeType ?? '';
+    if (data && mimeType.startsWith('image/')) return { bytes: new Uint8Array(Buffer.from(data, 'base64')), mimeType };
+  }
+  throw new SketchError(`The image model answered without a picture${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
+}
+
+function extensionFor(mimeType: string): string {
+  if (mimeType === 'image/jpeg') return 'jpg';
+  if (mimeType === 'image/webp') return 'webp';
+  return 'png';
+}
+
+/**
+ * Draws one dish and stores the picture; returns its public address. Does not
+ * write the recipe row: the caller does, so a test can draw without one.
+ */
+export async function drawDish(
+  supabase: SupabaseClient,
+  input: { recipeId: string; dishLook: string; model: string; userId?: string | null; client?: GoogleGenAI },
+): Promise<string> {
+  const prompt = sketchPrompt(input.dishLook);
+  const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
+  const startedAt = Date.now();
+  let attempts = 0;
+  let modelVersion: string | undefined;
+  let output: string | null = null;
+  let errorMessage: string | null = null;
+  try {
+    const { value } = await callWithRetry(
+      () => client.models.generateContent({
+        model: input.model,
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3', imageSize: '1K' } },
+      }),
+      { deadlineMs: DRAW_DEADLINE_MS, onAttempt: () => { attempts += 1; } },
+    );
+    modelVersion = value.modelVersion;
+    const picture = pictureFromAnswer(value);
+    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
+
+    const path = `sketches/${input.recipeId}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
+    const { error } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
+    if (error) throw new SketchError(`The drawing could not be stored: ${error.message}`);
+    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  } catch (err) {
+    errorMessage = err instanceof Error ? err.message : String(err);
+    throw err;
+  } finally {
+    await insertGeminiLog(supabase, {
+      endpoint: 'sketch',
+      model: input.model,
+      model_version: modelVersion ?? null,
+      attempts: Math.max(attempts, 1),
+      status: errorMessage ? 'error' : 'success',
+      latency_ms: Date.now() - startedAt,
+      input: prompt,
+      output,
+      input_preview: prompt.substring(0, 300),
+      output_preview: output,
+      error_message: errorMessage,
+      recipe_id: input.recipeId,
+      user_id: input.userId ?? null,
+    });
+  }
+}
+
+/** Whether a picture shows the finished dish, as a vision model sees it. */
+export async function coverShowsDish(
+  supabase: SupabaseClient,
+  input: { recipeId: string; imageUrl: string; model: string; userId?: string | null; client?: GoogleGenAI },
+): Promise<boolean> {
+  const prompt = coverCheckPrompt();
+  const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
+  const progress = { attempts: 0, model: input.model };
+  const startedAt = Date.now();
+  let modelVersion: string | undefined;
+  let output: string | null = null;
+  let errorMessage: string | null = null;
+  try {
+    const response = await fetch(input.imageUrl, { signal: AbortSignal.timeout(COVER_TIMEOUT_MS) });
+    if (!response.ok) throw new SketchError(`The cover could not be fetched (${response.status}).`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > MAX_COVER_BYTES) throw new SketchError('The cover is too large to look at.');
+    const mimeType = sniffImageType(bytes);
+    if (!mimeType || mimeType === 'image/heic') throw new SketchError('The cover is not a picture the model can read.');
+
+    const answer = await generateFromParts(
+      client,
+      input.model,
+      [{ text: prompt }, { inlineData: { mimeType, data: Buffer.from(bytes).toString('base64') } }],
+      { responseSchema: coverCheckResponseSchema },
+      progress,
+    );
+    modelVersion = answer.modelVersion;
+    output = answer.text ?? null;
+    return coverCheckResultSchema.parse(JSON.parse(answer.text ?? '')).shows_dish;
+  } catch (err) {
+    errorMessage = err instanceof Error ? err.message : String(err);
+    throw err;
+  } finally {
+    await insertGeminiLog(supabase, {
+      endpoint: 'cover-check',
+      model: progress.model,
+      model_version: modelVersion ?? null,
+      attempts: Math.max(progress.attempts, 1),
+      status: errorMessage ? 'error' : 'success',
+      latency_ms: Date.now() - startedAt,
+      input: prompt,
+      output,
+      input_preview: prompt.substring(0, 300),
+      output_preview: output?.substring(0, 300) ?? null,
+      error_message: errorMessage,
+      recipe_id: input.recipeId,
+      user_id: input.userId ?? null,
+    });
+  }
+}
+
+const PHOTO_PATH_MARKER = '/storage/v1/object/public/recipe-images/';
+
+/** Adds the cover to the recipe's gallery if it is not there yet. */
+export async function keepCoverInGallery(
+  supabase: SupabaseClient,
+  recipe: { id: string; user_id: string | null; image_url: string },
+): Promise<void> {
+  const { data, error } = await supabase.from('recipe_images').select('id').eq('recipe_id', recipe.id).eq('url', recipe.image_url).limit(1);
+  if (error) throw error;
+  if (data?.length) return;
+  const path = recipe.image_url.split(PHOTO_PATH_MARKER)[1]?.split('?')[0];
+  const { error: insertError } = await supabase.from('recipe_images').insert({
+    recipe_id: recipe.id,
+    user_id: recipe.user_id,
+    url: recipe.image_url,
+    storage_path: path ? decodeURIComponent(path) : null,
+    source: 'upload',
+    sort_order: 0,
+  });
+  if (insertError) throw insertError;
+}
+
+export type IllustrateOutcome =
+  | 'drawn'
+  | 'off'
+  | 'missing'
+  | 'has-sketch'
+  | 'no-look'
+  | 'cover-shows-dish'
+  | 'failed';
+
+/** The recipe columns a drawing depends on. */
+export const SKETCH_COLUMNS = 'id, user_id, image_url, cover_shows_dish, sketch_url, dish_look';
+
+/**
+ * Gives a recipe a drawing if it needs one and drawing is on. Never throws:
+ * it runs after a save (in the background) and in the admin's batch, and a
+ * failure there must not undo anything. `model` skips reading the setting.
+ */
+export async function illustrateRecipe(
+  supabase: SupabaseClient,
+  recipeId: string,
+  options: { model?: string | null; client?: GoogleGenAI } = {},
+): Promise<{ outcome: IllustrateOutcome; error?: string }> {
+  try {
+    const model = options.model === undefined ? await readSketchModel(supabase) : options.model;
+    if (!model) return { outcome: 'off' };
+
+    const { data: recipe, error } = await supabase.from('recipes').select(SKETCH_COLUMNS).eq('id', recipeId).maybeSingle();
+    if (error) throw error;
+    if (!recipe) return { outcome: 'missing' };
+    const row = recipe as { id: string; user_id: string | null; image_url: string | null; cover_shows_dish: boolean | null; sketch_url: string | null; dish_look: string | null };
+    if (row.sketch_url) return { outcome: 'has-sketch' };
+    if (!row.dish_look?.trim()) return { outcome: 'no-look' };
+
+    if (row.image_url?.trim() && row.cover_shows_dish !== false) {
+      if (row.cover_shows_dish === true) return { outcome: 'cover-shows-dish' };
+      // A picture from a web page is the site's photo of the dish; only our
+      // own uploads can be a page of a book or a handwritten card.
+      const shows = isOwnPhotoUrl(row.image_url, process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL)
+        ? await coverShowsDish(supabase, {
+          recipeId,
+          imageUrl: row.image_url,
+          model: modelFor(await getSettings(supabase), 'tag'),
+          userId: row.user_id,
+          client: options.client,
+        })
+        : true;
+      await supabase.from('recipes').update({ cover_shows_dish: shows }).eq('id', recipeId);
+      if (shows) return { outcome: 'cover-shows-dish' };
+    }
+    // The drawing takes the cover's place on screen; the cover itself must
+    // stay visible in the gallery, where nearly every own photo already is.
+    if (row.image_url?.trim()) await keepCoverInGallery(supabase, { id: row.id, user_id: row.user_id, image_url: row.image_url });
+
+    const url = await drawDish(supabase, { recipeId, dishLook: row.dish_look, model, userId: row.user_id, client: options.client });
+    const { error: saveError } = await supabase.from('recipes').update({ sketch_url: url }).eq('id', recipeId);
+    if (saveError) throw saveError;
+    return { outcome: 'drawn' };
+  } catch (err) {
+    captureException(err);
+    return { outcome: 'failed', error: err instanceof Error ? err.message : String(err) };
+  }
+}

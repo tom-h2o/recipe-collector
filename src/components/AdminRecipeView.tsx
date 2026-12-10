@@ -7,6 +7,7 @@ import type { Recipe } from '@/types';
 import { sketchPrompt } from '../../shared/sketchPrompt';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
+import { recipePicture } from '../../shared/recipePicture';
 import {
   IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SectionRule, SourceLink, StepList,
 } from '@/components/recipe/RecipeParts';
@@ -73,7 +74,7 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
         </button>
 
         <div className="overflow-y-auto max-h-[var(--dialog-max-h)]">
-          <RecipeHero imageUrl={recipe?.image_url ?? imageUrl} title={recipe?.title ?? title} />
+          <RecipeHero imageUrl={(recipe ? recipePicture(recipe)?.url : null) ?? imageUrl} title={recipe?.title ?? title} />
 
           <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
             <DialogHeader className="text-left space-y-3">

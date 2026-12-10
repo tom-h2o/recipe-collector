@@ -54,9 +54,13 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     title: msg('What can I cook?'),
     when: msg('The ingredients a person typed and up to 30 of their recipes.'),
   },
+  'cover-check': {
+    title: msg('Does the cover show the dish?'),
+    when: msg('Before a drawing is made: sent with a recipe\'s own photo, which may be a cookbook page or a handwritten card.'),
+  },
   sketch: {
     title: msg('Drawing of a dish'),
-    when: msg('Not sent yet. A drawn picture for a recipe without a photo, from how the dish looks; copy it from a recipe in Admin → Recipes to try it in an image model.'),
+    when: msg('Only when the admin has chosen an image model in Admin → System: for a recipe without a photo of the dish, from how the dish looks.'),
   },
   repair: {
     title: msg('JSON repair'),

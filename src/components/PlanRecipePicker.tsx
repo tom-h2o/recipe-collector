@@ -5,6 +5,7 @@ import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { pickerSections, type PickerRecipe } from '@/lib/pickerRecipes';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { RecipeTranslation } from '@/types';
+import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
   /** The slot being filled, or null while closed. */
@@ -50,8 +51,8 @@ export function PlanRecipePicker({ slot, translationsCache, onPick, onClose }: P
         onClick={() => { setSearch(''); onPick(r.id); }}
         className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-sk-primary-fixed/30 dark:hover:bg-primary/10 transition-colors text-left"
       >
-        {r.image_url ? (
-          <img src={r.image_url} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0 bg-sk-surface-low" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+        {recipePicture(r) ? (
+          <img src={recipePicture(r)!.url} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0 bg-sk-surface-low" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
         ) : (
           <div aria-hidden="true" className="w-10 h-10 rounded-lg shrink-0 bg-sk-primary-fixed dark:bg-primary/15 flex items-center justify-center text-base font-serif font-bold text-sk-primary dark:text-primary">
             {titleOf(r)[0]?.toUpperCase()}

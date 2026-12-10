@@ -263,6 +263,10 @@ export const askResultSchema = z.object({
   answer: z.string().trim().min(1).max(MAX_ANSWER * 2),
 });
 
+export const coverCheckResultSchema = z.object({
+  shows_dish: z.boolean(),
+});
+
 export const findImageSchema = z.object({
   title: z.string().min(1, 'title is required').max(MAX_TITLE),
   description: z.string().max(MAX_DESCRIPTION).optional(),

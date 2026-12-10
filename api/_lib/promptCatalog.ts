@@ -1,4 +1,4 @@
-import { NUTRITION_TEMPLATE, TAG_TEMPLATE, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
+import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
 import { pdfPrompt, photoPrompt, textPrompt } from './photoExtraction.js';
 import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
@@ -115,8 +115,10 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
       runs: [run('suggest')],
       text: suggestPrompt([slot('the ingredients the person typed')], slot('up to 30 recipes, one per line: ID | Title | Ingredients')),
     },
-    // Not sent yet: the drawn picture of a dish, while its style is chosen.
-    { id: 'sketch', endpoints: [], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged')) },
+    // Sent with the cover picture, before a drawing is made (migration 0085).
+    { id: 'cover-check', endpoints: ['cover-check'], runs: [run('tag')], text: coverCheckPrompt() },
+    // Sent to the image model the admin chose in Admin → System; none by default.
+    { id: 'sketch', endpoints: ['sketch'], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged')) },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },
     { id: 'probe-claude', endpoints: ['health-check'], runs: [], text: CLAUDE_PROBE_PROMPT },

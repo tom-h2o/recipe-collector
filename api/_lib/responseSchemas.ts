@@ -194,3 +194,13 @@ export const askResponseSchema: Schema = {
   required: ['answer'],
   propertyOrdering: ['answer'],
 };
+
+/** Whether a recipe's cover shows the dish (migration 0085). */
+export const coverCheckResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    shows_dish: { type: Type.BOOLEAN },
+  },
+  required: ['shows_dish'],
+  propertyOrdering: ['shows_dish'],
+};

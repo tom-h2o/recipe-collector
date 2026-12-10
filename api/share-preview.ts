@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getServerSupabase } from './_lib/supabase.js';
+import { recipePicture } from '../shared/recipePicture.js';
 
 /**
  * Link previews for public share links.
@@ -36,6 +37,8 @@ export interface PreviewRecipe {
   title: string;
   description: string | null;
   image_url: string | null;
+  sketch_url?: string | null;
+  cover_shows_dish?: boolean | null;
   servings: number | null;
   prep_time_mins: number | null;
   cook_time_mins: number | null;
@@ -62,7 +65,9 @@ export function buildPreviewHtml(recipe: PreviewRecipe, canonicalUrl: string, ap
     truncate(parts.join(' ') || `A recipe shared from ${appName}.`),
   );
   const url = escapeAttribute(canonicalUrl);
-  const image = recipe.image_url ? escapeAttribute(recipe.image_url) : '';
+  // The picture the page shows: a drawing in place of a handwritten card (0085).
+  const picture = recipePicture(recipe)?.url;
+  const image = picture ? escapeAttribute(picture) : '';
 
   return `<!doctype html>
 <html lang="en">

@@ -4,6 +4,7 @@ import { Star, Users, Loader2, Clock, ExternalLink, Share2 } from 'lucide-react'
 import { parseIngredients } from '@/lib/recipeUtils';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { Recipe } from '@/types';
+import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
   recipe: Recipe;
@@ -24,7 +25,8 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
   const t = useT();
   const [imgError, setImgError] = useState(false);
   const totalTime = (recipe.prep_time_mins ?? 0) + (recipe.cook_time_mins ?? 0);
-  const hasPicture = Boolean(recipe.image_url) && !imgError;
+  const picture = imgError ? null : recipePicture(recipe);
+  const hasPicture = Boolean(picture);
 
   return (
     <div
@@ -39,12 +41,12 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
         keep 4:3, so a row's titles line up whether or not each has a photo.
       */}
       <div
-        data-card-picture={hasPicture ? 'photo' : 'placeholder'}
+        data-card-picture={picture?.kind ?? 'placeholder'}
         className={`${hasPicture ? 'aspect-[4/3]' : 'aspect-[3/1] sm:aspect-[4/3]'} w-full overflow-hidden bg-sk-surface-low dark:bg-muted relative rounded-xl`}
       >
         {hasPicture ? (
           <img
-            src={recipe.image_url}
+            src={picture!.url}
             loading="lazy"
             decoding="async"
             alt={recipe.title}

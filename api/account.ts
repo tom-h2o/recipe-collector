@@ -14,6 +14,12 @@ import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
 import { addSearchWordsAndQuestions } from './_lib/enrich.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
+import { illustrateRecipe, readSketchModel, saveSketchModel } from './_lib/sketch.js';
+import { isSketchModel } from '../shared/sketchModels.js';
+
+/** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
+const SKETCH_WAITING = 'image_url.is.null,cover_shows_dish.is.null,cover_shows_dish.is.false';
+
 const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null';
 import { promptCatalog } from './_lib/promptCatalog.js';
 
@@ -44,6 +50,17 @@ export /** The search-words backfill: how many recipes this request reads, and w
 const searchWordsSchema = z.object({
   limit: z.number().int().min(0).max(5).default(3),
   // Recipes that failed earlier in this run, so one bad recipe cannot stall it.
+  skip: z.array(z.string().uuid()).max(200).default([]),
+});
+
+/** The drawings card (migration 0085): the image model, or null to stop drawing. */
+const sketchModelSchema = z.object({
+  model: z.string().nullable().refine((id) => id === null || isSketchModel(id), { message: 'Not an image model this app offers' }),
+}).strict();
+
+/** The drawings backfill: how many recipes this request looks at, and which to leave out. */
+const sketchesSchema = z.object({
+  limit: z.number().int().min(0).max(3).default(2),
   skip: z.array(z.string().uuid()).max(200).default([]),
 });
 
@@ -160,18 +177,23 @@ function failIf(what: string, result: { error: { message?: string } | null }) {
  * from them, or one a linked account adopted.
  */
 async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Promise<string[]> {
-  const [gallery, covers] = await Promise.all([
+  const [gallery, covers, sketches] = await Promise.all([
     supabase.from('recipe_images').select('storage_path').eq('user_id', userId).not('storage_path', 'is', null),
     supabase.from('recipes').select('image_url').eq('user_id', userId).like('image_url', `%${PHOTO_PATH_MARKER}%`),
+    // Drawings of dishes (0085). A shared copy of a recipe shows the same file.
+    supabase.from('recipes').select('sketch_url').eq('user_id', userId).like('sketch_url', `%${PHOTO_PATH_MARKER}%`),
   ]);
   if (gallery.error) throw gallery.error;
   if (covers.error) throw covers.error;
   const paths = new Set<string>();
-  for (const row of gallery.data ?? []) if (row.storage_path) paths.add(row.storage_path as string);
-  for (const row of covers.data ?? []) {
-    const path = String(row.image_url ?? '').split(PHOTO_PATH_MARKER)[1]?.split('?')[0];
+  const pathOf = (url: unknown) => {
+    const path = String(url ?? '').split(PHOTO_PATH_MARKER)[1]?.split('?')[0];
     if (path) paths.add(decodeURIComponent(path));
-  }
+  };
+  for (const row of gallery.data ?? []) if (row.storage_path) paths.add(row.storage_path as string);
+  for (const row of covers.data ?? []) pathOf(row.image_url);
+  // Missing in the minutes before the migration job: no drawings yet then.
+  if (!sketches.error) for (const row of sketches.data ?? []) pathOf(row.sketch_url);
   if (paths.size === 0) return [];
 
   const shared = new Set<string>();
@@ -189,6 +211,13 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
     for (const row of data ?? []) {
       const path = byUrl.get(row.image_url as string);
       if (path) shared.add(path);
+    }
+    const drawn = await supabase.from('recipes').select('sketch_url').in('sketch_url', group).neq('user_id', userId);
+    if (!drawn.error) {
+      for (const row of drawn.data ?? []) {
+        const path = byUrl.get(row.sketch_url as string);
+        if (path) shared.add(path);
+      }
     }
   }
   return [...paths].filter((p) => !shared.has(p));
@@ -375,7 +404,7 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
 async function getRecipesPage(supabase: SupabaseClient, page: number, pageSize: number, search: string | undefined, ownerId: string | undefined) {
   let query = supabase
     .from('recipes')
-    .select('id, title, description, image_url, tags, created_at, user_id, is_favourite, servings, prep_time_mins, cook_time_mins', { count: 'exact' })
+    .select('id, title, description, image_url, sketch_url, cover_shows_dish, tags, created_at, user_id, is_favourite, servings, prep_time_mins, cook_time_mins', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range(page * pageSize, page * pageSize + pageSize - 1);
   if (search) query = query.ilike('title', `%${search}%`);
@@ -440,6 +469,62 @@ async function getLogsPage(supabase: SupabaseClient, page: number, pageSize: num
   const logs = rows.map((l) => ({ ...l, user_email: l.user_id ? (emailMap[l.user_id] ?? null) : null }));
 
   return { logs, total: count ?? 0 };
+}
+
+/**
+ * The drawings backfill (migration 0085). Recipes that may need a drawing:
+ * none yet, a description of the dish, and a cover that is missing, not looked
+ * at, or not the dish. Each request takes a few (illustrateRecipe: the cover
+ * check where needed, then the drawing; neither from anyone's allowance) and
+ * says how many are left. `limit: 0` only counts, and says which model is set.
+ */
+async function sketchesRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
+  await assertAdmin(auth);
+  const parsed = sketchesSchema.safeParse(input ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
+  const supabase = getServerSupabase();
+  const skip = parsed.data.skip.length ? `(${parsed.data.skip.join(',')})` : null;
+  const count = () => {
+    const q = supabase.from('recipes').select('id', { count: 'exact', head: true })
+      .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
+    return skip ? q.not('id', 'in', skip) : q;
+  };
+  const [model, before, drawn] = await Promise.all([
+    readSketchModel(supabase),
+    count(),
+    supabase.from('recipes').select('id', { count: 'exact', head: true }).not('sketch_url', 'is', null),
+  ]);
+  if (before.error) {
+    if (before.error.code === '42703' || /sketch_url|cover_shows_dish|dish_look/.test(before.error.message ?? '')) {
+      return res.status(503).json({ error: 'Drawings need the latest database migration. Try again in a few minutes.' });
+    }
+    throw before.error;
+  }
+  const summary = { model, drawn: drawn.count ?? 0 };
+  if (parsed.data.limit === 0 || (before.count ?? 0) === 0) {
+    return res.status(200).json({ ...summary, results: [], remaining: before.count ?? 0 });
+  }
+  if (!model) return res.status(409).json({ error: 'Drawing is off: choose an image model first.' });
+
+  let rows = supabase.from('recipes').select('id, title')
+    .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
+  if (skip) rows = rows.not('id', 'in', skip);
+  const { data: batch, error: batchError } = await rows.order('created_at', { ascending: true }).limit(parsed.data.limit);
+  if (batchError) throw batchError;
+  const results = await Promise.all((batch ?? []).map(async (r) => ({
+    id: r.id as string,
+    title: r.title as string,
+    ...await illustrateRecipe(supabase, r.id as string, { model }),
+  })));
+  const after = await count();
+  if (after.error) throw after.error;
+  const failed = results.filter((r) => r.outcome === 'failed').length;
+  return res.status(200).json({
+    ...summary,
+    drawn: summary.drawn + results.filter((r) => r.outcome === 'drawn').length,
+    results,
+    remaining: Math.max(0, (after.count ?? 0) - failed),
+  });
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -523,6 +608,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // ── GET /api/account — admin dashboard, paginated per tab ─────────────────
+    // ── GET /api/account?tab=sketches — admin: the drawings card's numbers ────
+    if (req.method === 'GET' && queryParam(req, 'tab') === 'sketches') {
+      return sketchesRoute(res, auth, { limit: 0 });
+    }
+
     if (req.method === 'GET') {
       const adminId = await assertAdmin(auth);
       const supabase = getServerSupabase();
@@ -671,6 +761,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ done: results.length - failed.length, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
     }
 
+    // ── POST /api/account?action=sketch-model — admin: drawings on or off ─────
+    // The image model for drawings of dishes (settings.sketch_model, 0085), on
+    // the global row like the other models. Null turns drawing off; it is off
+    // until set, because image output has no free allowance.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'sketch-model') {
+      await assertAdmin(auth);
+      const parsed = sketchModelSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
+      await saveSketchModel(getServerSupabase(), parsed.data.model);
+      return res.status(200).json({ model: parsed.data.model });
+    }
+
+    // ── POST /api/account?action=sketches — admin: drawings backfill ──────────
+    // Recipes that may need a drawing: none yet, a description of the dish,
+    // and a cover that is missing, not looked at, or not the dish. Each request
+    // takes a few (illustrateRecipe: the cover check where needed, then the
+    // drawing; neither from anyone's allowance) and says how many are left.
+    // `limit: 0` only counts, and says which model is set.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'sketches') {
+      return sketchesRoute(res, auth, req.body);
+    }
+
     // ── POST /api/account?action=feedback-status — admin: new / seen / done ───
     // People cannot change a report they sent (no update policy, 0078); the
     // admin's handling of it goes through the service key here.
@@ -766,5 +878,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error('Account error:', err);
     // Never the raw message: a database error names tables and constraints.
     return res.status(500).json({ error: 'Request failed.' });
-  }
+}
 }

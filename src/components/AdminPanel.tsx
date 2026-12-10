@@ -15,6 +15,7 @@ import { SegmentedTabs, type SegmentedTab } from '@/components/SegmentedTabs';
 import { chipClass, tagClass, tagLabel } from '@/lib/tags';
 import { t, useT, translateMessage, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
+import { recipePicture } from '../../shared/recipePicture';
 
 type Tab = 'overview' | 'usage' | 'feedback' | 'users' | 'recipes' | 'logs' | 'prompts' | 'system';
 
@@ -484,8 +485,8 @@ export function AdminPanel() {
                       data-pressable="surface"
                       className="w-full flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3 text-left hover:bg-sk-surface-low/60 dark:hover:bg-white/[0.03] transition-colors"
                     >
-                      {r.image_url ? (
-                        <img src={r.image_url} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
+                      {recipePicture(r) ? (
+                        <img src={recipePicture(r)!.url} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
                       ) : (
                         <span aria-hidden="true" className="w-12 h-12 rounded-xl shrink-0 flex items-center justify-center bg-gradient-to-br from-sk-primary-fixed via-sk-surface-low to-sk-surface-highest dark:from-primary/20 dark:via-muted dark:to-muted font-serif text-xl text-sk-primary/40 dark:text-primary/40">
                           {r.title[0]?.toUpperCase()}

@@ -278,3 +278,23 @@ export function suggestPrompt(userIngredients: readonly string[], recipeList: st
 export function repairJsonPrompt(parseError: string, invalidJson: string): string {
   return `Repair the following invalid JSON and return only valid JSON. Do not change the data unless needed to make it syntactically valid.\n\nParse error: ${parseError}\n\nInvalid JSON:\n${invalidJson}`;
 }
+
+/**
+ * Whether a recipe's cover shows the finished dish (migration 0085). Sent with
+ * the picture, before a drawing is made for it: a photo of a cookbook page or
+ * a handwritten card is the recipe's picture but shows no food, and only such
+ * a cover is replaced by a drawing in the app.
+ */
+export const COVER_CHECK_TEMPLATE = `Look at this picture from a recipe collection. Does it show the finished dish, or something else?
+
+Answer shows_dish = true when the picture is mainly food: the cooked or baked dish, on a plate, in a pot, on a tray, or a photo of it printed in a book where the food fills most of the picture.
+
+Answer shows_dish = false when it is mainly text or not food: a page of a cookbook or magazine that is mostly text, a handwritten or printed recipe card, a screenshot of a recipe, a list of ingredients, raw packaging, or anything without the dish itself.
+
+When a page has both, decide by what takes up more of the picture.
+
+Return ONLY JSON: {"shows_dish": true} or {"shows_dish": false}.`;
+
+export function coverCheckPrompt(): string {
+  return COVER_CHECK_TEMPLATE;
+}

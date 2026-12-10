@@ -11,6 +11,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { Button } from '@/components/ui/button';
 import { MAX_PORTIONS, portionsOf, recipePortions } from '@/lib/shoppingMeals';
+import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
   mealPlans: MealPlan[];
@@ -166,8 +167,8 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                 onDragStart={(e) => { e.dataTransfer.setData('recipe_id', r.id); e.dataTransfer.effectAllowed = 'copy'; }}
                 className="p-3 bg-white dark:bg-card rounded-xl shadow-ambient border-ghost cursor-grab active:cursor-grabbing hover:border-sk-primary/40 transition-colors flex gap-3"
               >
-                {r.image_url ? (
-                  <img src={r.image_url} className="w-12 h-12 rounded-lg object-cover shrink-0 bg-zinc-100 dark:bg-zinc-800" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                {recipePicture(r) ? (
+                  <img src={recipePicture(r)!.url} className="w-12 h-12 rounded-lg object-cover shrink-0 bg-zinc-100 dark:bg-zinc-800" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
                 ) : (
                   <div className="w-12 h-12 rounded-lg shrink-0 bg-sk-primary-fixed dark:bg-primary/15 flex items-center justify-center text-lg font-serif font-bold text-sk-primary dark:text-primary">
                     {getTitle(r)[0]?.toUpperCase()}

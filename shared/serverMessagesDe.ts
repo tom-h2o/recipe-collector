@@ -334,6 +334,9 @@ const server: Record<string, string> = {
     'Aus Sicherheitsgründen kannst du das erst in {n} Sekunden wieder anfordern.',
   'For security purposes, you can only request this once every {n} seconds':
     'Aus Sicherheitsgründen kannst du das nur alle {n} Sekunden anfordern.',
+  'Drawings need the latest database migration. Try again in a few minutes.': 'Zeichnungen brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',
+  'Drawing is off: choose an image model first.': 'Zeichnen ist aus: Wähle zuerst ein Bildmodell.',
+  'Not an image model this app offers': 'Kein Bildmodell, das diese App anbietet',
   'Search words and questions need the latest database migration. Try again in a few minutes.': 'Suchwörter und Fragen brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',
 
   // ── What an iPhone Shortcut shows as its notification ────────────────────

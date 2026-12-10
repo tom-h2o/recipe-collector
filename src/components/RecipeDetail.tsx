@@ -26,6 +26,7 @@ import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes
 import { useT, tn, dateLocale, translateMessage } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
+import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
   recipe: Recipe | null;
@@ -173,7 +174,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   /** Points the recipe at a different picture. The previous one stays in the gallery. */
   function setCoverImage(image: { url: string }) {
     if (!recipe) return;
-    onUpdateRecipe(recipe.id, { image_url: image.url });
+    // Chosen by the person, so shown whatever it is (migration 0085).
+    onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true });
     toast.success(t('Recipe image updated'));
   }
   const [showLangPicker, setShowLangPicker] = useState(false);
@@ -561,7 +563,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         >
         <div className="flex flex-col">
           <RecipeHero
-            imageUrl={recipe.image_url}
+            imageUrl={recipePicture(recipe)?.url}
             title={recipe.title}
             className="h-48 rounded-t-3xl"
           />

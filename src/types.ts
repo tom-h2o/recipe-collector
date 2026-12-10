@@ -61,6 +61,10 @@ export interface Recipe {
    * (`sketchPrompt()` in shared/sketchPrompt.ts). null: not written yet.
    */
   dish_look?: string | null;
+  /** A drawing of the dish (migration 0085); shown when there is no photo of it. */
+  sketch_url?: string | null;
+  /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
+  cover_shows_dish?: boolean | null;
 }
 
 export interface RecipeTranslation {

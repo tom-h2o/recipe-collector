@@ -68,6 +68,10 @@ function world() {
       { id: 'r2', user_id: ME, image_url: URL_OF('copied.jpg') },
       // Someone accepted r2 from me: their copy shows my file.
       { id: 'r3', user_id: OTHER, image_url: URL_OF('copied.jpg') },
+      // Drawings (0085): one only mine, one on a copy someone accepted.
+      { id: 'r4', user_id: ME, image_url: null, sketch_url: URL_OF('sketches/r4-a.png') },
+      { id: 'r5', user_id: ME, image_url: null, sketch_url: URL_OF('sketches/r5-b.png') },
+      { id: 'r6', user_id: OTHER, image_url: null, sketch_url: URL_OF('sketches/r5-b.png') },
     ],
     recipe_images: [
       { id: 'i1', user_id: ME, recipe_id: 'r1', storage_path: 'mine-only.jpg' },
@@ -98,7 +102,14 @@ describe('deleting an account', () => {
   it('removes the photo files only this account used, and keeps those others still show', async () => {
     const db = fakeDatabase(world());
     await deleteUserData(db.supabase, ME);
-    expect(db.removed.sort()).toEqual(['gallery-only.jpg', 'mine-only.jpg']);
+    expect(db.removed.sort()).toEqual(['gallery-only.jpg', 'mine-only.jpg', 'sketches/r4-a.png']);
+  });
+
+  it('removes a drawing only this account shows, and keeps one a shared copy still shows', async () => {
+    const db = fakeDatabase(world());
+    await deleteUserData(db.supabase, ME);
+    expect(db.removed).toContain('sketches/r4-a.png');
+    expect(db.removed).not.toContain('sketches/r5-b.png');
   });
 
   it('deletes the AI log, which holds the full text of what was sent', async () => {
@@ -120,7 +131,7 @@ describe('deleting an account', () => {
   it('deletes the rows that do not cascade, and then the account', async () => {
     const db = fakeDatabase(world());
     await deleteUserData(db.supabase, ME);
-    expect(db.tables.recipes.map((r) => r.id)).toEqual(['r3']);
+    expect(db.tables.recipes.map((r) => r.id)).toEqual(['r3', 'r6']);
     expect(db.tables.meal_plan).toEqual([{ user_id: OTHER }]);
     expect(db.tables.shopping_list).toEqual([]);
     expect(db.tables.settings).toEqual([{ id: 1, user_id: null }]);
