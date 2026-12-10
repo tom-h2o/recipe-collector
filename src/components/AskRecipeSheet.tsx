@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, Loader2, RotateCcw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Sheet } from '@/components/Sheet';
 import { chipClass } from '@/lib/tags';
 import { getLanguage, translateMessage, useT } from '@/i18n';
 import { askStarters, type AskStarter } from '@/lib/askStarters';
+import { cn } from '@/lib/utils';
 
 /**
  * Mirrors of the server's limits (`MAX_QUESTION`, `MAX_FOLLOW_UPS` in
@@ -80,7 +81,7 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, t
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const lastAnswer = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
 
@@ -135,10 +136,32 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, t
     }
   }
 
+  // The field grows with what is in it (up to about four lines), so a
+  // question put in by a chip can be read whole.
+  const cursorToEnd = useRef(false);
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+    // After a chip filled the field: the cursor after the text, where the
+    // ingredient goes. Here, in the same commit, so nothing typed meanwhile
+    // can land before it (a frame later it could).
+    if (cursorToEnd.current) {
+      cursorToEnd.current = false;
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }, [draft]);
+
   function applyStarter(starter: AskStarter) {
-    setDraft(starter.open ? `${starter.fill}: ` : starter.fill);
+    const text = starter.open ? `${starter.fill}: ` : starter.fill;
+    setDraft(text);
     setError(null);
-    input.current?.focus();
+    const el = input.current;
+    el?.focus();
+    // The same text again draws nothing, so the effect would not run.
+    if (text === draft) el?.setSelectionRange(text.length, text.length);
+    else cursorToEnd.current = true;
   }
 
   function startOver() {
@@ -155,7 +178,7 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, t
       open={open}
       onClose={onClose}
       title={t('Ask about this recipe')}
-      description={t('Missing an ingredient, only have it frozen, a step went wrong? The AI knows this recipe.')}
+      description={t('The AI knows this recipe and the servings you have set.')}
       initialFocus={input}
       className="sm:max-w-lg"
     >
@@ -196,17 +219,23 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, t
           {t('That is as far as one conversation goes. Start a new one to ask more.')}
         </p>
       ) : (
-        <form onSubmit={ask} className="flex gap-2">
-          <input
+        <form onSubmit={ask} className="flex items-end gap-2">
+          <textarea
             ref={input}
+            rows={1}
             value={draft}
             onChange={(e) => { setDraft(e.target.value); setError(null); }}
+            // Enter sends, as it did when this was a one-line field; Shift+Enter
+            // starts a new line.
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(); }
+            }}
             maxLength={MAX_QUESTION_LENGTH}
             aria-label={turns.length ? t('Your follow-up question') : t('Your question')}
             placeholder={turns.length ? t('Ask a follow-up…') : t('e.g. Can I use yoghurt instead of cream?')}
             enterKeyHint="send"
             autoComplete="off"
-            className="flex-1 min-w-0 h-11 px-4 rounded-full border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground text-sm font-sans focus:outline-none focus:ring-2 focus:ring-sk-primary/25 dark:focus:ring-primary/25 transition placeholder:text-sk-outline dark:placeholder:text-muted-foreground"
+            className="flex-1 min-w-0 min-h-11 max-h-28 resize-none overflow-y-auto py-3 px-4 leading-5 rounded-[1.375rem] border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground text-sm font-sans focus:outline-none focus:ring-2 focus:ring-sk-primary/25 dark:focus:ring-primary/25 transition placeholder:text-sk-outline dark:placeholder:text-muted-foreground"
           />
           <button
             type="submit"
@@ -222,8 +251,8 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, t
       {turns.length === 0 && (
         <div className="mt-3 flex flex-wrap gap-2" aria-label={t('Ideas')} role="group">
           {chips.map((starter) => (
-            <button key={starter.label} type="button" onClick={() => applyStarter(starter)} title={starter.open ? undefined : starter.fill} className={`${chipClass(false)} max-w-full`}>
-              <span className="truncate">{starter.label}</span>
+            <button key={starter.label} type="button" onClick={() => applyStarter(starter)} className={cn(chipClass(false), 'max-w-full h-auto min-h-8 py-1.5 text-left whitespace-normal')}>
+              <span>{starter.label}</span>
             </button>
           ))}
         </div>

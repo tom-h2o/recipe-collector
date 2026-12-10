@@ -6,9 +6,11 @@
  */
 
 export interface AskQuestionText {
-  /** A short chip text, 2 to 4 words. */
-  label: string;
-  /** The full question, put into the field when the chip is tapped. */
+  /**
+   * One short question (since 0087), shown in full on its chip and put into
+   * the field as it is. Rows written before had a chip label as well, which
+   * read ambiguously ("Tofu not crispy?"); it is ignored.
+   */
   question: string;
 }
 
@@ -20,10 +22,9 @@ export interface AskQuestion {
 
 function textOf(value: unknown): AskQuestionText | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { label, question } = value as Record<string, unknown>;
-  if (typeof label !== 'string' || typeof question !== 'string') return null;
-  if (!label.trim() || !question.trim()) return null;
-  return { label: label.trim(), question: question.trim() };
+  const { question } = value as Record<string, unknown>;
+  if (typeof question !== 'string' || !question.trim()) return null;
+  return { question: question.trim() };
 }
 
 /**

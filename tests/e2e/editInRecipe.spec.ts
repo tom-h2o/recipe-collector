@@ -16,7 +16,7 @@ import { installMockBackend } from './support/mockBackend';
  * role, and the form shows the steps' text too.
  */
 const recipe = (page: Page) =>
-  page.locator('[data-slot="dialog-content"]').filter({ hasText: 'Missing something? Only have it frozen?' });
+  page.locator('[data-slot="dialog-content"]').filter({ hasText: 'The AI knows this recipe.' });
 
 async function openEdit(page: Page) {
   await installMockBackend(page);

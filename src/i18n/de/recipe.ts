@@ -207,14 +207,12 @@ const recipe: Record<string, string> = {
 
   // ── Ask about this recipe (AskRecipeSheet) ─────────────────────────────────
   'Ask about this recipe': 'Frag zu diesem Rezept',
-  'Missing something? Only have it frozen?': 'Fehlt dir was? Nur Gefrorenes da?',
-  'Missing an ingredient, only have it frozen, a step went wrong? The AI knows this recipe.':
-    'Fehlt eine Zutat, hast du sie nur gefroren, ist ein Schritt schiefgegangen? Die KI kennt dieses Rezept.',
-  'Missing ingredient': 'Zutat fehlt',
-  "I don't have this": 'Das habe ich nicht da',
-  'Only frozen': 'Nur gefroren',
-  'I only have this frozen': 'Das habe ich nur gefroren',
-  'Make ahead': 'Vorbereiten',
+  'The AI knows this recipe.': 'Die KI kennt dieses Rezept.',
+  'The AI knows this recipe and the servings you have set.': 'Die KI kennt dieses Rezept und die eingestellten Portionen.',
+  "I'm missing …": 'Mir fehlt …',
+  "I'm missing": 'Mir fehlt',
+  'I only have …': 'Ich habe nur …',
+  'I only have': 'Ich habe nur',
   'Can I prepare this ahead?': 'Kann ich das vorbereiten?',
   'How do I make this vegetarian?': 'Wie wird das vegetarisch?',
   'Conversation': 'Gespräch',

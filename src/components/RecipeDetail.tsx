@@ -24,7 +24,8 @@ import { useRecipeImages } from '@/hooks/useRecipeImages';
 import { useDrawingOn } from '@/hooks/useDrawingOn';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
-import { useT, tn, dateLocale, translateMessage } from '@/i18n';
+import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
+import { firstAskQuestion } from '@/lib/askStarters';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { recipePicture } from '../../shared/recipePicture';
@@ -1008,7 +1009,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                   <MessageCircleQuestion className="w-5 h-5 shrink-0 text-sk-primary dark:text-primary" aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold font-sans text-sk-primary dark:text-primary">{t('Ask about this recipe')}</span>
-                    <span className="block text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{t('Missing something? Only have it frozen?')}</span>
+                    <span className="block text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{firstAskQuestion(recipe.ask_questions, getLanguage()) ?? t('The AI knows this recipe.')}</span>
                   </span>
                 </button>
               </>}
