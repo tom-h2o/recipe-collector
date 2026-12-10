@@ -1,5 +1,5 @@
 /**
- * Food facts the jar in the header tells when it is opened (JarButton).
+ * Food facts the jar in About Speisekammer tells when it is opened (AboutSheet).
  *
  * Each was checked before it went in; six against sources (Weck, the orange
  * carrot, saffron, the tomato pills, the potatoes on Columbia, bees and

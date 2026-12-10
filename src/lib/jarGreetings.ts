@@ -1,7 +1,7 @@
 /**
  * Greetings for a few days of the year, and whether today's was shown.
  *
- * The jar in the header is an easter egg (JarButton): tapped five times it
+ * The jar in About Speisekammer is an easter egg (AboutSheet): tapped five times it
  * opens and tells a food fact. On the days below, the first time it is opened
  * that day (per device) it gives the greeting instead; after that, facts
  * again. Nothing greets by itself: the greeting is part of the secret.

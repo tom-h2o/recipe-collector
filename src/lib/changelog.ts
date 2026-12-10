@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-13',
+    date: '2026-12-10',
+    title: msg('About Speisekammer'),
+    items: [
+      msg('Your account list has a new entry, “About Speisekammer”: the jar up close, since when the app exists, who made it, and which version you are running.'),
+      msg('The jar is no longer a button in the top bar. Perhaps it is worth a closer look in its new place.'),
+    ],
+  },
+  {
     id: '2027-01-12',
     date: '2026-12-10',
     title: msg('Questions that fit the recipe'),

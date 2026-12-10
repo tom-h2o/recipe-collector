@@ -1,85 +1,145 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend } from './support/mockBackend';
+import { openAccount } from './support/nav';
 
 /**
- * The jar in the header is an easter egg: five taps in a row open it and it
- * tells a food fact. On a few days of the year its first opening greets.
+ * About Speisekammer, from the account list, and its easter egg: the jar.
+ * Each of the first four taps shakes it a little and lifts the lid; the fifth
+ * opens it, a note rises out and unfolds with a food fact. On a few days of
+ * the year the first note is a greeting. It used to live on the header's
+ * logo and speak through a toast.
  */
 
-const jar = (page: Page) => page.getByRole('banner').getByRole('button', { name: 'Speisekammer jar' });
-const notice = (page: Page) => page.locator('[data-sonner-toast]');
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'About Speisekammer' });
+const jar = (page: Page) => sheet(page).getByRole('button', { name: 'Speisekammer jar' });
+const note = (page: Page) => page.getByTestId('jar-note');
 
-async function open(page: Page, at?: Date) {
+async function openAbout(page: Page, at?: Date, viewport = { width: 390, height: 844 }) {
+  await page.setViewportSize(viewport);
   if (at) await page.clock.setFixedTime(at);
   await installMockBackend(page);
   await page.goto('/');
   await expect(page.getByText('Classic Margherita Pizza').first()).toBeVisible();
+  await openAccount(page);
+  await page.getByRole('button', { name: 'About Speisekammer' }).click();
+  await expect(sheet(page)).toBeVisible();
 }
 
-test('four taps do nothing, and a pause starts the count again', async ({ page }) => {
-  await open(page, new Date(2027, 6, 14, 12));
-  for (let i = 0; i < 4; i++) await jar(page).click();
-  await page.waitForTimeout(1200);
-  await expect(notice(page)).toHaveCount(0);
+async function tapJar(page: Page, times = 5) {
+  for (let i = 0; i < times; i++) await jar(page).click();
+}
+
+test('the account list opens About Speisekammer: the jar, since when, who made it, the build', async ({ page }) => {
+  await openAbout(page, new Date(2027, 6, 14, 12));
+  await expect(sheet(page).getByRole('heading', { name: 'Speisekammer', exact: true })).toBeVisible();
+  await expect(sheet(page)).toContainText('Est. 2026');
+  await expect(sheet(page)).toContainText('It began as a tool for one kitchen.');
+  await expect(sheet(page).getByRole('link', { name: /Thomas Holder/ })).toHaveAttribute('href', 'https://github.com/tom-h2o');
+  await expect(sheet(page)).toContainText('App version');
+  await expect(sheet(page).getByRole('link', { name: 'Your data' })).toHaveAttribute('href', '/about#your-data');
+
+  // The header's logo is a picture again, not a button.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Speisekammer jar' })).toHaveCount(0);
+});
+
+test('four taps only shake the jar and lift the lid; a pause starts the count again', async ({ page }) => {
+  await openAbout(page, new Date(2027, 6, 14, 12));
+  const svg = jar(page).locator('svg');
+  await tapJar(page, 1);
+  await expect(svg).toHaveAttribute('data-hint', '1');
+  await tapJar(page, 3);
+  await expect(svg).toHaveAttribute('data-hint', '4');
+  await expect(note(page)).toHaveCount(0);
 
   // The clock is fixed, so the pause is made by moving it.
   await page.clock.setFixedTime(new Date(2027, 6, 14, 12, 0, 5));
-  await jar(page).click();
-  await page.waitForTimeout(1200);
-  await expect(notice(page)).toHaveCount(0);
+  await tapJar(page, 1);
+  await expect(svg).toHaveAttribute('data-hint', '1');
+  await page.waitForTimeout(1500);
+  await expect(note(page)).toHaveCount(0);
 });
 
-test('five taps open the jar and it tells a food fact', async ({ page }) => {
-  await open(page, new Date(2027, 6, 14, 12));
-  for (let i = 0; i < 5; i++) await jar(page).click();
-  // The lid pops first; the words follow, so they do not cover it on a phone.
-  await expect(jar(page).locator('svg')).toHaveAttribute('data-open', 'true');
-  await expect(notice(page)).toHaveCount(1);
-  await expect(notice(page).locator('[data-title]')).toHaveText(/Did you know\?|Speisekammer/);
-  await expect(notice(page).locator('[data-description]')).not.toBeEmpty();
-  await expect(jar(page).locator('svg')).not.toHaveAttribute('data-open', 'true', { timeout: 3000 });
+test('five taps: the jar shakes, the lid flies off, a note unfolds with a food fact', async ({ page }) => {
+  await openAbout(page, new Date(2027, 6, 14, 12));
+  await tapJar(page);
+  const svg = sheet(page).locator('svg.jar');
+  await expect(svg).toHaveAttribute('data-state', 'shaking');
+  await expect(svg).toHaveAttribute('data-state', 'open');
+  await expect(note(page)).toBeVisible();
+  await expect(note(page).locator('figcaption')).toHaveText(/Did you know\?|Speisekammer/);
+  await expect(note(page).locator('blockquote')).not.toBeEmpty();
+
+  // Open, one tap takes the next note out.
+  const first = await note(page).locator('blockquote').textContent();
+  await sheet(page).getByRole('button', { name: 'Take another note out of the jar' }).click();
+  await expect(note(page).locator('blockquote')).not.toHaveText(first ?? '');
+
+  await note(page).getByRole('button', { name: 'Put the lid back' }).click();
+  await expect(note(page)).toHaveCount(0);
+  await expect(svg).not.toHaveAttribute('data-state', /.+/);
+  await expect(jar(page)).toBeVisible();
 });
 
-test('the jar fits the header on a 320 px phone', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await open(page, new Date(2027, 6, 14, 12));
-  const box = (await jar(page).boundingBox())!;
+test('closing the sheet puts the lid back', async ({ page }) => {
+  await openAbout(page, new Date(2027, 6, 14, 12));
+  await tapJar(page);
+  await expect(note(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toHaveCount(0);
+  await openAccount(page);
+  await page.getByRole('button', { name: 'About Speisekammer' }).click();
+  await expect(jar(page)).toBeVisible();
+  await expect(note(page)).toHaveCount(0);
+});
+
+test('the sheet fits a 320 px phone, the note included', async ({ page }) => {
+  await openAbout(page, new Date(2027, 6, 14, 12), { width: 320, height: 640 });
+  await tapJar(page);
+  await expect(note(page)).toBeVisible();
+  // Measured once it has unfolded: on its way it is turned further.
+  await note(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const box = (await note(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test.describe('on a day with a greeting', () => {
   const christmas = new Date(2026, 11, 25, 10);
 
-  test('nothing greets by itself', async ({ page }) => {
-    await open(page, christmas);
-    await page.waitForTimeout(1200);
-    await expect(notice(page)).toHaveCount(0);
-  });
-
   test('the first opening gives the greeting, the next ones facts, also after a reload', async ({ page }) => {
-    await open(page, christmas);
-    for (let i = 0; i < 5; i++) await jar(page).click();
-    await expect(notice(page).locator('[data-title]')).toHaveText('Merry Christmas!');
-    await expect(notice(page).locator('[data-description]')).toHaveCount(0);
+    await openAbout(page, christmas);
+    await tapJar(page);
+    await expect(note(page).locator('figcaption')).toHaveText('Merry Christmas!');
+    await expect(note(page).locator('blockquote')).toHaveCount(0);
 
-    for (let i = 0; i < 5; i++) await jar(page).click();
-    await expect(notice(page).locator('[data-title]')).toHaveText(/Did you know\?|Speisekammer/);
+    await note(page).getByRole('button', { name: 'Another one' }).click();
+    await expect(note(page).locator('figcaption')).toHaveText(/Did you know\?|Speisekammer/);
 
     await page.reload();
     await expect(page.getByText('Classic Margherita Pizza').first()).toBeVisible();
-    for (let i = 0; i < 5; i++) await jar(page).click();
-    await expect(notice(page).locator('[data-title]')).toHaveText(/Did you know\?|Speisekammer/);
+    await openAccount(page);
+    await page.getByRole('button', { name: 'About Speisekammer' }).click();
+    await tapJar(page);
+    await expect(note(page).locator('figcaption')).toHaveText(/Did you know\?|Speisekammer/);
   });
 });
 
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' });
 
-  test('the greeting and the fact are German', async ({ page }) => {
-    await open(page, new Date(2026, 10, 29, 10));
-    const germanJar = page.getByRole('banner').getByRole('button', { name: 'Speisekammer-Glas' });
-    for (let i = 0; i < 5; i++) await germanJar.click();
-    await expect(notice(page).locator('[data-title]')).toHaveText('Einen schönen ersten Advent!');
+  test('the sheet, the greeting and the buttons are German', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.setFixedTime(new Date(2026, 10, 29, 10));
+    await installMockBackend(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Kontomenü|^Konto/ }).click();
+    await page.getByRole('button', { name: 'Über Speisekammer' }).click();
+    const about = page.getByRole('dialog', { name: 'Über Speisekammer' });
+    await expect(about).toContainText('Seit 2026');
+    for (let i = 0; i < 5; i++) await about.getByRole('button', { name: 'Speisekammer-Glas' }).click();
+    await expect(note(page).locator('figcaption')).toHaveText('Einen schönen ersten Advent!');
+    await expect(note(page).getByRole('button', { name: 'Deckel drauf' })).toBeVisible();
   });
 });

@@ -773,37 +773,135 @@ button[data-released] {
   display: none;
 }
 
-/* The jar in the header opens when tapped five times (JarButton): the lid
-   pops off and comes back, the jar wobbles. transform-box: view-box makes each
-   origin a point in the drawing. Under Reduce motion nothing moves; the
-   message still comes. */
+/* The jar's easter egg, in About Speisekammer (AboutSheet). Each of the first
+   four taps shakes the jar a little harder and lifts the lid a little further
+   (data-hint 1–4); the fifth shakes it (shaking), the lid flies off and lands
+   tilted beside it while a folded note rises out of the mouth (open), and the
+   note unfolds into a card. "Put the lid back" brings the lid home (closing).
+   transform-box: view-box makes each origin a point in the drawing; the svg
+   lets the flying lid out of its box. */
+.jar {
+  overflow: visible;
+}
 .jar .jar-lid,
 .jar .jar-body {
   transform-box: view-box;
 }
-.jar[data-open] .jar-lid {
+.jar .jar-lid {
   transform-origin: 32px 11px;
-  animation: jar-lid 1.1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.25s ease-out;
 }
-.jar[data-open] .jar-body {
-  transform-origin: 32px 57px;
-  animation: jar-wobble 0.7s ease-in-out;
+.jar[data-hint] {
+  transform-origin: 50% 90%;
+  animation: jar-nudge 0.32s ease-in-out;
 }
-@keyframes jar-lid {
+.jar[data-hint='1'] { --jar-nudge: 2deg; }
+.jar[data-hint='2'] { --jar-nudge: 3.5deg; }
+.jar[data-hint='3'] { --jar-nudge: 5deg; }
+.jar[data-hint='4'] { --jar-nudge: 7deg; }
+.jar[data-hint='2'] .jar-lid { transform: translateY(-0.6px); }
+.jar[data-hint='3'] .jar-lid { transform: translateY(-1.4px) rotate(-3deg); }
+.jar[data-hint='4'] .jar-lid { transform: translateY(-2.4px) rotate(5deg); }
+@keyframes jar-nudge {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(calc(var(--jar-nudge) * -1)); }
+  65% { transform: rotate(var(--jar-nudge)); }
+}
+.jar[data-state='shaking'] {
+  transform-origin: 50% 90%;
+  animation: jar-shake 0.45s linear;
+}
+.jar[data-state='shaking'] .jar-lid {
+  animation: jar-rattle 0.45s linear;
+}
+@keyframes jar-shake {
+  0%, 100% { transform: none; }
+  15% { transform: rotate(-6deg) translateX(-1px); }
+  30% { transform: rotate(6deg) translateX(1px); }
+  45% { transform: rotate(-7deg); }
+  60% { transform: rotate(7deg); }
+  75% { transform: rotate(-4deg); }
+  90% { transform: rotate(3deg); }
+}
+@keyframes jar-rattle {
+  0%, 100% { transform: translateY(-1px); }
+  25%, 75% { transform: translateY(-3.5px) rotate(4deg); }
+  50% { transform: translateY(-2px) rotate(-4deg); }
+}
+.jar[data-state='open'] .jar-lid {
+  animation: jar-lid-off 0.75s cubic-bezier(0.3, 1.4, 0.6, 1) forwards;
+}
+@keyframes jar-lid-off {
   0% { transform: none; }
-  25% { transform: translate(5px, -9px) rotate(24deg); }
-  60% { transform: translate(5px, -9px) rotate(24deg); }
+  45% { transform: translate(6px, -22px) rotate(-30deg); }
+  100% { transform: translate(21px, 5px) rotate(62deg); }
+}
+.jar[data-state='closing'] .jar-lid {
+  animation: jar-lid-on 0.45s ease-in forwards;
+}
+@keyframes jar-lid-on {
+  0% { transform: translate(21px, 5px) rotate(62deg); }
+  55% { transform: translate(4px, -10px) rotate(-8deg); }
   100% { transform: none; }
 }
-@keyframes jar-wobble {
-  0%, 100% { transform: none; }
-  20% { transform: rotate(-5deg); }
-  45% { transform: rotate(4deg); }
-  70% { transform: rotate(-2deg); }
+
+/* The folded note: behind the jar, hidden by its body, until the lid is off. */
+.egg-rising-note {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  width: 26%;
+  height: 30%;
+  margin-left: -13%;
+  border-radius: 3px;
+  background: rgb(var(--sk-surface));
+  border: 1px solid rgb(var(--sk-secondary) / 0.45);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 5px, rgb(var(--sk-secondary) / 0.25) 5px 6px);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  opacity: 0;
+  transform: translateY(20%);
 }
+.egg-stage[data-state='open'] .egg-rising-note {
+  animation: egg-note-rise 0.65s 0.3s cubic-bezier(0.3, 1.3, 0.6, 1) forwards;
+}
+@keyframes egg-note-rise {
+  0% { opacity: 1; transform: translateY(20%) rotate(0); }
+  100% { opacity: 1; transform: translateY(-62%) rotate(-8deg); }
+}
+
+/* The note, unfolded: a slip of lined paper, a little askew. */
+.egg-note {
+  position: relative;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border-radius: 0.5rem;
+  background-color: rgb(var(--sk-surface));
+  background-image: repeating-linear-gradient(to bottom, transparent 0 1.6rem, rgb(var(--sk-secondary) / 0.18) 1.6rem calc(1.6rem + 1px));
+  border: 1px solid rgb(var(--sk-secondary) / 0.3);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 28px -8px rgb(var(--sk-secondary) / 0.35);
+  transform-origin: 50% 0;
+  transform: rotate(-1deg);
+  animation: egg-unfold 0.55s cubic-bezier(0.25, 1.2, 0.5, 1);
+}
+@keyframes egg-unfold {
+  0% { opacity: 0; transform: translateY(-1.5rem) scaleY(0.15) rotate(-3deg); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: rotate(-1deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .jar[data-open] .jar-lid,
-  .jar[data-open] .jar-body {
+  .jar[data-hint],
+  .jar[data-state] .jar-lid,
+  .jar[data-state='shaking'],
+  .egg-note {
     animation: none;
+  }
+  .jar[data-state='open'] .jar-lid {
+    animation: none;
+    transform: translate(21px, 5px) rotate(62deg);
+  }
+  .egg-stage[data-state='open'] .egg-rising-note {
+    animation: none;
+    opacity: 1;
+    transform: translateY(-62%) rotate(-8deg);
   }
 }

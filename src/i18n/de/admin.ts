@@ -222,6 +222,10 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Your account list has a new entry, “About Speisekammer”: the jar up close, since when the app exists, who made it, and which version you are running.':
+    'In deiner Kontoliste gibt es einen neuen Eintrag, „Über Speisekammer“: das Glas aus der Nähe, seit wann es die App gibt, wer sie gemacht hat und welche Version du gerade nutzt.',
+  'The jar is no longer a button in the top bar. Perhaps it is worth a closer look in its new place.':
+    'Das Glas ist oben in der Leiste kein Knopf mehr. Vielleicht lohnt sich an seinem neuen Platz ein genauerer Blick.',
   'Pull down to refresh your recipes': 'Zum Aktualisieren nach unten ziehen',
   'Questions that fit the recipe': 'Fragen, die zum Rezept passen',
   '“Ask about this recipe” now suggests questions that fit the dish, like “No pizza stone?” for a pizza, instead of the same ideas for every recipe. Tap one to put it in the field.':
