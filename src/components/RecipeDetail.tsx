@@ -1138,6 +1138,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           onClose={() => setShowAsk(false)}
           recipeId={recipe.id}
           servings={recipe.servings ? scaledServings : undefined}
+          questions={recipe.ask_questions}
+          tags={recipe.tags}
         />
         {nestedDialogs}
       </DialogContent>

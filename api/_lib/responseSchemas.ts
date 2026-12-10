@@ -95,9 +95,26 @@ export const tagResponseSchema: Schema = {
   properties: {
     tags: tagListSchema,
     search_words: { type: Type.ARRAY, items: { type: Type.STRING } },
+    // Questions for "Ask about this recipe" (migration 0083), in both of the
+    // app's languages. Flat keys rather than nested objects per language:
+    // one level is all both providers' formats need to hold the shape.
+    ask_questions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label_en: { type: Type.STRING },
+          question_en: { type: Type.STRING },
+          label_de: { type: Type.STRING },
+          question_de: { type: Type.STRING },
+        },
+        required: ['label_en', 'question_en', 'label_de', 'question_de'],
+        propertyOrdering: ['label_en', 'question_en', 'label_de', 'question_de'],
+      },
+    },
   },
-  required: ['tags', 'search_words'],
-  propertyOrdering: ['tags', 'search_words'],
+  required: ['tags', 'search_words', 'ask_questions'],
+  propertyOrdering: ['tags', 'search_words', 'ask_questions'],
 };
 
 export const nutritionResponseSchema: Schema = {

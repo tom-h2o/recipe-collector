@@ -223,6 +223,11 @@ const admin: Record<string, string> = {
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
   'Pull down to refresh your recipes': 'Zum Aktualisieren nach unten ziehen',
+  'Questions that fit the recipe': 'Fragen, die zum Rezept passen',
+  '“Ask about this recipe” now suggests questions that fit the dish, like “No pizza stone?” for a pizza, instead of the same ideas for every recipe. Tap one to put it in the field.':
+    '„Frag zu diesem Rezept“ schlägt jetzt Fragen vor, die zum Gericht passen, etwa „Kein Pizzastein?“ bei einer Pizza, statt bei jedem Rezept dieselben Ideen. Tipp eine an, um sie ins Feld zu übernehmen.',
+  'Recipes you add from now on get their questions straight away. Older recipes keep the general ideas until they have been read again.':
+    'Neue Rezepte bekommen ihre Fragen sofort. Ältere Rezepte zeigen die allgemeinen Ideen, bis sie noch einmal gelesen wurden.',
   'The steps come right after the ingredients': 'Die Schritte stehen direkt nach den Zutaten',
   'On a phone, an open recipe now shows the steps straight after the ingredients. The calories and nutrients come after the steps.': 'Auf dem Handy zeigt ein geöffnetes Rezept die Schritte jetzt direkt nach den Zutaten. Kalorien und Nährwerte kommen nach den Schritten.',
   'A recipe without a photo takes up much less room, in the list and when you open it, so more recipes fit on the screen.': 'Ein Rezept ohne Foto braucht viel weniger Platz, in der Liste und geöffnet, so passen mehr Rezepte auf den Bildschirm.',
@@ -518,13 +523,13 @@ const admin: Record<string, string> = {
     'Wenn du selbst wählen möchtest: Einstellungen → Allgemein → Sprache. Die Wahl wird auf dem jeweiligen Gerät gespeichert.',
   'Your recipes stay in the language they were written in; translating a recipe works as before.':
     'Deine Rezepte bleiben in der Sprache, in der sie geschrieben wurden; ein Rezept übersetzen kannst du wie bisher.',
-  'Search words for existing recipes': 'Suchwörter für vorhandene Rezepte',
-  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”. Recipes saved before that have none. This adds them: one small AI call per recipe, outside the daily limit. Tags are not changed.':
-    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet. Ältere Rezepte haben keine. Das hier ergänzt sie: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
-  'Add search words': 'Suchwörter ergänzen',
+  'Search words and questions for existing recipes': 'Suchwörter und Fragen für vorhandene Rezepte',
+  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, and three questions that fit the dish for “Ask about this recipe”. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
+    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, und drei passende Fragen für „Frag zu diesem Rezept“. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
+  'Add search words and questions': 'Suchwörter und Fragen ergänzen',
   'Stop': 'Stopp',
   'Working…': 'Läuft…',
-  'Done. {added} added; every recipe has search words.': 'Fertig. {added} ergänzt; jedes Rezept hat Suchwörter.',
+  'Done. {added} added; every recipe has search words and questions.': 'Fertig. {added} ergänzt; jedes Rezept hat Suchwörter und Fragen.',
   '{added} added, {remaining} left.': '{added} ergänzt, {remaining} übrig.',
   '{failed} could not be read.': '{failed} konnten nicht gelesen werden.',
   'Search in German and English, and a roomier top bar': 'Suche auf Deutsch und Englisch, und eine luftigere obere Leiste',
@@ -641,7 +646,7 @@ const admin: Record<string, string> = {
   'A PDF chosen in the add form.': 'Eine im Hinzufügen-Formular gewählte PDF.',
   'Text pasted in the add form.': 'Im Hinzufügen-Formular eingefügter Text.',
   'Tags and search words': 'Tags und Suchwörter',
-  'After every save, and for Admin → System → Add search words.': 'Nach jedem Speichern und für Admin → System → Suchwörter ergänzen.',
+  'After every save, and for Admin → System → Add search words and questions.': 'Nach jedem Speichern und für Admin → System → Suchwörter und Fragen ergänzen.',
   'Nutrition estimate': 'Nährwert-Schätzung',
   'After every save.': 'Nach jedem Speichern.',
   'Choosing a language a recipe has no translation in yet.': 'Wenn eine Sprache gewählt wird, in der es noch keine Übersetzung des Rezepts gibt.',

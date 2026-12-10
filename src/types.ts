@@ -49,6 +49,12 @@ export interface Recipe {
    * through the get_shared_recipe RPC, which does not return this column.
    */
   public_share_token?: string | null;
+  /**
+   * Questions for "Ask about this recipe" that fit this recipe, written by the
+   * AI when it is tagged (migration 0083; shape in shared/askQuestions.ts).
+   * null: not written yet. Read only through `askQuestionsFor()`.
+   */
+  ask_questions?: unknown;
 }
 
 export interface RecipeTranslation {

@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-12',
+    date: '2026-12-10',
+    title: msg('Questions that fit the recipe'),
+    items: [
+      msg('“Ask about this recipe” now suggests questions that fit the dish, like “No pizza stone?” for a pizza, instead of the same ideas for every recipe. Tap one to put it in the field.'),
+      msg('Recipes you add from now on get their questions straight away. Older recipes keep the general ideas until they have been read again.'),
+    ],
+  },
+  {
     id: '2027-01-11',
     date: '2026-12-09',
     title: msg('The steps come right after the ingredients'),

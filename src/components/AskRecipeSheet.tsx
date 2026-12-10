@@ -3,7 +3,8 @@ import { ArrowUp, Loader2, RotateCcw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Sheet } from '@/components/Sheet';
 import { chipClass } from '@/lib/tags';
-import { getLanguage, msg, translateMessage, useT } from '@/i18n';
+import { getLanguage, translateMessage, useT } from '@/i18n';
+import { askStarters, type AskStarter } from '@/lib/askStarters';
 
 /**
  * Mirrors of the server's limits (`MAX_QUESTION`, `MAX_FOLLOW_UPS` in
@@ -19,18 +20,6 @@ interface Turn {
   question: string;
   answer: string;
 }
-
-/**
- * Starting points, tapped into the field rather than sent: the first two need
- * the ingredient, and the others are easier to adjust than to retype.
- * `fill` ending in a colon is completed by the cook.
- */
-const STARTERS: { label: string; fill: string; open: boolean }[] = [
-  { label: msg('Missing ingredient'), fill: msg("I don't have this"), open: true },
-  { label: msg('Only frozen'), fill: msg('I only have this frozen'), open: true },
-  { label: msg('Make ahead'), fill: msg('Can I prepare this ahead?'), open: false },
-  { label: msg('Vegetarian'), fill: msg('How do I make this vegetarian?'), open: false },
-];
 
 /**
  * An answer as paragraphs and lists. The prompt asks for plain text, with
@@ -68,6 +57,10 @@ interface Props {
   recipeId: string;
   /** The servings on screen, when the recipe has a number: the answer's amounts follow them. */
   servings?: number;
+  /** `recipes.ask_questions`: this recipe's own starting points, if written. */
+  questions?: unknown;
+  /** The recipe's tags, to leave out a general starting point that does not fit. */
+  tags?: readonly string[];
 }
 
 /**
@@ -80,8 +73,9 @@ interface Props {
  * recipe id) and is gone with the recipe. Nothing is written anywhere; like
  * every AI call it is logged on the server and counts toward the allowance.
  */
-export function AskRecipeSheet({ open, onClose, recipeId, servings }: Props) {
+export function AskRecipeSheet({ open, onClose, recipeId, servings, questions, tags = [] }: Props) {
   const t = useT();
+  const chips = askStarters(questions, tags, getLanguage(), t);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,8 +135,8 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings }: Props) {
     }
   }
 
-  function applyStarter(starter: (typeof STARTERS)[number]) {
-    setDraft(starter.open ? `${t(starter.fill)}: ` : t(starter.fill));
+  function applyStarter(starter: AskStarter) {
+    setDraft(starter.open ? `${starter.fill}: ` : starter.fill);
     setError(null);
     input.current?.focus();
   }
@@ -227,9 +221,9 @@ export function AskRecipeSheet({ open, onClose, recipeId, servings }: Props) {
 
       {turns.length === 0 && (
         <div className="mt-3 flex flex-wrap gap-2" aria-label={t('Ideas')} role="group">
-          {STARTERS.map((starter) => (
-            <button key={starter.label} type="button" onClick={() => applyStarter(starter)} className={chipClass(false)}>
-              {t(starter.label)}
+          {chips.map((starter) => (
+            <button key={starter.label} type="button" onClick={() => applyStarter(starter)} title={starter.open ? undefined : starter.fill} className={`${chipClass(false)} max-w-full`}>
+              <span className="truncate">{starter.label}</span>
             </button>
           ))}
         </div>

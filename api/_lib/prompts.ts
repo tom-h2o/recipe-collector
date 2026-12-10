@@ -105,7 +105,13 @@ Also write "search_words": the words someone would type to find this recipe, in 
 - Lower case, one or two words per entry, no amounts, no brand names, no duplicates. Skip salt, pepper, water and oil.
 - At most 40 entries.
 
-Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"]}`;
+Also write "ask_questions": three questions a home cook would really ask about THIS recipe while making it. They are offered as starting points under "Ask about this recipe".
+- Specific to this dish: name its ingredients, equipment, techniques or timings. Good: "Can I bake this on a tray instead of a pizza stone?", "Can the dough rest in the fridge overnight?", "What can I use instead of mascarpone?". Bad, because they fit any recipe: "Can I make this ahead?", "How do I make this healthier?", "Can I substitute an ingredient?".
+- Prefer what goes wrong or is missing in a real kitchen: a substitute for an ingredient that is hard to find or easy to run out of, equipment not everyone has, how to tell when it is done, making or keeping it ahead, using frozen instead of fresh.
+- Never ask what the recipe already answers, and never offer to make it vegetarian or vegan if it already is.
+- Each in English and in German (German addresses the cook with "du"). "label" is a short chip text of 2 to 4 words, at most 30 characters, usually a question (e.g. "No pizza stone?" / "Kein Pizzastein?"); "question" is the full question, one sentence, at most 140 characters.
+
+Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"], "ask_questions": [{"label_en": "No fresh basil?", "question_en": "What can I use instead of fresh basil?", "label_de": "Kein frisches Basilikum?", "question_de": "Was kann ich statt frischem Basilikum nehmen?"}]}`;
 
 // ─── Nutrition ────────────────────────────────────────────────────────────────
 

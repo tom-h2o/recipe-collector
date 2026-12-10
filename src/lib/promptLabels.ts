@@ -28,7 +28,7 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
   },
   tag: {
     title: msg('Tags and search words'),
-    when: msg('After every save, and for Admin → System → Add search words.'),
+    when: msg('After every save, and for Admin → System → Add search words and questions.'),
   },
   nutrition: {
     title: msg('Nutrition estimate'),

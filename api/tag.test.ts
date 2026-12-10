@@ -150,7 +150,57 @@ describe('/api/tag', () => {
 
     expect(res.statusCode).toBe(200);
     expect(update).toHaveBeenCalledTimes(2);
-    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1] });
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1], ask_questions: [] });
+  });
+
+  // Migration 0083: the same call writes questions for "Ask about this recipe".
+  const PIZZA_QUESTION = {
+    label_en: 'No pizza stone?', question_en: 'Can I bake this on a tray instead of a stone?',
+    label_de: 'Kein Pizzastein?', question_de: 'Kann ich das auf einem Blech statt auf einem Stein backen?',
+  };
+
+  it('stores the questions with the tags, in both languages, cleaned', async () => {
+    const { handler, update } = await loadHandler({
+      tags: ['Italian'],
+      search_words: [],
+      ask_questions: [
+        { ...PIZZA_QUESTION, label_en: '  No pizza\nstone? ' },
+        PIZZA_QUESTION, // the same question again
+        { ...PIZZA_QUESTION, question_en: 'Overnight dough?', label_de: '' }, // a part missing
+        { ...PIZZA_QUESTION, question_en: 'Too long?', label_en: 'x'.repeat(40) }, // a chip text too long to show
+        { ...PIZZA_QUESTION, question_en: 'Two?' },
+        { ...PIZZA_QUESTION, question_en: 'Three?' },
+        { ...PIZZA_QUESTION, question_en: 'Four?' },
+      ],
+    });
+    const res = createResponse();
+    await handler(REQUEST, res);
+
+    expect(res.statusCode).toBe(200);
+    const stored = ((update.mock.calls[0] as unknown[])[0] as { ask_questions: unknown[] }).ask_questions;
+    expect(stored).toEqual([
+      { en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a stone?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } },
+      { en: { label: 'No pizza stone?', question: 'Two?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } },
+      { en: { label: 'No pizza stone?', question: 'Three?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } },
+    ]);
+  });
+
+  it('stores an empty list when the model gives no questions, so the backfill does not ask again', async () => {
+    const { handler, update } = await loadHandler({ tags: ['Breakfast'], search_words: ['eier'] });
+    await handler(REQUEST, createResponse());
+    expect((update.mock.calls[0] as unknown[])[0]).toMatchObject({ ask_questions: [] });
+  });
+
+  it('stores the tags and words without the questions until migration 0083 has run', async () => {
+    const { handler, update } = await loadHandler(
+      { tags: ['Italian'], search_words: ['pizza'], ask_questions: [PIZZA_QUESTION] },
+      [{ code: 'PGRST204', message: "Could not find the 'ask_questions' column of 'recipes' in the schema cache" }],
+    );
+    const res = createResponse();
+    await handler(REQUEST, res);
+
+    expect(res.statusCode).toBe(200);
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza' });
   });
 
   it('keeps at most 60 search words', async () => {
@@ -159,20 +209,37 @@ describe('/api/tag', () => {
     expect(enrich.cleanSearchWords(words).split(' ')).toHaveLength(60);
   });
 
-  it('adds search words to an older recipe without touching its tags or the allowance', async () => {
+  it('adds search words and questions to an older recipe without touching its tags or the allowance', async () => {
     // The admin's backfill: the owner may have edited the tags since.
-    const { enrich, update, generateJson } = await loadHandler({ tags: ['Breakfast'], search_words: ['eier', 'eggs'] });
+    const { enrich, update, generateJson } = await loadHandler({ tags: ['Breakfast'], search_words: ['eier', 'eggs'], ask_questions: [PIZZA_QUESTION] });
     const rateLimit = await import('./_lib/rateLimit.js');
     const ctx = {
       supabase: { from: () => ({ update }) },
       client: {},
       settings: { gemini_model: 'gemini-test', temperature_unit: 'C' },
       userId: 'admin',
-    } as unknown as Parameters<typeof enrich.addSearchWords>[0];
+    } as unknown as Parameters<typeof enrich.addSearchWordsAndQuestions>[0];
 
-    expect(await enrich.addSearchWords(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'] })).toBe(true);
-    expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ search_keywords: 'eier eggs' }]);
+    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: null, ask_questions: null })).toBe(true);
+    expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{
+      search_keywords: 'eier eggs',
+      ask_questions: [{ en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a stone?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } }],
+    }]);
     expect(rateLimit.checkRateLimit).not.toHaveBeenCalled();
     expect(generateJson.mock.calls[0][3]).toMatchObject({ endpoint: 'search-words' });
+  });
+
+  it('keeps the search words an older recipe already has, and adds only its questions', async () => {
+    const { enrich, update } = await loadHandler({ tags: ['Breakfast'], search_words: [], ask_questions: [] });
+    const ctx = {
+      supabase: { from: () => ({ update }) },
+      client: {},
+      settings: { gemini_model: 'gemini-test', temperature_unit: 'C' },
+      userId: 'admin',
+    } as unknown as Parameters<typeof enrich.addSearchWordsAndQuestions>[0];
+
+    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: 'eier eggs', ask_questions: null })).toBe(false);
+    // An empty list, so the recipe is not read again on the next run.
+    expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ ask_questions: [] }]);
   });
 });

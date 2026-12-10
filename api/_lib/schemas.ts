@@ -159,7 +159,19 @@ export const MAX_SEARCH_WORD_LENGTH = 40;
 export const tagResultSchema = z.object({
   tags: z.array(z.string()).min(1),
   search_words: z.array(z.string()).default([]),
+  // Optional for the same reason; enrich.ts cleans and bounds them.
+  ask_questions: z.array(z.object({
+    label_en: z.string().default(''),
+    question_en: z.string().default(''),
+    label_de: z.string().default(''),
+    question_de: z.string().default(''),
+  })).default([]),
 });
+
+/** How many questions are kept per recipe, and how long each part may be (migration 0083). */
+export const MAX_ASK_QUESTIONS = 3;
+export const MAX_ASK_LABEL = 32;
+export const MAX_ASK_QUESTION = 160;
 
 export const nutritionResultSchema = z.object({
   calories: z.coerce.number().int().nonnegative(),
