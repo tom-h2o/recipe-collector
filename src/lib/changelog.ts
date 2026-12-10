@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-14',
+    date: '2026-12-10',
+    title: msg('Asking about a recipe'),
+    items: [
+      msg('Tap a suggestion and you see the whole question: the field now grows with it.'),
+      msg('“I’m missing …” and “I only have …” start the question for you: just add the ingredient.'),
+      msg('Under “Ask about this recipe” you now see a question that fits the dish.'),
+    ],
+  },
+  {
     id: '2027-01-13',
     date: '2026-12-10',
     title: msg('About Speisekammer'),

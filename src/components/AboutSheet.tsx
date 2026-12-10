@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Info, ShieldCheck, Sparkles } from 'lucide-react';
+import { ExternalLink, Info, ShieldCheck } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
+import { AboutPage } from '@/components/AboutPage';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SpeisekammerLogo, type JarState } from '@/components/SpeisekammerLogo';
 import { APP_NAME, APP_TAGLINE, AUTHOR_NAME, AUTHOR_URL, PITCH } from '@/lib/appInfo';
 import { greetingFor, hasSeenGreeting, markGreetingSeen } from '@/lib/jarGreetings';
@@ -33,37 +35,45 @@ interface Note {
 interface Props {
   open: boolean;
   onClose: () => void;
-  onOpenWhatsNew?: () => void;
 }
 
 /**
  * About Speisekammer, from the account list: the jar large, the name, since
  * when, who made it, which build is running, and the way to the longer page
- * (/about) and the data note.
+ * (/about) and the data note. What's new is not repeated here: it has its own
+ * entry in the account list.
  *
  * And the easter egg, which used to live on the header's logo and spoke
  * through a toast in the corner, which read as a system message: tapped five
  * times in a row the jar here shakes, the lid flies off, a folded note rises
  * out of it and unfolds into a card with a food fact (on a few days of the
- * year, the day's greeting the first time). The lid stays off while the note
- * is open; one more tap on the jar gives the next fact, "Put the lid back"
- * closes it. One tap does nothing, so nobody opens it by accident. The jar is
+ * year, the day's greeting the first time), right under the jar and over
+ * the text below it. One note per opening: while the lid is off, taps on the
+ * jar do nothing (counting the taps, one easily lands one or two too many,
+ * which used to flick through two or three notes); "Put the lid back" closes
+ * it, and opening it again gives the next note. One tap does nothing, so
+ * nobody opens it by accident.
+ *
+ * Its two links open /about inside the app, over the sheet, rather than
+ * leaving for that page: back from there used to land on the recipes, and
+ * the data link showed the top of the page (the anchor was looked for before
+ * the page had drawn). The jar is
  * a real button, so a keyboard and a screen reader can open it too, and the
  * note is announced. Under Reduce motion nothing flies; the note still
  * appears.
  */
-export function AboutSheet({ open, onClose, onOpenWhatsNew }: Props) {
+export function AboutSheet({ open, onClose }: Props) {
   const t = useT();
   // The content is unmounted while the sheet is closed, so it always opens
   // with the lid on.
   return (
     <Sheet open={open} onClose={onClose} title={t('About Speisekammer')} hideTitle>
-      <AboutContent onClose={onClose} onOpenWhatsNew={onOpenWhatsNew} />
+      <AboutContent />
     </Sheet>
   );
 }
 
-function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
+function AboutContent() {
   const t = useT();
   const [state, setState] = useState<JarState>('shut');
   const [note, setNote] = useState<Note | null>(null);
@@ -74,6 +84,8 @@ function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
   const [hint, setHint] = useState(0);
   const taps = useRef({ count: 0, last: 0 });
   const lastFact = useRef(-1);
+  // /about over the sheet: which part of it, or closed.
+  const [page, setPage] = useState<'top' | 'your-data' | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -100,9 +112,8 @@ function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
   }
 
   function tap() {
-    if (state === 'shaking' || state === 'closing') return;
-    // Open already: each tap takes the next note out of the jar.
-    if (state === 'open') { showNote(); return; }
+    // One note per opening: the next one only after the lid is back on.
+    if (state !== 'shut') return;
 
     const now = Date.now();
     const count = now - taps.current.last <= TAP_GAP_MS ? taps.current.count + 1 : 1;
@@ -136,6 +147,8 @@ function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
 
   return (
       <div className="flex flex-col items-center text-center pt-2 pb-4">
+        {/* The jar, and under it, over the text, the note taken out of it. */}
+        <div className="relative w-full flex justify-center">
         {/* The stage: the jar, and behind it the note that rises out of it. */}
         <div className="egg-stage relative w-36 h-36 mt-2" data-state={state} data-hint={hint || undefined}>
           <span aria-hidden="true" className="absolute inset-3 rounded-full bg-sk-primary-fixed/35 dark:bg-primary/10" />
@@ -143,24 +156,16 @@ function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
           <button
             type="button"
             onClick={tap}
-            aria-label={state === 'open' ? t('Take another note out of the jar') : t('Speisekammer jar')}
+            aria-label={t('Speisekammer jar')}
             className="relative z-10 w-full h-full rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sk-primary/50"
           >
             {/* Keyed by the tap, so each tap starts the wobble again. */}
             <SpeisekammerLogo key={hint ? `hint-${hint}` : 'jar'} size={144} state={state} hint={hint} className="w-full h-full text-sk-primary dark:text-primary" />
           </button>
         </div>
-
-        <h2 className="mt-3 font-serif text-3xl tracking-tight text-sk-primary dark:text-primary">{APP_NAME}</h2>
-        <p className="mt-1 font-serif italic text-base text-sk-on-surface-variant dark:text-muted-foreground">{t(APP_TAGLINE)}</p>
-        <p className="mt-3 inline-flex items-center rounded-full border border-sk-primary/30 dark:border-primary/30 px-3 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.2em] text-sk-primary dark:text-primary">
-          {t('Est. {year}', { year: ESTABLISHED })}
-        </p>
-        <p className="mt-4 max-w-sm font-sans text-sm leading-relaxed text-sk-on-surface-variant dark:text-muted-foreground">{t(PITCH.story)}</p>
-
-        <div aria-live="polite" className="w-full">
+        <div aria-live="polite" className="absolute inset-x-0 top-full z-20 -mt-4 flex justify-center pointer-events-none">
           {note && (
-            <figure key={noteKey} className="egg-note mt-6 mx-auto w-full max-w-sm text-left" data-testid="jar-note">
+            <figure key={noteKey} className="egg-note pointer-events-auto w-full max-w-sm text-left" data-testid="jar-note">
               <figcaption className="font-sans text-[11px] font-semibold uppercase tracking-[0.18em] text-sk-secondary">
                 {note.title}
               </figcaption>
@@ -169,17 +174,22 @@ function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
                   {note.text}
                 </blockquote>
               )}
-              <div className="mt-4 flex items-center justify-between gap-3">
-                <button type="button" onClick={showNote} className="text-sm font-sans font-semibold text-sk-primary dark:text-primary underline-offset-4 hover:underline">
-                  {t('Another one')}
-                </button>
-                <button type="button" onClick={putLidBack} className="text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground underline-offset-4 hover:underline">
+              <div className="mt-4 flex items-center justify-end gap-3">
+                <button type="button" onClick={putLidBack} className="text-sm font-sans font-semibold text-sk-primary dark:text-primary underline-offset-4 hover:underline">
                   {t('Put the lid back')}
                 </button>
               </div>
             </figure>
           )}
         </div>
+        </div>
+
+        <h2 className="mt-3 font-serif text-3xl tracking-tight text-sk-primary dark:text-primary">{APP_NAME}</h2>
+        <p className="mt-1 font-serif italic text-base text-sk-on-surface-variant dark:text-muted-foreground">{t(APP_TAGLINE)}</p>
+        <p className="mt-3 inline-flex items-center rounded-full border border-sk-primary/30 dark:border-primary/30 px-3 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.2em] text-sk-primary dark:text-primary">
+          {t('Est. {year}', { year: ESTABLISHED })}
+        </p>
+        <p className="mt-4 max-w-sm font-sans text-sm leading-relaxed text-sk-on-surface-variant dark:text-muted-foreground">{t(PITCH.motto)}</p>
 
         <dl className="mt-6 w-full max-w-sm divide-y divide-sk-outline-variant/40 dark:divide-border text-sm font-sans text-left">
           <div className="flex items-center justify-between gap-4 py-2.5">
@@ -197,21 +207,27 @@ function AboutContent({ onClose, onOpenWhatsNew }: Omit<Props, 'open'>) {
         </dl>
 
         <nav aria-label={t('More about Speisekammer')} className="mt-4 w-full max-w-sm grid gap-1">
-          <a href="/about" className="flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-sans text-sk-on-surface dark:text-foreground hover:bg-sk-surface-low dark:hover:bg-muted">
+          <a href="/about" onClick={(e) => { e.preventDefault(); setPage('top'); }} className="flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-sans text-sk-on-surface dark:text-foreground hover:bg-sk-surface-low dark:hover:bg-muted">
             <Info className="w-4 h-4 shrink-0 text-sk-outline dark:text-muted-foreground" aria-hidden="true" />
             {t('What Speisekammer can do')}
           </a>
-          <a href="/about#your-data" className="flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-sans text-sk-on-surface dark:text-foreground hover:bg-sk-surface-low dark:hover:bg-muted">
+          <a href="/about#your-data" onClick={(e) => { e.preventDefault(); setPage('your-data'); }} className="flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-sans text-sk-on-surface dark:text-foreground hover:bg-sk-surface-low dark:hover:bg-muted">
             <ShieldCheck className="w-4 h-4 shrink-0 text-sk-outline dark:text-muted-foreground" aria-hidden="true" />
             {t('Your data')}
           </a>
-          {onOpenWhatsNew && (
-            <button type="button" onClick={() => { onClose(); onOpenWhatsNew(); }} className="flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-sans text-sk-on-surface dark:text-foreground hover:bg-sk-surface-low dark:hover:bg-muted text-left">
-              <Sparkles className="w-4 h-4 shrink-0 text-sk-outline dark:text-muted-foreground" aria-hidden="true" />
-              {t("What's new")}
-            </button>
-          )}
         </nav>
+
+        {/* /about over the sheet, nested in it so Back and Escape close only
+            this and the sheet is still there, the jar as it was. */}
+        <Dialog open={page !== null} onOpenChange={(next) => { if (!next) setPage(null); }}>
+          <DialogContent
+            showCloseButton={false}
+            className="inset-0 translate-x-0 translate-y-0 max-w-none sm:max-w-none w-screen h-dvh max-h-dvh rounded-none border-0 ring-0 p-0 gap-0 block overflow-y-auto overscroll-contain bg-sk-surface dark:bg-zinc-950 text-left"
+          >
+            <DialogTitle className="sr-only">{page === 'your-data' ? t('Your data') : t('What Speisekammer can do')}</DialogTitle>
+            {page && <AboutPage onBack={() => setPage(null)} section={page === 'your-data' ? 'your-data' : undefined} />}
+          </DialogContent>
+        </Dialog>
       </div>
   );
 }

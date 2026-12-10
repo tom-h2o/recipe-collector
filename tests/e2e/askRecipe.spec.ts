@@ -98,9 +98,13 @@ test.describe('asking about a recipe', () => {
     await openRecipe(page);
     await page.getByRole('button', { name: /Ask about this recipe/ }).click();
 
-    await sheet(page).getByRole('button', { name: 'Only frozen' }).click();
-    await expect(page.getByLabel('Your question')).toHaveValue('I only have this frozen: ');
-    await expect(page.getByLabel('Your question')).toBeFocused();
+    await sheet(page).getByRole('button', { name: 'I only have …' }).click();
+    const field = page.getByLabel('Your question');
+    await expect(field).toHaveValue('I only have: ');
+    await expect(field).toBeFocused();
+    // The cursor after it, where the ingredient goes.
+    await page.keyboard.type('frozen spinach');
+    await expect(field).toHaveValue('I only have: frozen spinach');
     expect(sent).toHaveLength(0);
   });
 
@@ -110,23 +114,44 @@ test.describe('asking about a recipe', () => {
     await openRecipe(page);
     await page.getByRole('button', { name: /Ask about this recipe/ }).click();
     const ideas = sheet(page).getByRole('group', { name: 'Ideas' });
-    await expect(ideas.getByRole('button', { name: 'Missing ingredient' })).toBeVisible();
-    await expect(ideas.getByRole('button', { name: 'Make ahead' })).toBeVisible();
-    await expect(ideas.getByRole('button', { name: 'Vegetarian' })).toHaveCount(0);
+    await expect(ideas.getByRole('button')).toHaveText(["I'm missing …", 'I only have …', 'Can I prepare this ahead?']);
+    // And the line under the entry is general, not about frozen food.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: /Ask about this recipe/ })).toContainText('The AI knows this recipe.');
   });
 
-  test('a recipe with its own questions offers those, then "Missing ingredient"', async ({ page }) => {
+  test('a recipe with its own questions: the templates, then its questions, the whole question in a field that shows it', async ({ page }) => {
     await installMockBackend(page);
     await withOwnQuestions(page);
     const sent = await answerQuestions(page);
     await openRecipe(page);
-    await page.getByRole('button', { name: /Ask about this recipe/ }).click();
+    // The line under the entry is the recipe's first question.
+    const entry = page.getByRole('button', { name: /Ask about this recipe/ });
+    await expect(entry).toContainText('Can I bake this on a tray instead of a pizza stone?');
+    await entry.click();
 
     const chips = sheet(page).getByRole('group', { name: 'Ideas' }).getByRole('button');
-    await expect(chips).toHaveText(['No pizza stone?', 'Dough overnight?', 'Missing ingredient']);
-    await chips.first().click();
-    await expect(page.getByLabel('Your question')).toHaveValue('Can I bake this on a tray instead of a pizza stone?');
+    await expect(chips).toHaveText(["I'm missing …", 'I only have …', 'No pizza stone?', 'Dough overnight?']);
+    await chips.nth(2).click();
+    const field = page.getByLabel('Your question');
+    await expect(field).toHaveValue('Can I bake this on a tray instead of a pizza stone?');
+    // All of it in view, without scrolling the field.
+    const size = await field.evaluate((el) => ({ height: el.clientHeight, scroll: el.scrollHeight }));
+    expect(size.scroll).toBeLessThanOrEqual(size.height + 1);
     expect(sent).toHaveLength(0);
+  });
+
+  test('a long question in the field is shown whole: the field grows', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await installMockBackend(page);
+    await openRecipe(page);
+    await page.getByRole('button', { name: /Ask about this recipe/ }).click();
+    const field = page.getByLabel('Your question');
+    const oneLine = (await field.boundingBox())!.height;
+    await field.fill('Can I make the dough the day before and keep it in the fridge overnight, or does it rise too much?');
+    const grown = await field.evaluate((el) => ({ height: el.clientHeight, scroll: el.scrollHeight }));
+    expect(grown.height).toBeGreaterThan(oneLine + 10);
+    expect(grown.scroll).toBeLessThanOrEqual(grown.height + 1);
   });
 });
 
@@ -249,8 +274,10 @@ test("in German, a recipe's own questions are offered in German", async ({ brows
   await openRecipe(page);
   await page.getByRole('button', { name: /Frag zu diesem Rezept/ }).click();
   const chips = page.getByRole('dialog', { name: 'Frag zu diesem Rezept' }).getByRole('group').getByRole('button');
-  await expect(chips).toHaveText(['Kein Pizzastein?', 'Teig über Nacht?', 'Zutat fehlt']);
-  await chips.nth(1).click();
+  await expect(chips).toHaveText(['Mir fehlt …', 'Ich habe nur …', 'Kein Pizzastein?', 'Teig über Nacht?']);
+  await chips.nth(3).click();
   await expect(page.getByLabel('Deine Frage')).toHaveValue('Kann der Teig über Nacht im Kühlschrank gehen?');
+  await chips.first().click();
+  await expect(page.getByLabel('Deine Frage')).toHaveValue('Mir fehlt: ');
   await context.close();
 });

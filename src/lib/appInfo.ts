@@ -31,6 +31,10 @@ export const PITCH = {
   solution: msg(
     'Speisekammer keeps them in one place and in one form. Add a recipe from a link, a photo, a PDF or pasted text, or straight from Share on an iPhone, and the app reads it for you: ingredients, steps and times. From then on you can search it, scale it, translate it, plan a week with it, shop for it and cook from it step by step.',
   ),
+  /** Why it exists, in two sentences. Under the jar in About Speisekammer. */
+  motto: msg(
+    'Saved is not cooked. Speisekammer brings your recipes out of screenshots, notes and forgotten links into one place, so you don’t keep cooking the same thing.',
+  ),
   /** Where it comes from. On the About page only. */
   story: msg(
     'It began as a tool for one kitchen. Now family and friends keep their recipes in it too, and share them with each other.',

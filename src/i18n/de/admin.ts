@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Asking about a recipe': 'Fragen zum Rezept',
+  'Tap a suggestion and you see the whole question: the field now grows with it.':
+    'Tippst du einen Vorschlag an, siehst du die ganze Frage: Das Feld wächst jetzt mit.',
+  '“I’m missing …” and “I only have …” start the question for you: just add the ingredient.':
+    '„Mir fehlt …“ und „Ich habe nur …“ fangen die Frage für dich an: Du ergänzt nur noch die Zutat.',
+  'Under “Ask about this recipe” you now see a question that fits the dish.':
+    'Unter „Frag zu diesem Rezept“ steht jetzt eine Frage, die zum Gericht passt.',
   'Your account list has a new entry, “About Speisekammer”: the jar up close, since when the app exists, who made it, and which version you are running.':
     'In deiner Kontoliste gibt es einen neuen Eintrag, „Über Speisekammer“: das Glas aus der Nähe, seit wann es die App gibt, wer sie gemacht hat und welche Version du gerade nutzt.',
   'The jar is no longer a button in the top bar. Perhaps it is worth a closer look in its new place.':
