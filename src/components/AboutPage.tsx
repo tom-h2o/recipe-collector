@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react';
 import { SpeisekammerLogo } from '@/components/SpeisekammerLogo';
 import {
@@ -7,18 +8,35 @@ import { useT } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { isSignupOpen } from '@/lib/signupOpen';
 
+const BACK_CLASS = 'inline-flex items-center gap-2 h-10 pl-2.5 pr-4 rounded-full text-sm font-semibold text-sk-primary dark:text-primary hover:bg-sk-primary-fixed/40 dark:hover:bg-primary/15 transition-colors';
+
 interface Props {
   /** Where "create an account" goes. The app root shows the sign-in screen. */
   signUpHref?: string;
+  /**
+   * Shown inside the app (About Speisekammer): Back closes it instead of
+   * going to the app's start, so the person is back where they came from.
+   */
+  onBack?: () => void;
+  /** A part of the page to start at; otherwise the address's `#…`. */
+  section?: string;
 }
 
 /**
  * The /about page. Rendered before AuthGate, so it has to stand on its own for
  * someone with no account — it makes no queries and reads no session.
  */
-export function AboutPage({ signUpHref = '/' }: Props) {
+export function AboutPage({ signUpHref = '/', onBack, section }: Props) {
   const t = useT();
   const signupOpen = isSignupOpen();
+  // The browser looks for the address's #… before this lazily loaded page
+  // has drawn, finds nothing and stays at the top, so "Your data" showed the
+  // same view as the page itself. Look again once it is there.
+  useEffect(() => {
+    const id = section ?? (typeof window !== 'undefined' ? decodeURIComponent(window.location.hash.slice(1)) : '');
+    if (!id) return;
+    document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  }, [section]);
   return (
     <div className="min-h-screen bg-sk-surface dark:bg-zinc-950 text-sk-on-surface dark:text-foreground font-sans">
       {/* The way back. Opened from the Home Screen the app has no browser
@@ -27,12 +45,15 @@ export function AboutPage({ signUpHref = '/' }: Props) {
           of the status bar. */}
       <nav aria-label={t('Back')} className="sticky top-0 z-10 glass-bar pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center">
-          <a
-            href={signUpHref}
-            className="inline-flex items-center gap-2 h-10 pl-2.5 pr-4 rounded-full text-sm font-semibold text-sk-primary dark:text-primary hover:bg-sk-primary-fixed/40 dark:hover:bg-primary/15 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t('Back')}
-          </a>
+          {onBack ? (
+            <button type="button" onClick={onBack} className={BACK_CLASS}>
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t('Back')}
+            </button>
+          ) : (
+            <a href={signUpHref} className={BACK_CLASS}>
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t('Back')}
+            </a>
+          )}
         </div>
       </nav>
       <div className="max-w-4xl mx-auto px-6 pt-10 pb-[calc(4rem+var(--safe-bottom))] sm:pt-16 sm:pb-24 space-y-20">
@@ -96,7 +117,7 @@ export function AboutPage({ signUpHref = '/' }: Props) {
         </section>
 
         {/* ── What happens to your data ────────────────────────────────── */}
-        <section id="your-data" className="space-y-6 max-w-2xl mx-auto scroll-mt-8">
+        <section id="your-data" className="space-y-6 max-w-2xl mx-auto scroll-mt-[calc(4.5rem+var(--safe-top))]">
           <h2 className="font-serif text-2xl sm:text-3xl font-normal">{t('What happens to your data')}</h2>
           <dl className="space-y-5">
             {DATA_NOTE.map((item) => (

@@ -354,7 +354,7 @@ export function UserMenu({
         </>
       )}
 
-      <AboutSheet open={showAbout} onClose={() => setShowAbout(false)} onOpenWhatsNew={onOpenWhatsNew} />
+      <AboutSheet open={showAbout} onClose={() => setShowAbout(false)} />
 
       <FeedbackDialog isOpen={showFeedback} onClose={() => setShowFeedback(false)} view={currentView} />
 

@@ -5,7 +5,8 @@ import { openAccount } from './support/nav';
 /**
  * About Speisekammer, from the account list, and its easter egg: the jar.
  * Each of the first four taps shakes it a little and lifts the lid; the fifth
- * opens it, a note rises out and unfolds with a food fact. On a few days of
+ * opens it, a note rises out and unfolds with a food fact, right under the
+ * jar. One note per opening; the next one only after the lid is back on. On a few days of
  * the year the first note is a greeting. It used to live on the header's
  * logo and speak through a toast.
  */
@@ -70,15 +71,65 @@ test('five taps: the jar shakes, the lid flies off, a note unfolds with a food f
   await expect(note(page).locator('figcaption')).toHaveText(/Did you know\?|Speisekammer/);
   await expect(note(page).locator('blockquote')).not.toBeEmpty();
 
-  // Open, one tap takes the next note out.
+  // The note sits right under the jar, over the text below it.
+  await note(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const jarBox = (await jar(page).boundingBox())!;
+  const noteBox = (await note(page).boundingBox())!;
+  expect(noteBox.y).toBeGreaterThan(jarBox.y + jarBox.height - 30);
+  expect(noteBox.y).toBeLessThan(jarBox.y + jarBox.height + 10);
+
+  // One note per opening: taps on the open jar (one too many while
+  // counting) change nothing, and there is no button for another.
   const first = await note(page).locator('blockquote').textContent();
-  await sheet(page).getByRole('button', { name: 'Take another note out of the jar' }).click();
-  await expect(note(page).locator('blockquote')).not.toHaveText(first ?? '');
+  await tapJar(page, 3);
+  await page.waitForTimeout(800);
+  await expect(note(page).locator('blockquote')).toHaveText(first ?? '');
+  await expect(svg).toHaveAttribute('data-state', 'open');
+  await expect(note(page).getByRole('button')).toHaveText(['Put the lid back']);
 
   await note(page).getByRole('button', { name: 'Put the lid back' }).click();
   await expect(note(page)).toHaveCount(0);
   await expect(svg).not.toHaveAttribute('data-state', /.+/);
   await expect(jar(page)).toBeVisible();
+
+  // Opened again, the next note.
+  await tapJar(page);
+  await expect(note(page).locator('blockquote')).not.toHaveText(first ?? '');
+});
+
+test('the two links open the page inside the app; Back returns to the sheet', async ({ page }) => {
+  await openAbout(page, new Date(2027, 6, 14, 12));
+  // What's new has its own entry in the account list, so it is not here.
+  await expect(sheet(page).getByRole('button', { name: "What's new" })).toHaveCount(0);
+
+  await tapJar(page);
+  await expect(note(page)).toBeVisible();
+
+  await sheet(page).getByRole('link', { name: 'Your data' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const data = page.getByRole('heading', { name: 'What happens to your data' });
+  await expect(data).toBeInViewport();
+  // Not hidden under the sticky bar.
+  const bar = (await page.getByRole('navigation', { name: 'Back' }).last().boundingBox())!;
+  expect((await data.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(data).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+  // The jar as it was left.
+  await expect(note(page)).toBeVisible();
+
+  await sheet(page).getByRole('link', { name: 'What Speisekammer can do' }).click();
+  await expect(page.getByRole('heading', { name: 'Why it exists' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Why it exists' })).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+});
+
+test('/about#your-data, opened as an address, starts at the data section', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/about#your-data');
+  await expect(page.getByRole('heading', { name: 'What happens to your data' })).toBeInViewport();
 });
 
 test('closing the sheet puts the lid back', async ({ page }) => {
@@ -114,7 +165,10 @@ test.describe('on a day with a greeting', () => {
     await expect(note(page).locator('figcaption')).toHaveText('Merry Christmas!');
     await expect(note(page).locator('blockquote')).toHaveCount(0);
 
-    await note(page).getByRole('button', { name: 'Another one' }).click();
+    await note(page).getByRole('button', { name: 'Put the lid back' }).click();
+    await expect(note(page)).toHaveCount(0);
+    await expect(sheet(page).locator('svg.jar')).not.toHaveAttribute('data-state', /.+/);
+    await tapJar(page);
     await expect(note(page).locator('figcaption')).toHaveText(/Did you know\?|Speisekammer/);
 
     await page.reload();
