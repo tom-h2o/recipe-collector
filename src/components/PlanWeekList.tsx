@@ -4,6 +4,7 @@ import { AnchoredMenu } from '@/components/AnchoredMenu';
 import { MEAL_TYPES } from '@/lib/constants';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { MealPlan, Recipe } from '@/types';
+import { recipePicture } from '../../shared/recipePicture';
 
 /** How far a row is pulled to the left before letting go removes it. */
 export const SWIPE_REMOVE_DISTANCE = 96;
@@ -176,7 +177,7 @@ function PlanMealRow({ meal, title, portions, editable, onOpen, onPortions, onRe
   }
 
   const mealLabel = t(meal.meal_type);
-  const image = meal.recipe?.image_url;
+  const image = recipePicture(meal.recipe)?.url;
 
   return (
     <li className="relative overflow-hidden rounded-xl" data-plan-entry={meal.id}>

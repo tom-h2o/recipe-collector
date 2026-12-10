@@ -28,7 +28,7 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
   },
   tag: {
     title: msg('Tags and search words'),
-    when: msg('After every save, and for Admin → System → Add search words.'),
+    when: msg('After every save, and for Admin → System → Add search words and questions.'),
   },
   nutrition: {
     title: msg('Nutrition estimate'),
@@ -53,6 +53,14 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
   suggest: {
     title: msg('What can I cook?'),
     when: msg('The ingredients a person typed and up to 30 of their recipes.'),
+  },
+  'cover-check': {
+    title: msg('Does the cover show the dish?'),
+    when: msg('Before a drawing is made: sent with a recipe\'s own photo, which may be a cookbook page or a handwritten card.'),
+  },
+  sketch: {
+    title: msg('Drawing of a dish'),
+    when: msg('Only when the admin has chosen an image model in Admin → System: for a recipe without a photo of the dish, from how the dish looks.'),
   },
   repair: {
     title: msg('JSON repair'),

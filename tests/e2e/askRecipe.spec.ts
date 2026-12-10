@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { installMockBackend } from './support/mockBackend';
+import { installMockBackend, MOCK_RECIPES } from './support/mockBackend';
 
 /**
  * "Ask about this recipe": a question to the AI from the open recipe, with
@@ -104,6 +104,55 @@ test.describe('asking about a recipe', () => {
     expect(sent).toHaveLength(0);
   });
 
+  test('a vegetarian recipe without its own questions is not offered "Vegetarian"', async ({ page }) => {
+    // The pizza is tagged Vegetarian; it used to be offered "How do I make this vegetarian?".
+    await installMockBackend(page);
+    await openRecipe(page);
+    await page.getByRole('button', { name: /Ask about this recipe/ }).click();
+    const ideas = sheet(page).getByRole('group', { name: 'Ideas' });
+    await expect(ideas.getByRole('button', { name: 'Missing ingredient' })).toBeVisible();
+    await expect(ideas.getByRole('button', { name: 'Make ahead' })).toBeVisible();
+    await expect(ideas.getByRole('button', { name: 'Vegetarian' })).toHaveCount(0);
+  });
+
+  test('a recipe with its own questions offers those, then "Missing ingredient"', async ({ page }) => {
+    await installMockBackend(page);
+    await withOwnQuestions(page);
+    const sent = await answerQuestions(page);
+    await openRecipe(page);
+    await page.getByRole('button', { name: /Ask about this recipe/ }).click();
+
+    const chips = sheet(page).getByRole('group', { name: 'Ideas' }).getByRole('button');
+    await expect(chips).toHaveText(['No pizza stone?', 'Dough overnight?', 'Missing ingredient']);
+    await chips.first().click();
+    await expect(page.getByLabel('Your question')).toHaveValue('Can I bake this on a tray instead of a pizza stone?');
+    expect(sent).toHaveLength(0);
+  });
+});
+
+const OWN_QUESTIONS = [
+  {
+    en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a pizza stone?' },
+    de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Pizzastein backen?' },
+  },
+  {
+    en: { label: 'Dough overnight?', question: 'Can the dough rest in the fridge overnight?' },
+    de: { label: 'Teig über Nacht?', question: 'Kann der Teig über Nacht im Kühlschrank gehen?' },
+  },
+  // Not shown: the shape is the column's, and a broken item is left out.
+  { en: { label: '' } },
+];
+
+/** The pizza as stored after tagging since migration 0083: with questions of its own. */
+async function withOwnQuestions(page: Page) {
+  // Registered after the mock backend's, so it is asked first.
+  await page.route('**/rest/v1/recipes*', async (route) => {
+    const rows = MOCK_RECIPES.map((r, i) => (i === 0 ? { ...r, ask_questions: OWN_QUESTIONS } : r));
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
+  });
+}
+
+test.describe('asking about a recipe, continued', () => {
   test('Escape closes the sheet only, and the conversation is still there when it opens again', async ({ page }) => {
     await installMockBackend(page);
     await answerQuestions(page);
@@ -189,5 +238,19 @@ test('in German, the entry and the sheet speak German', async ({ browser }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('ask-answer')).toHaveCount(1);
   expect(sent[0].language).toBe('de');
+  await context.close();
+});
+
+test("in German, a recipe's own questions are offered in German", async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de-DE' });
+  const page = await context.newPage();
+  await installMockBackend(page);
+  await withOwnQuestions(page);
+  await openRecipe(page);
+  await page.getByRole('button', { name: /Frag zu diesem Rezept/ }).click();
+  const chips = page.getByRole('dialog', { name: 'Frag zu diesem Rezept' }).getByRole('group').getByRole('button');
+  await expect(chips).toHaveText(['Kein Pizzastein?', 'Teig über Nacht?', 'Zutat fehlt']);
+  await chips.nth(1).click();
+  await expect(page.getByLabel('Deine Frage')).toHaveValue('Kann der Teig über Nacht im Kühlschrank gehen?');
   await context.close();
 });

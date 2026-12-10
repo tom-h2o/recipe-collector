@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   LogOut, KeyRound, Eye, EyeOff, X, Download, Trash2, Sparkles, MessageSquare,
-  Settings, Sun, Moon, ShieldCheck, UserRound, ChevronRight, Compass } from 'lucide-react';
+  Settings, Sun, Moon, ShieldCheck, UserRound, ChevronRight, Compass, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useAuth } from '@/hooks/useAuth';
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { AnchoredMenu } from '@/components/AnchoredMenu';
 import { Label } from '@/components/ui/label';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
+import { AboutSheet } from '@/components/AboutSheet';
 import { Sheet } from '@/components/Sheet';
 import { cn } from '@/lib/utils';
 import { displayNameOf, initialsOf, MAX_NAME_LENGTH } from '@/lib/displayName';
@@ -65,6 +66,7 @@ export function UserMenu({
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showName, setShowName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -259,6 +261,10 @@ export function UserMenu({
             )}
           </button>
         )}
+        <button type="button" onClick={go(() => setShowAbout(true))} className={ROW}>
+          <Info className={ROW_ICON} />
+          {t('About Speisekammer')}
+        </button>
         <button type="button" onClick={go(() => setShowFeedback(true))} className={ROW}>
           <MessageSquare className={ROW_ICON} />
           {t('Send feedback')}
@@ -347,6 +353,8 @@ export function UserMenu({
           </Sheet>
         </>
       )}
+
+      <AboutSheet open={showAbout} onClose={() => setShowAbout(false)} onOpenWhatsNew={onOpenWhatsNew} />
 
       <FeedbackDialog isOpen={showFeedback} onClose={() => setShowFeedback(false)} view={currentView} />
 

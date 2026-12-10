@@ -103,7 +103,7 @@ test('settings dialog', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'General', selected: true })).toBeVisible();
   expect(await auditSerious(page, 'settings')).toEqual([]);
   await page.getByRole('tab', { name: 'AI models' }).click();
-  await expect(page.getByText('Main model', { exact: true })).toBeVisible();
+  await expect(page.getByText('Model per task', { exact: true })).toBeVisible();
   expect(await auditSerious(page, 'settings: AI models')).toEqual([]);
 });
 

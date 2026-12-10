@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 /**
- * Admin → System → "Add search words" (migration 0080): recipes tagged before
- * the search read German and English words get them, a few per request. What
+ * Admin → System → "Add search words and questions" (migrations 0080, 0083):
+ * recipes tagged before the search read German and English words, or before
+ * the questions for "Ask about this recipe" existed, get what they lack, a
+ * few per request. What
  * matters here: only the admin can spend those AI calls, tags are never
  * touched, a recipe that fails does not stall the run, and counting costs
  * nothing.
@@ -19,7 +21,7 @@ const h = vi.hoisted(() => {
     userId: vi.fn<() => Promise<string | null>>(),
     ops: [] as { table: string; op: string; args: unknown[] }[],
     result: vi.fn<(table: string, ops: string[], args: unknown[][]) => unknown>(),
-    addSearchWords: vi.fn<(ctx: unknown, recipe: { id: string }) => Promise<boolean>>(),
+    addSearchWordsAndQuestions: vi.fn<(ctx: unknown, recipe: { id: string }) => Promise<boolean>>(),
   };
 });
 
@@ -29,7 +31,7 @@ vi.mock('./_lib/supabase.js', async (importOriginal) => {
     const seen: string[] = [];
     const args: unknown[][] = [];
     const builder: Record<string, unknown> = {};
-    for (const op of ['select', 'order', 'limit', 'is', 'not', 'eq', 'maybeSingle']) {
+    for (const op of ['select', 'order', 'limit', 'is', 'or', 'not', 'eq', 'maybeSingle']) {
       builder[op] = (...a: unknown[]) => { h.ops.push({ table, op, args: a }); seen.push(op); args.push(a); return builder; };
     }
     builder.then = (resolve: (v: unknown) => unknown) => Promise.resolve(h.result(table, seen, args)).then(resolve);
@@ -45,7 +47,7 @@ vi.mock('./_lib/supabase.js', async (importOriginal) => {
     }),
   };
 });
-vi.mock('./_lib/enrich.js', () => ({ addSearchWords: h.addSearchWords }));
+vi.mock('./_lib/enrich.js', () => ({ addSearchWordsAndQuestions: h.addSearchWordsAndQuestions }));
 vi.mock('./_lib/gemini.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./_lib/gemini.js')>()),
   getGeminiClient: () => ({}),
@@ -80,7 +82,7 @@ beforeEach(() => {
   h.ops.length = 0;
   h.userId.mockResolvedValue(ADMIN);
   delete process.env.ADMIN_USER_ID;
-  h.addSearchWords.mockResolvedValue(true);
+  h.addSearchWordsAndQuestions.mockResolvedValue(true);
 });
 
 describe('POST /api/account?action=search-words', () => {
@@ -89,7 +91,7 @@ describe('POST /api/account?action=search-words', () => {
     recipesMissing([5], [{ id: A }]);
     const res = await call({});
     expect(res.statusCode).toBe(403);
-    expect(h.addSearchWords).not.toHaveBeenCalled();
+    expect(h.addSearchWordsAndQuestions).not.toHaveBeenCalled();
   });
 
   it('reads a batch of recipes without search words and says how many are left', async () => {
@@ -97,11 +99,13 @@ describe('POST /api/account?action=search-words', () => {
     const res = await call({ limit: 2 });
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ done: 2, failed: [], remaining: 3 });
-    expect(h.addSearchWords).toHaveBeenCalledTimes(2);
-    // Only recipes that have none, oldest first, never more than asked for.
-    expect(h.ops.filter((o) => o.op === 'is').every((o) => o.args[0] === 'search_keywords' && o.args[1] === null)).toBe(true);
+    expect(h.addSearchWordsAndQuestions).toHaveBeenCalledTimes(2);
+    // Only recipes missing words or questions, oldest first, never more than asked for.
+    const filters = h.ops.filter((o) => o.op === 'or');
+    expect(filters.length).toBeGreaterThan(0);
+    expect(filters.every((o) => o.args[0] === 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null')).toBe(true);
     expect(h.ops.find((o) => o.op === 'limit')?.args).toEqual([2]);
-    // The words are stored by addSearchWords; this endpoint never writes tags.
+    // What is missing is stored by addSearchWordsAndQuestions; this endpoint never writes tags.
     expect(h.ops.some((o) => o.op === 'update')).toBe(false);
   });
 
@@ -109,12 +113,12 @@ describe('POST /api/account?action=search-words', () => {
     recipesMissing([7], [{ id: A }]);
     const res = await call({ limit: 0 });
     expect(res.body).toEqual({ done: 0, failed: [], remaining: 7 });
-    expect(h.addSearchWords).not.toHaveBeenCalled();
+    expect(h.addSearchWordsAndQuestions).not.toHaveBeenCalled();
   });
 
   it('reports a recipe that failed, so the run can leave it out', async () => {
     recipesMissing([2, 1], [{ id: A }, { id: B }]);
-    h.addSearchWords.mockImplementation(async (_ctx, recipe) => {
+    h.addSearchWordsAndQuestions.mockImplementation(async (_ctx, recipe) => {
       if (recipe.id === B) throw new Error('model unavailable');
       return true;
     });
@@ -134,13 +138,13 @@ describe('POST /api/account?action=search-words', () => {
     recipesMissing([9], [{ id: A }]);
     expect((await call({ limit: 50 })).statusCode).toBe(400);
     expect((await call({ skip: ['x) or (1=1'] })).statusCode).toBe(400);
-    expect(h.addSearchWords).not.toHaveBeenCalled();
+    expect(h.addSearchWordsAndQuestions).not.toHaveBeenCalled();
   });
 
   it('says so when the migration has not run yet', async () => {
-    h.result.mockReturnValue({ count: null, error: { code: '42703', message: 'column recipes.search_keywords does not exist' } });
+    h.result.mockReturnValue({ count: null, error: { code: '42703', message: 'column recipes.ask_questions does not exist' } });
     const res = await call({});
     expect(res.statusCode).toBe(503);
-    expect(res.body).toEqual({ error: 'Search words need the latest database migration. Try again in a few minutes.' });
+    expect(res.body).toEqual({ error: 'Search words and questions need the latest database migration. Try again in a few minutes.' });
   });
 });

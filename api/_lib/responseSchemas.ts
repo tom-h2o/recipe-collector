@@ -95,9 +95,28 @@ export const tagResponseSchema: Schema = {
   properties: {
     tags: tagListSchema,
     search_words: { type: Type.ARRAY, items: { type: Type.STRING } },
+    // Questions for "Ask about this recipe" (migration 0083), in both of the
+    // app's languages. Flat keys rather than nested objects per language:
+    // one level is all both providers' formats need to hold the shape.
+    ask_questions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          label_en: { type: Type.STRING },
+          question_en: { type: Type.STRING },
+          label_de: { type: Type.STRING },
+          question_de: { type: Type.STRING },
+        },
+        required: ['label_en', 'question_en', 'label_de', 'question_de'],
+        propertyOrdering: ['label_en', 'question_en', 'label_de', 'question_de'],
+      },
+    },
+    // How the dish looks, for its drawn picture (migration 0084).
+    dish_look: { type: Type.STRING },
   },
-  required: ['tags', 'search_words'],
-  propertyOrdering: ['tags', 'search_words'],
+  required: ['tags', 'search_words', 'ask_questions', 'dish_look'],
+  propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look'],
 };
 
 export const nutritionResponseSchema: Schema = {
@@ -174,4 +193,14 @@ export const askResponseSchema: Schema = {
   },
   required: ['answer'],
   propertyOrdering: ['answer'],
+};
+
+/** Whether a recipe's cover shows the dish (migration 0085). */
+export const coverCheckResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    shows_dish: { type: Type.BOOLEAN },
+  },
+  required: ['shows_dish'],
+  propertyOrdering: ['shows_dish'],
 };

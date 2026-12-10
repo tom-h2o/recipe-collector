@@ -4,6 +4,7 @@ import { Star, Users, Loader2, Clock, ExternalLink, Share2 } from 'lucide-react'
 import { parseIngredients } from '@/lib/recipeUtils';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { Recipe } from '@/types';
+import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
   recipe: Recipe;
@@ -24,6 +25,8 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
   const t = useT();
   const [imgError, setImgError] = useState(false);
   const totalTime = (recipe.prep_time_mins ?? 0) + (recipe.cook_time_mins ?? 0);
+  const picture = imgError ? null : recipePicture(recipe);
+  const hasPicture = Boolean(picture);
 
   return (
     <div
@@ -31,11 +34,19 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
       data-pressable="surface"
       className="recipe-card cursor-pointer overflow-hidden flex flex-col group rounded-xl bg-white dark:bg-card transition-shadow duration-300"
     >
-      {/* Image — 40% of card height */}
-      <div className="aspect-[4/3] w-full overflow-hidden bg-sk-surface-low dark:bg-muted relative rounded-xl">
-        {recipe.image_url && !imgError ? (
+      {/*
+        The picture. Without one, a phone (one card per row) gets a short band
+        with the first letter: at 4:3 the letter filled most of the screen and
+        only one recipe fitted on it. From `sm` the cards sit side by side and
+        keep 4:3, so a row's titles line up whether or not each has a photo.
+      */}
+      <div
+        data-card-picture={picture?.kind ?? 'placeholder'}
+        className={`${hasPicture ? 'aspect-[4/3]' : 'aspect-[3/1] sm:aspect-[4/3]'} w-full overflow-hidden bg-sk-surface-low dark:bg-muted relative rounded-xl`}
+      >
+        {hasPicture ? (
           <img
-            src={recipe.image_url}
+            src={picture!.url}
             loading="lazy"
             decoding="async"
             alt={recipe.title}
@@ -44,7 +55,7 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-sk-primary-fixed to-sk-surface-low dark:from-muted dark:to-muted">
-            <span className="text-6xl font-serif font-normal text-sk-primary/30 dark:text-primary/20 select-none">
+            <span className="text-5xl sm:text-6xl font-serif font-normal text-sk-primary/30 dark:text-primary/20 select-none">
               {recipe.title?.[0]?.toUpperCase() ?? '?'}
             </span>
           </div>

@@ -1,4 +1,5 @@
 import { SearchWordsBackfill } from './SearchWordsBackfill';
+import { SketchBackfill } from './SketchBackfill';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, MinusCircle, Play, XCircle } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -331,6 +332,7 @@ export function SystemCheck() {
       </Card>
 
       <SearchWordsBackfill />
+      <SketchBackfill />
     </div>
   );
 }

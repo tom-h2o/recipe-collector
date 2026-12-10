@@ -66,7 +66,6 @@ test('everyone else sees the model per task, and nothing to change it with', asy
   await expect(list.getByRole('listitem').filter({ hasText: 'Questions about a recipe' })).toContainText('Claude Sonnet');
   await expect(list.getByRole('listitem')).toHaveCount(9);
 
-  await expect(page.getByLabel('Main model')).toHaveCount(0);
   await expect(page.getByLabel(/^Model for /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use recommended' })).toHaveCount(0);
   // A model nothing runs on is not mentioned at all.
@@ -83,6 +82,11 @@ test('the admin changes a task\'s model for everyone through the admin endpoint'
   await expect(page.getByText('apply to everyone using the app')).toBeVisible();
   const tagging = page.getByLabel('Model for Tagging');
   await expect(tagging).toContainText('Claude Haiku');
+  // No main model any more (0086): every task shows the model it runs on,
+  // a task without an entry the hidden fallback, and none offers "Same as main".
+  await expect(page.getByText('Main model', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Model for Questions about a recipe')).toContainText('Claude Sonnet');
+  await expect(page.getByRole('dialog')).not.toContainText('Same as main');
 
   await tagging.click();
   await page.getByRole('option', { name: /^Claude Sonnet/ }).click();

@@ -49,6 +49,22 @@ export interface Recipe {
    * through the get_shared_recipe RPC, which does not return this column.
    */
   public_share_token?: string | null;
+  /**
+   * Questions for "Ask about this recipe" that fit this recipe, written by the
+   * AI when it is tagged (migration 0083; shape in shared/askQuestions.ts).
+   * null: not written yet. Read only through `askQuestionsFor()`.
+   */
+  ask_questions?: unknown;
+  /**
+   * How the finished dish looks, in English, written by the AI when it is
+   * tagged (migration 0084): the subject of its drawn picture
+   * (`sketchPrompt()` in shared/sketchPrompt.ts). null: not written yet.
+   */
+  dish_look?: string | null;
+  /** A drawing of the dish (migration 0085); shown when there is no photo of it. */
+  sketch_url?: string | null;
+  /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
+  cover_shows_dish?: boolean | null;
 }
 
 export interface RecipeTranslation {
@@ -95,7 +111,7 @@ export interface PantryItem {
 }
 
 /** Where a gallery image came from, shown as a badge. */
-export type RecipeImageSource = 'upload' | 'website' | 'stock';
+export type RecipeImageSource = 'upload' | 'website' | 'stock' | 'sketch';
 
 export interface RecipeImage {
   id: string;

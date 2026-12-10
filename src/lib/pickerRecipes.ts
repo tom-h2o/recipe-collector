@@ -11,12 +11,12 @@
 import type { Recipe } from '@/types';
 
 /** The columns a row in the picker needs; not the 768-float embedding. */
-export const PICKER_COLUMNS = 'id, title, image_url, servings, tags, is_favourite, preferred_language, user_id';
+export const PICKER_COLUMNS = 'id, title, image_url, sketch_url, cover_shows_dish, servings, tags, is_favourite, preferred_language, user_id';
 
 /** More than anyone's vault holds; below the API's silent 1000-row cap. */
 export const PICKER_LIMIT = 500;
 
-export type PickerRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'servings' | 'tags' | 'is_favourite' | 'preferred_language' | 'user_id'>;
+export type PickerRecipe = Pick<Recipe, 'id' | 'title' | 'image_url' | 'sketch_url' | 'cover_shows_dish' | 'servings' | 'tags' | 'is_favourite' | 'preferred_language' | 'user_id'>;
 
 export interface PickerSections {
   /** Recipes tagged with the meal being filled ("Breakfast" for breakfast). */

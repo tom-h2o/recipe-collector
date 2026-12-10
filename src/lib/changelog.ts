@@ -32,6 +32,33 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-13',
+    date: '2026-12-10',
+    title: msg('About Speisekammer'),
+    items: [
+      msg('Your account list has a new entry, “About Speisekammer”: the jar up close, since when the app exists, who made it, and which version you are running.'),
+      msg('The jar is no longer a button in the top bar. Perhaps it is worth a closer look in its new place.'),
+    ],
+  },
+  {
+    id: '2027-01-12',
+    date: '2026-12-10',
+    title: msg('Questions that fit the recipe'),
+    items: [
+      msg('“Ask about this recipe” now suggests questions that fit the dish, like “No pizza stone?” for a pizza, instead of the same ideas for every recipe. Tap one to put it in the field.'),
+      msg('Recipes you add from now on get their questions straight away. Older recipes keep the general ideas until they have been read again.'),
+    ],
+  },
+  {
+    id: '2027-01-11',
+    date: '2026-12-09',
+    title: msg('The steps come right after the ingredients'),
+    items: [
+      msg('On a phone, an open recipe now shows the steps straight after the ingredients. The calories and nutrients come after the steps.'),
+      msg('A recipe without a photo takes up much less room, in the list and when you open it, so more recipes fit on the screen.'),
+    ],
+  },
+  {
     id: '2027-01-10',
     date: '2026-12-08',
     title: msg('An open recipe is a sheet you can pull down'),

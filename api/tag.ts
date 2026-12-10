@@ -6,6 +6,8 @@ import { getGeminiClient, describeGeminiError } from './_lib/gemini.js';
 import { captureException } from './_lib/sentry.js';
 import { tagSchema } from './_lib/schemas.js';
 import { DailyLimitError, tagRecipe } from './_lib/enrich.js';
+import { illustrateRecipe } from './_lib/sketch.js';
+import { waitUntil } from '@vercel/functions';
 
 /**
  * Tags a recipe the app has just saved. The work itself is tagRecipe() in
@@ -32,6 +34,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       { supabase, client: getGeminiClient(apiKey), settings, userId },
       { id: recipeId, title, description, ingredients, instructions },
     );
+    // A drawing, if drawing is on and the recipe has no photo of the dish
+    // (migration 0085). After the answer: the card's spinner waits for tags
+    // and nutrition, not for a picture, and illustrateRecipe never throws.
+    waitUntil(illustrateRecipe(supabase, recipeId));
     return res.status(200).json({ tags });
   } catch (err: unknown) {
     if (err instanceof ZodError) return res.status(400).json({ error: err.issues[0]?.message ?? 'Invalid request' });

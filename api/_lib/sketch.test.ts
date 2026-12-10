@@ -1,0 +1,209 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GoogleGenAI } from '@google/genai';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+vi.mock('./sentry.js', () => ({ captureException: vi.fn() }));
+vi.mock('./gemini.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./gemini.js')>(),
+  generateFromParts: vi.fn(),
+}));
+vi.mock('./supabase.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./supabase.js')>(),
+  getSettings: vi.fn(async () => ({ gemini_model: 'gemini-3.5-flash-lite', task_models: {}, temperature_unit: 'C' })),
+}));
+
+import { generateFromParts } from './gemini.js';
+import { illustrateRecipe, pictureFromAnswer, readSketchModel, SketchError } from './sketch';
+
+const PROJECT = 'https://proj.supabase.co';
+const OWN = (path: string) => `${PROJECT}/storage/v1/object/public/recipe-images/${path}`;
+const PNG_BASE64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString('base64');
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
+type Row = Record<string, unknown>;
+
+/** Just enough of the tables and the bucket for one recipe's drawing. */
+function fakeDatabase(tables: Record<string, Row[]>) {
+  const uploads: string[] = [];
+  const removedFiles: string[] = [];
+  const logs: Row[] = [];
+  const from = (table: string) => {
+    const filters: ((r: Row) => boolean)[] = [];
+    let update: Row | null = null;
+    let remove = false;
+    const rows = () => (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+    const chain = {
+      select: () => chain,
+      eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
+      limit: () => chain,
+      order: () => chain,
+      update: (values: Row) => { update = values; return chain; },
+      delete: () => { remove = true; return chain; },
+      insert: async (row: Row) => {
+        if (table === 'gemini_logs') logs.push(row);
+        else (tables[table] ??= []).push(row);
+        return { error: null };
+      },
+      single: async () => ({ data: rows()[0] ?? null, error: null }),
+      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      then: (resolve: (v: unknown) => unknown) => {
+        const hit = rows();
+        if (update) for (const r of hit) Object.assign(r, update);
+        if (remove) tables[table] = (tables[table] ?? []).filter((r) => !hit.includes(r));
+        return Promise.resolve({ data: hit, error: null }).then(resolve);
+      },
+    };
+    return chain;
+  };
+  const supabase = {
+    from,
+    storage: {
+      from: () => ({
+        upload: async (path: string) => { uploads.push(path); return { error: null }; },
+        getPublicUrl: (path: string) => ({ data: { publicUrl: OWN(path) } }),
+        remove: async (paths: string[]) => { removedFiles.push(...paths); return { error: null }; },
+      }),
+    },
+  };
+  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, removedFiles, logs };
+}
+
+function imageClient(answer: () => Promise<unknown>) {
+  const generateContent = vi.fn(answer);
+  return { client: { models: { generateContent } } as unknown as GoogleGenAI, generateContent };
+}
+const drawing = () => Promise.resolve({ modelVersion: 'img-1', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: PNG_BASE64 } }] } }] });
+
+function recipe(fields: Row = {}): Row {
+  return { id: 'r1', user_id: 'u1', image_url: null, cover_shows_dish: null, sketch_url: null, dish_look: 'A round pizza with basil.', ...fields };
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_SUPABASE_URL', PROJECT);
+  vi.mocked(generateFromParts).mockReset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('pictureFromAnswer', () => {
+  it('takes the first picture in the answer', () => {
+    const picture = pictureFromAnswer({ candidates: [{ content: { parts: [{ text: 'here' }, { inlineData: { mimeType: 'image/png', data: PNG_BASE64 } }] } }] });
+    expect(picture.mimeType).toBe('image/png');
+    expect(picture.bytes[0]).toBe(0x89);
+  });
+
+  it('says why there is no picture', () => {
+    expect(() => pictureFromAnswer({ promptFeedback: { blockReason: 'SAFETY' } })).toThrow(SketchError);
+    expect(() => pictureFromAnswer({ candidates: [{ finishReason: 'IMAGE_SAFETY', content: { parts: [] } }] })).toThrow(/IMAGE_SAFETY/);
+  });
+});
+
+describe('readSketchModel', () => {
+  it('is off without a model, or with an id the app does not offer', async () => {
+    expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: null }] }).supabase)).toBeNull();
+    expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: 'gemini-made-up' }] }).supabase)).toBeNull();
+    expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: 'gemini-nano-banana-3' }] }).supabase)).toBe('gemini-nano-banana-3');
+  });
+});
+
+describe('illustrateRecipe', () => {
+  it('does nothing while drawing is off', async () => {
+    const db = fakeDatabase({ settings: [{ id: 1, sketch_model: null }], recipes: [recipe()] });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { client })).toEqual({ outcome: 'off' });
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('draws a recipe without a picture and stores the drawing, in the gallery too', async () => {
+    const db = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
+    const { client } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
+    expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
+    expect(db.tables.recipes[0].sketch_url).toBe(OWN(db.uploads[0]));
+    expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'success', recipe_id: 'r1', user_id: 'u1' })]);
+    // In the gallery, so it can be chosen as the cover like any photo.
+    expect(db.tables.recipe_images).toEqual([expect.objectContaining({ recipe_id: 'r1', url: OWN(db.uploads[0]), source: 'sketch' })]);
+  });
+
+  it('draws again on request: the new drawing replaces the old, in the gallery and as the chosen cover', async () => {
+    const old = OWN('sketches/r1-old.png');
+    const db = fakeDatabase({
+      recipes: [recipe({ image_url: old, cover_shows_dish: true, sketch_url: old })],
+      recipe_images: [{ recipe_id: 'r1', url: OWN('card.jpg'), sort_order: 0 }, { recipe_id: 'r1', url: old, source: 'sketch', sort_order: 1 }],
+    });
+    const { client } = imageClient(drawing);
+    const result = await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client, force: true });
+    const fresh = OWN(db.uploads[0]);
+    expect(result).toMatchObject({ outcome: 'drawn', sketch_url: fresh, image_url: fresh });
+    expect(db.tables.recipes[0]).toMatchObject({ sketch_url: fresh, image_url: fresh });
+    expect(db.tables.recipe_images.map((i) => i.url)).toEqual([OWN('card.jpg'), fresh]);
+    expect(db.removedFiles).toEqual(['sketches/r1-old.png']);
+  });
+
+  it('draws again without touching a cover the person chose that is not the drawing', async () => {
+    const old = OWN('sketches/r1-old.png');
+    const db = fakeDatabase({
+      recipes: [recipe({ image_url: OWN('dish.jpg'), cover_shows_dish: true, sketch_url: old })],
+      recipe_images: [{ recipe_id: 'r1', url: OWN('dish.jpg') }, { recipe_id: 'r1', url: old, source: 'sketch' }],
+    });
+    const { client } = imageClient(drawing);
+    await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client, force: true });
+    expect(db.tables.recipes[0].image_url).toBe(OWN('dish.jpg'));
+  });
+
+  it('takes a picture from a web page to show the dish, without asking a model', async () => {
+    const db = fakeDatabase({ recipes: [recipe({ image_url: 'https://site.example/pizza.jpg' })] });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'cover-shows-dish' });
+    expect(db.tables.recipes[0].cover_shows_dish).toBe(true);
+    expect(generateContent).not.toHaveBeenCalled();
+    expect(generateFromParts).not.toHaveBeenCalled();
+  });
+
+  it('looks at its own photo; a handwritten card gets a drawing and stays in the gallery', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JPEG)));
+    vi.mocked(generateFromParts).mockResolvedValue({ text: '{"shows_dish": false}', modelVersion: 'v' });
+    const db = fakeDatabase({ recipes: [recipe({ image_url: OWN('card.jpg') })], recipe_images: [] });
+    const { client } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
+    expect(db.tables.recipes[0]).toMatchObject({ cover_shows_dish: false, image_url: OWN('card.jpg') });
+    expect(db.tables.recipes[0].sketch_url).toBeTruthy();
+    expect(db.tables.recipe_images).toEqual([
+      expect.objectContaining({ recipe_id: 'r1', url: OWN('card.jpg'), storage_path: 'card.jpg' }),
+      expect.objectContaining({ recipe_id: 'r1', source: 'sketch' }),
+    ]);
+    expect(db.logs.map((l) => l.endpoint)).toEqual(['cover-check', 'sketch']);
+  });
+
+  it('leaves a photo of the dish alone', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JPEG)));
+    vi.mocked(generateFromParts).mockResolvedValue({ text: '{"shows_dish": true}', modelVersion: 'v' });
+    const db = fakeDatabase({ recipes: [recipe({ image_url: OWN('dish.jpg') })] });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'cover-shows-dish' });
+    expect(db.tables.recipes[0].cover_shows_dish).toBe(true);
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it('a refused drawing (no billing) leaves the recipe as it was, with its photo', async () => {
+    const db = fakeDatabase({ recipes: [recipe({ image_url: OWN('card.jpg'), cover_shows_dish: false })], recipe_images: [{ recipe_id: 'r1', url: OWN('card.jpg') }] });
+    const refusal = Object.assign(new Error('{"error":{"code":403,"status":"PERMISSION_DENIED"}}'), { status: 403 });
+    const { client } = imageClient(() => Promise.reject(refusal));
+    const outcome = await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client });
+    expect(outcome.outcome).toBe('failed');
+    expect(db.tables.recipes[0]).toMatchObject({ sketch_url: null, image_url: OWN('card.jpg') });
+    expect(db.uploads).toEqual([]);
+    expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'error' })]);
+  });
+
+  it('skips a recipe that already has a drawing, or no description of the dish', async () => {
+    const { client, generateContent } = imageClient(drawing);
+    const drawn = fakeDatabase({ recipes: [recipe({ sketch_url: OWN('sketches/x.png') })] });
+    expect(await illustrateRecipe(drawn.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'has-sketch' });
+    const unread = fakeDatabase({ recipes: [recipe({ dish_look: '' })] });
+    expect(await illustrateRecipe(unread.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'no-look' });
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+});

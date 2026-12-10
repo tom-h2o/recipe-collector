@@ -7,6 +7,7 @@ import { parseIngredients } from '@/lib/recipeUtils';
 import { supabase } from '@/lib/supabase';
 import { useT, tn, translateMessage } from '@/i18n';
 import type { Recipe, RecipeTranslation } from '@/types';
+import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
   isOpen: boolean;
@@ -167,8 +168,8 @@ export function SuggestModal({ isOpen, onClose, onSelectRecipe, translationsCach
                       className="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-sk-surface-low dark:hover:bg-muted transition-colors"
                     >
                       <span className="shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-sk-primary-fixed/50 dark:bg-primary/15 flex items-center justify-center font-serif text-xl text-sk-primary/50 dark:text-primary/60">
-                        {recipe.image_url
-                          ? <img src={recipe.image_url} alt="" className="w-full h-full object-cover" />
+                        {recipePicture(recipe)
+                          ? <img src={recipePicture(recipe)!.url} alt="" className="w-full h-full object-cover" />
                           : (title[0] ?? '').toUpperCase()}
                       </span>
                       <span className="min-w-0 flex-1">

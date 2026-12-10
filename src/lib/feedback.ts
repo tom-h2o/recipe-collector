@@ -19,7 +19,7 @@ export const FEEDBACK_KINDS: { id: FeedbackKind; label: string }[] = [
 ];
 
 /** The build this page is running: the deployed commit, shortened. */
-function buildId(): string {
+export function buildId(): string {
   const release = typeof __SENTRY_RELEASE__ === 'string' ? __SENTRY_RELEASE__ : '';
   return release ? release.slice(0, 12) : 'local';
 }

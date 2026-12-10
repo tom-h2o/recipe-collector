@@ -122,7 +122,7 @@ test('on a phone, the System tab is reachable and the page does not run wider th
 // (migration 0080). Each recipe is an AI call, so nothing is sent until the
 // button is pressed (the first test in this file holds that for the whole
 // tab), and then the request is repeated until nothing is left.
-test('"Add search words" repeats until every recipe has them, leaving out one that failed', async ({ page }) => {
+test('"Add search words and questions" repeats until every recipe has them, leaving out one that failed', async ({ page }) => {
   await openSystemTab(page);
   const FAILED = '33333333-3333-4333-8333-333333333333';
   const answers = [
@@ -136,10 +136,10 @@ test('"Add search words" repeats until every recipe has them, leaving out one th
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers[bodies.length - 1]) });
   });
 
-  const card = page.getByRole('region', { name: 'Search words for existing recipes' });
+  const card = page.getByRole('region', { name: 'Search words and questions for existing recipes' });
   await expect(card).toContainText('Tags are not changed.');
   expect(bodies).toEqual([]);
-  await card.getByRole('button', { name: 'Add search words' }).click();
+  await card.getByRole('button', { name: 'Add search words and questions' }).click();
 
   await expect(card.getByRole('status')).toHaveText('6 added, 0 left. 1 could not be read.');
   expect(bodies).toEqual([
@@ -147,20 +147,20 @@ test('"Add search words" repeats until every recipe has them, leaving out one th
     { limit: 3, skip: [] },
     { limit: 3, skip: [FAILED] },
   ]);
-  await expect(card.getByRole('button', { name: 'Add search words' })).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Add search words and questions' })).toBeEnabled();
 });
 
-test('"Add search words" says when all are done, and when the server refuses', async ({ page }) => {
+test('"Add search words and questions" says when all are done, and when the server refuses', async ({ page }) => {
   await openSystemTab(page);
   let answer: { status: number; body: unknown } = { status: 200, body: { done: 0, failed: [], remaining: 0 } };
   await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'search-words', (route) =>
     route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) }));
 
-  const card = page.getByRole('region', { name: 'Search words for existing recipes' });
-  await card.getByRole('button', { name: 'Add search words' }).click();
-  await expect(card.getByRole('status')).toHaveText('Done. 0 added; every recipe has search words.');
+  const card = page.getByRole('region', { name: 'Search words and questions for existing recipes' });
+  await card.getByRole('button', { name: 'Add search words and questions' }).click();
+  await expect(card.getByRole('status')).toHaveText('Done. 0 added; every recipe has search words and questions.');
 
-  answer = { status: 503, body: { error: 'Search words need the latest database migration. Try again in a few minutes.' } };
-  await card.getByRole('button', { name: 'Add search words' }).click();
-  await expect(card.getByRole('alert')).toHaveText('Search words need the latest database migration. Try again in a few minutes.');
+  answer = { status: 503, body: { error: 'Search words and questions need the latest database migration. Try again in a few minutes.' } };
+  await card.getByRole('button', { name: 'Add search words and questions' }).click();
+  await expect(card.getByRole('alert')).toHaveText('Search words and questions need the latest database migration. Try again in a few minutes.');
 });

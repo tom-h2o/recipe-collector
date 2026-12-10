@@ -222,7 +222,19 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Your account list has a new entry, “About Speisekammer”: the jar up close, since when the app exists, who made it, and which version you are running.':
+    'In deiner Kontoliste gibt es einen neuen Eintrag, „Über Speisekammer“: das Glas aus der Nähe, seit wann es die App gibt, wer sie gemacht hat und welche Version du gerade nutzt.',
+  'The jar is no longer a button in the top bar. Perhaps it is worth a closer look in its new place.':
+    'Das Glas ist oben in der Leiste kein Knopf mehr. Vielleicht lohnt sich an seinem neuen Platz ein genauerer Blick.',
   'Pull down to refresh your recipes': 'Zum Aktualisieren nach unten ziehen',
+  'Questions that fit the recipe': 'Fragen, die zum Rezept passen',
+  '“Ask about this recipe” now suggests questions that fit the dish, like “No pizza stone?” for a pizza, instead of the same ideas for every recipe. Tap one to put it in the field.':
+    '„Frag zu diesem Rezept“ schlägt jetzt Fragen vor, die zum Gericht passen, etwa „Kein Pizzastein?“ bei einer Pizza, statt bei jedem Rezept dieselben Ideen. Tipp eine an, um sie ins Feld zu übernehmen.',
+  'Recipes you add from now on get their questions straight away. Older recipes keep the general ideas until they have been read again.':
+    'Neue Rezepte bekommen ihre Fragen sofort. Ältere Rezepte zeigen die allgemeinen Ideen, bis sie noch einmal gelesen wurden.',
+  'The steps come right after the ingredients': 'Die Schritte stehen direkt nach den Zutaten',
+  'On a phone, an open recipe now shows the steps straight after the ingredients. The calories and nutrients come after the steps.': 'Auf dem Handy zeigt ein geöffnetes Rezept die Schritte jetzt direkt nach den Zutaten. Kalorien und Nährwerte kommen nach den Schritten.',
+  'A recipe without a photo takes up much less room, in the list and when you open it, so more recipes fit on the screen.': 'Ein Rezept ohne Foto braucht viel weniger Platz, in der Liste und geöffnet, so passen mehr Rezepte auf den Bildschirm.',
   'An open recipe is a sheet you can pull down': 'Ein geöffnetes Rezept lässt sich nach unten wegziehen',
   'On a phone, an open recipe now has rounded corners at the top and a small bar in the middle, like the filters. Pull it down by the bar, or from the top of the recipe, to close it.': 'Auf dem Handy hat ein geöffnetes Rezept jetzt oben abgerundete Ecken und in der Mitte einen kleinen Balken, wie die Filter. Zieh es am Balken oder vom Anfang des Rezepts nach unten, um es zu schließen.',
   'At the top of your recipes, pull the list down and let go: it loads again, with a small spinner while it does. A recipe you have just sent from your iPhone shows up straight away.':
@@ -515,13 +527,13 @@ const admin: Record<string, string> = {
     'Wenn du selbst wählen möchtest: Einstellungen → Allgemein → Sprache. Die Wahl wird auf dem jeweiligen Gerät gespeichert.',
   'Your recipes stay in the language they were written in; translating a recipe works as before.':
     'Deine Rezepte bleiben in der Sprache, in der sie geschrieben wurden; ein Rezept übersetzen kannst du wie bisher.',
-  'Search words for existing recipes': 'Suchwörter für vorhandene Rezepte',
-  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”. Recipes saved before that have none. This adds them: one small AI call per recipe, outside the daily limit. Tags are not changed.':
-    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet. Ältere Rezepte haben keine. Das hier ergänzt sie: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
-  'Add search words': 'Suchwörter ergänzen',
+  'Search words and questions for existing recipes': 'Suchwörter und Fragen für vorhandene Rezepte',
+  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and a sentence on how the dish looks, for a drawn picture later. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
+    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, drei passende Fragen für „Frag zu diesem Rezept“ und einen Satz dazu, wie das Gericht aussieht, für eine spätere Zeichnung. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
+  'Add search words and questions': 'Suchwörter und Fragen ergänzen',
   'Stop': 'Stopp',
   'Working…': 'Läuft…',
-  'Done. {added} added; every recipe has search words.': 'Fertig. {added} ergänzt; jedes Rezept hat Suchwörter.',
+  'Done. {added} added; every recipe has search words and questions.': 'Fertig. {added} ergänzt; jedes Rezept hat Suchwörter und Fragen.',
   '{added} added, {remaining} left.': '{added} ergänzt, {remaining} übrig.',
   '{failed} could not be read.': '{failed} konnten nicht gelesen werden.',
   'Search in German and English, and a roomier top bar': 'Suche auf Deutsch und Englisch, und eine luftigere obere Leiste',
@@ -638,7 +650,7 @@ const admin: Record<string, string> = {
   'A PDF chosen in the add form.': 'Eine im Hinzufügen-Formular gewählte PDF.',
   'Text pasted in the add form.': 'Im Hinzufügen-Formular eingefügter Text.',
   'Tags and search words': 'Tags und Suchwörter',
-  'After every save, and for Admin → System → Add search words.': 'Nach jedem Speichern und für Admin → System → Suchwörter ergänzen.',
+  'After every save, and for Admin → System → Add search words and questions.': 'Nach jedem Speichern und für Admin → System → Suchwörter und Fragen ergänzen.',
   'Nutrition estimate': 'Nährwert-Schätzung',
   'After every save.': 'Nach jedem Speichern.',
   'Choosing a language a recipe has no translation in yet.': 'Wenn eine Sprache gewählt wird, in der es noch keine Übersetzung des Rezepts gibt.',
@@ -646,6 +658,24 @@ const admin: Record<string, string> = {
   'Changing the servings of a recipe.': 'Wenn die Portionen eines Rezepts geändert werden.',
   'Making the list from the meals ticked on the shopping page, with the pantry.': 'Die Liste aus den auf der Einkaufsseite angehakten Gerichten, mit dem Vorrat.',
   'The ingredients a person typed and up to 30 of their recipes.': 'Die eingegebenen Zutaten und bis zu 30 der eigenen Rezepte.',
+  'Drawing of a dish': 'Zeichnung eines Gerichts',
+  'How the dish looks': 'So sieht das Gericht aus',
+  'Copy drawing prompt': 'Zeichen-Prompt kopieren',
+  'Not written yet: Admin → System → Add search words and questions adds it.': 'Noch nicht geschrieben: Admin → System → Suchwörter und Fragen ergänzen holt das nach.',
+  'The AI gave no description for this recipe.': 'Die KI hat für dieses Rezept keine Beschreibung geliefert.',
+  'Only when the admin has chosen an image model in Admin → System: for a recipe without a photo of the dish, from how the dish looks.': 'Nur wenn unter Admin → System ein Bildmodell gewählt ist: für ein Rezept ohne Foto des Gerichts, nach dem Aussehen des Gerichts.',
+  'Does the cover show the dish?': 'Zeigt das Titelbild das Gericht?',
+  'Before a drawing is made: sent with a recipe\'s own photo, which may be a cookbook page or a handwritten card.': 'Bevor gezeichnet wird: mit dem eigenen Foto eines Rezepts gesendet, das eine Kochbuchseite oder ein handgeschriebener Zettel sein kann.',
+  // Drawings of dishes (SketchBackfill, migration 0085)
+  'Drawings of dishes': 'Zeichnungen von Gerichten',
+  'A recipe without a photo of the dish, or whose photo is a cookbook page or a handwritten card, can get a simple drawing in its place. The photo stays in the recipe\'s gallery. Image models have no free allowance: the Gemini key needs billing, or every drawing fails and the recipe keeps its photo. Off until a model is chosen.': 'Ein Rezept ohne Foto des Gerichts, oder dessen Foto eine Kochbuchseite oder ein handgeschriebener Zettel ist, kann an dessen Stelle eine einfache Zeichnung bekommen. Das Foto bleibt in der Galerie des Rezepts. Bildmodelle haben kein kostenloses Kontingent: Der Gemini-Schlüssel braucht eine Abrechnung, sonst schlägt jede Zeichnung fehl und das Rezept behält sein Foto. Aus, bis ein Modell gewählt ist.',
+  'Image model': 'Bildmodell',
+  'Off': 'Aus',
+  '{model}, about {cents} ct a picture': '{model}, etwa {cents} ct pro Bild',
+  'Draw missing pictures': 'Fehlende Bilder zeichnen',
+  '{drawn} drawn so far, {remaining} recipes to look at.': '{drawn} bisher gezeichnet, {remaining} Rezepte anzusehen.',
+  '{made} new in this run.': '{made} neu in diesem Durchlauf.',
+  '{failed} could not be drawn; they keep their photo.': '{failed} konnten nicht gezeichnet werden; sie behalten ihr Foto.',
   'JSON repair': 'JSON-Reparatur',
   'Only when an answer is not valid JSON: sent once more, to the model that gave it.': 'Nur wenn eine Antwort kein gültiges JSON ist: noch einmal geschickt, an das Modell, das sie gab.',
   'System check (Gemini)': 'Systemprüfung (Gemini)',

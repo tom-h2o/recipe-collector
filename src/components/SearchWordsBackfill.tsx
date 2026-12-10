@@ -60,10 +60,10 @@ export function SearchWordsBackfill() {
     <section aria-labelledby="search-words-title" className="rounded-2xl border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-4 space-y-3">
       <h3 id="search-words-title" className="text-sm font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-2">
         <Search className="w-4 h-4 text-sk-primary dark:text-primary" aria-hidden="true" />
-        {t('Search words for existing recipes')}
+        {t('Search words and questions for existing recipes')}
       </h3>
       <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl">
-        {t('New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”. Recipes saved before that have none. This adds them: one small AI call per recipe, outside the daily limit. Tags are not changed.')}
+        {t('New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and a sentence on how the dish looks, for a drawn picture later. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.')}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {running ? (
@@ -72,13 +72,13 @@ export function SearchWordsBackfill() {
             {t('Stop')}
           </Button>
         ) : (
-          <Button variant="outline" onClick={run}>{t('Add search words')}</Button>
+          <Button variant="outline" onClick={run}>{t('Add search words and questions')}</Button>
         )}
         <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
           {remaining === null
             ? (running ? t('Working…') : '')
             : remaining === 0 && failed === 0
-              ? t('Done. {added} added; every recipe has search words.', { added })
+              ? t('Done. {added} added; every recipe has search words and questions.', { added })
               : t('{added} added, {remaining} left.', { added, remaining })}
           {failed > 0 && ` ${t('{failed} could not be read.', { failed })}`}
         </p>

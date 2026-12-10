@@ -105,7 +105,18 @@ Also write "search_words": the words someone would type to find this recipe, in 
 - Lower case, one or two words per entry, no amounts, no brand names, no duplicates. Skip salt, pepper, water and oil.
 - At most 40 entries.
 
-Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"]}`;
+Also write "ask_questions": three questions a home cook would really ask about THIS recipe while making it. They are offered as starting points under "Ask about this recipe".
+- Specific to this dish: name its ingredients, equipment, techniques or timings. Good: "Can I bake this on a tray instead of a pizza stone?", "Can the dough rest in the fridge overnight?", "What can I use instead of mascarpone?". Bad, because they fit any recipe: "Can I make this ahead?", "How do I make this healthier?", "Can I substitute an ingredient?".
+- Prefer what goes wrong or is missing in a real kitchen: a substitute for an ingredient that is hard to find or easy to run out of, equipment not everyone has, how to tell when it is done, making or keeping it ahead, using frozen instead of fresh.
+- Never ask what the recipe already answers, and never offer to make it vegetarian or vegan if it already is.
+- Each in English and in German (German addresses the cook with "du"). "label" is a short chip text of 2 to 4 words, at most 30 characters, usually a question (e.g. "No pizza stone?" / "Kein Pizzastein?"); "question" is the full question, one sentence, at most 140 characters.
+
+Also write "dish_look": what the finished dish looks like as it is served, for someone who will draw it and has never heard of it.
+- One or two plain English sentences, at most 300 characters, whatever language the recipe is written in.
+- Describe, do not just name: the shape, the main things you can see and how it is served (a slice on a plate, a bowl, a tray, a glass). A regional or unusual dish gets its look spelled out, e.g. "Triangular shortbread pastries topped with a thick layer of caramelised hazelnuts, two corners of each dipped in dark chocolate."
+- Only the food and what it is served in or on: no people, hands, table setting, background or text.
+
+Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"], "ask_questions": [{"label_en": "No fresh basil?", "question_en": "What can I use instead of fresh basil?", "label_de": "Kein frisches Basilikum?", "question_de": "Was kann ich statt frischem Basilikum nehmen?"}], "dish_look": "A shallow bowl of spaghetti in a bright tomato sauce, a few torn basil leaves on top."}`;
 
 // ─── Nutrition ────────────────────────────────────────────────────────────────
 
@@ -266,4 +277,24 @@ export function suggestPrompt(userIngredients: readonly string[], recipeList: st
 /** The second ask when an answer is not valid JSON (`generateJson`, every task). */
 export function repairJsonPrompt(parseError: string, invalidJson: string): string {
   return `Repair the following invalid JSON and return only valid JSON. Do not change the data unless needed to make it syntactically valid.\n\nParse error: ${parseError}\n\nInvalid JSON:\n${invalidJson}`;
+}
+
+/**
+ * Whether a recipe's cover shows the finished dish (migration 0085). Sent with
+ * the picture, before a drawing is made for it: a photo of a cookbook page or
+ * a handwritten card is the recipe's picture but shows no food, and only such
+ * a cover is replaced by a drawing in the app.
+ */
+export const COVER_CHECK_TEMPLATE = `Look at this picture from a recipe collection. Does it show the finished dish, or something else?
+
+Answer shows_dish = true when the picture is mainly food: the cooked or baked dish, on a plate, in a pot, on a tray, or a photo of it printed in a book where the food fills most of the picture.
+
+Answer shows_dish = false when it is mainly text or not food: a page of a cookbook or magazine that is mostly text, a handwritten or printed recipe card, a screenshot of a recipe, a list of ingredients, raw packaging, or anything without the dish itself.
+
+When a page has both, decide by what takes up more of the picture.
+
+Return ONLY JSON: {"shows_dish": true} or {"shows_dish": false}.`;
+
+export function coverCheckPrompt(): string {
+  return COVER_CHECK_TEMPLATE;
 }

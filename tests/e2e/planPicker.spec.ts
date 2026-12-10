@@ -21,7 +21,7 @@ async function servePicker(page: Page) {
   const asked: string[] = [];
   await page.route('**/rest/v1/recipes?*', async (route) => {
     const url = decodeURIComponent(route.request().url());
-    if (!url.includes('select=id,title,image_url,servings,tags,is_favourite')) return route.fallback();
+    if (!url.includes('select=id,title,image_url,sketch_url,cover_shows_dish,servings,tags,is_favourite')) return route.fallback();
     asked.push(url);
     const rows = [...MOCK_RECIPES, DAL]
       .filter((r) => !url.includes('search_text=ilike') || /mozz|dal/i.test(url) && (url.includes('dal') ? r.id === 'recipe-dal' : r.id === 'recipe-a'))

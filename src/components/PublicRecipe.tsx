@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Flame, Users, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
-import { RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
+import { RecipeColumns, RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
 import { withGroupFrom } from '@/lib/ingredientGroups';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
@@ -15,6 +15,7 @@ import { cookButtonLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import { isSignupOpen } from '@/lib/signupOpen';
 import type { Ingredient, Recipe } from '@/types';
+import { recipePicture } from '../../shared/recipePicture';
 
 /**
  * A handful of highlights for the guest, taken from the same list the About
@@ -123,7 +124,13 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
     servings,
   };
 
-  const heroImages = images.length > 0 ? images : (recipe.image_url ? [{ url: recipe.image_url, source: 'upload', sort_order: 0 }] : []);
+  // A drawing first when the cover is not the dish (a handwritten card, 0085);
+  // the photos follow it.
+  const picture = recipePicture(recipe);
+  const sketchFirst = picture?.kind === 'sketch' ? [{ url: picture.url, source: 'upload', sort_order: -1 }] : [];
+  const heroImages = images.length > 0
+    ? [...sketchFirst, ...images]
+    : (picture ? [{ url: picture.url, source: 'upload', sort_order: 0 }] : []);
   const hero = heroImages[Math.min(activeImage, heroImages.length - 1)];
   const offeredLanguages = LANGUAGES.filter((l) => translations.some((tr) => tr.language_code === l.code));
 
@@ -244,18 +251,18 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
           )}
         </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-7 gap-8">
-          <div className="md:col-span-3 min-w-0">
+        <RecipeColumns
+          ingredients={<>
             <SectionLabel>{t('Ingredients')}</SectionLabel>
             <IngredientTable ingredients={displayIngredients} />
-            {/* Per serving, so deliberately not scaled. */}
-            {recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
-          </div>
-          <div className="md:col-span-4 min-w-0">
+          </>}
+          method={<>
             <SectionLabel>{t('Instructions')}</SectionLabel>
             <StepList steps={steps} />
-          </div>
-        </div>
+          </>}
+          /* Per serving, so deliberately not scaled. */
+          nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+        />
       </div>
 
       <CookMode recipe={cookRecipe} isOpen={isCookMode} onClose={() => setIsCookMode(false)} />

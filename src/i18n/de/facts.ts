@@ -4,6 +4,12 @@ const facts: Record<string, string> = {
     'Schon gewusst?',
   'Speisekammer jar':
     'Speisekammer-Glas',
+  'Take another note out of the jar':
+    'Noch einen Zettel aus dem Glas nehmen',
+  'Another one':
+    'Noch einer',
+  'Put the lid back':
+    'Deckel drauf',
   'Happy New Year!':
     'Frohes neues Jahr!',
   'Merry Christmas!':
