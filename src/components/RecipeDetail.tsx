@@ -1169,7 +1169,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
 
               {(!isLinked || recipe.notes) && (
                 <div className="space-y-1.5">
-                  <label className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground">
+                  <label
+                    htmlFor={isLinked ? undefined : 'recipe-notes'}
+                    className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground"
+                  >
                     {isLinked ? (ownerLabel ? t('{name} notes', { name: ownerLabel }) : t('Their notes')) : t('Notes')}
                   </label>
                   {isLinked ? (
@@ -1177,11 +1180,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       {recipe.notes}
                     </p>
                   ) : (
+                    // No example in the field: a fixed one ("more garlic next
+                    // time…") fitted almost no recipe.
                     <textarea
+                      id="recipe-notes"
                       value={notesValue}
                       onChange={(e) => setNotesValue(e.target.value)}
                       onBlur={() => onUpdateRecipe(recipe.id, { notes: notesValue })}
-                      placeholder={t('e.g. Add more garlic next time, great with crusty bread...')}
                       className="w-full rounded-xl border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground font-sans text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sk-primary/25 min-h-[70px] resize-none placeholder:text-sk-outline dark:placeholder:text-muted-foreground"
                     />
                   )}

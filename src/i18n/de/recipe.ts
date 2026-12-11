@@ -112,7 +112,6 @@ const recipe: Record<string, string> = {
   '{who} rated this {rating} out of 5': 'Bewertung von {who}: {rating} von 5',
   '{name} notes': 'Notizen von {name}',
   'Their notes': 'Notizen zum Rezept',
-  'e.g. Add more garlic next time, great with crusty bread...': 'z. B. Nächstes Mal mehr Knoblauch, passt gut zu knusprigem Brot …',
 
   // ── Photos ─────────────────────────────────────────────────────────────────
   'Photos': 'Fotos',
