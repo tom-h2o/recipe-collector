@@ -18,6 +18,8 @@ const h = vi.hoisted(() => {
     recipes: [] as Record<string, unknown>[],
     images: [] as Record<string, unknown>[],
     uploads: [] as { path: string; type: string; bytes?: Uint8Array }[],
+    // The minutes after a deploy before migration 0088 (recipes.yield_unit).
+    noYieldUnitColumn: false,
   };
   const table = (name: string) => {
     if (name === 'shortcut_keys') {
@@ -49,6 +51,9 @@ const h = vi.hoisted(() => {
         insert: (row: Record<string, unknown>) => ({
           select: () => ({
             single: async () => {
+              if (db.noYieldUnitColumn && 'yield_unit' in row) {
+                return { data: null, error: { code: 'PGRST204', message: "Could not find the 'yield_unit' column of 'recipes' in the schema cache" } };
+              }
               const saved = { id: `recipe-${db.recipes.length + 1}`, ...row };
               db.recipes.push(saved);
               return { data: { id: saved.id }, error: null };
@@ -146,6 +151,7 @@ beforeEach(() => {
   h.db.recipes.length = 0;
   h.db.images.length = 0;
   h.db.uploads.length = 0;
+  h.db.noYieldUnitColumn = false;
   h.rateAllowed.value = true;
   h.extract.mockReset();
   h.extract.mockImplementation(async ({ images }: { images: unknown[] }) => recipe(images.length > 1 ? 'Grandma\'s soup' : 'Pancakes'));
@@ -173,6 +179,26 @@ describe('the key', () => {
     }
     expect(h.db.imports).toHaveLength(0);
     expect(h.extract).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the recipe makes (0088)', () => {
+  it('is saved with the recipe and handed to the estimate', async () => {
+    h.extract.mockImplementation(async () => ({ ...recipe('Plätzchen'), servings: 50, yield_unit: 'pieces' }));
+    const { res } = await send({ images: [CAMERA_JPEG] });
+    expect(res.statusCode).toBe(200);
+    expect(h.db.recipes[0]).toMatchObject({ servings: 50, original_servings: 50, yield_unit: 'pieces' });
+    expect(h.nutrition.mock.calls[0][1]).toMatchObject({ servings: 50, yield_unit: 'pieces' });
+  });
+
+  it('does not cost the recipe while the database has no column for it yet', async () => {
+    h.db.noYieldUnitColumn = true;
+    h.extract.mockImplementation(async () => ({ ...recipe('Bananenbrot'), servings: 1, yield_unit: 'loaf' }));
+    const { res } = await send({ images: [CAMERA_JPEG] });
+    expect(res.statusCode).toBe(200);
+    expect(h.db.recipes).toHaveLength(1);
+    expect(h.db.recipes[0]).toMatchObject({ title: 'Bananenbrot', servings: 1 });
+    expect(h.db.recipes[0]).not.toHaveProperty('yield_unit');
   });
 });
 

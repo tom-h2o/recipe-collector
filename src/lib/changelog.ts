@@ -32,6 +32,17 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-17',
+    date: '2026-12-11',
+    title: msg('Pieces, loaves and trays'),
+    items: [
+      msg('A recipe now says what its number counts: servings, pieces, a loaf, a cake, a tray or jars. Cookies say “Makes 50 pieces” instead of “Serves 50”.'),
+      msg('The nutrition is per piece, per loaf or per tray to match.'),
+      msg('New recipes are read with their unit. You can change it in the editor, next to the number.'),
+      msg('Older recipes where this was wrong are being put right.'),
+    ],
+  },
+  {
     id: '2027-01-16',
     date: '2026-12-11',
     title: msg('Photos on the phone'),

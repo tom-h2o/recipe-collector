@@ -25,18 +25,23 @@ export function usePickerRecipes(open: boolean, search: string) {
     const run = async () => {
       setLoading(true);
       try {
-        let query = supabase.from('recipes').select(PICKER_COLUMNS);
         // As in the vault: an original the person adopted a copy of is not
         // listed beside the copy.
         const adopted = await getAdoptedOriginalIds();
-        if (adopted.length > 0) query = query.not('id', 'in', `(${adopted.join(',')})`);
-        // The vault's search (applySearch in recipeStore): each typed word
-        // somewhere in search_text, so ingredients and German or English
-        // words are found too, not only the title.
-        for (const word of searchWords(search)) query = query.ilike('search_text', `%${word}%`);
-        const { data, error } = await query
-          .order('title', { ascending: true })
-          .limit(PICKER_LIMIT);
+        const ask = (columns: string) => {
+          let query = supabase.from('recipes').select(columns);
+          if (adopted.length > 0) query = query.not('id', 'in', `(${adopted.join(',')})`);
+          // The vault's search (applySearch in recipeStore): each typed word
+          // somewhere in search_text, so ingredients and German or English
+          // words are found too, not only the title.
+          for (const word of searchWords(search)) query = query.ilike('search_text', `%${word}%`);
+          return query.order('title', { ascending: true }).limit(PICKER_LIMIT);
+        };
+        let { data, error } = await ask(PICKER_COLUMNS);
+        // The minutes after a deploy before migration 0088 adds the unit.
+        if (error && (error.code === '42703' || error.code === 'PGRST204') && (error.message ?? '').includes('yield_unit')) {
+          ({ data, error } = await ask(PICKER_COLUMNS.replace(', yield_unit', '')));
+        }
         if (cancelled) return;
         if (error) throw error;
         setRecipes((data ?? []) as unknown as PickerRecipe[]);

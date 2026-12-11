@@ -50,4 +50,4 @@ export const YIELD_UNIT_RULE = `- "yield_unit" says what "servings" counts, one 
   "cake" — a whole cake, tart, pie or quiche in a round or square tin.
   "tray" — a baking tray or sheet ("ein Blech", sheet cake, tray bake).
   "jar" — jars or bottles (jam, chutney, pesto, a sauce made to keep).
-  Take the number from what the recipe says it makes: "makes about 50 cookies" is servings 50 with "pieces"; "one loaf tin" is servings 1 with "loaf"; "for 4 people" is servings 4 with "servings". When a baked recipe names no number, give 1 with the unit of what it makes. Never invent a number of portions for something that is not served in portions.`;
+  Take the number from what the recipe says it makes: "makes about 50 cookies" is servings 50 with "pieces"; "one loaf tin" is servings 1 with "loaf"; "for 4 people" is servings 4 with "servings". When a recipe for something baked whole names no number, give 1 (one loaf, one cake, one tray). For pieces it does not count, estimate how many its amounts make at an ordinary size, since "per piece" needs a number. Never invent a number of portions for something that is not served in portions.`;

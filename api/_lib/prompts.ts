@@ -133,6 +133,33 @@ Guidelines:
 - Be realistic — a simple salad should not have 600 kcal; a hearty stew should not have 150 kcal.
 - Calibration anchors: plain chicken breast 165g ≈ 280 kcal, 31g protein; 1 cup cooked pasta ≈ 220 kcal, 8g protein, 43g carbs; 1 tbsp olive oil ≈ 120 kcal, 14g fat.`;
 
+// ─── What a recipe makes (Admin → System, migration 0088) ────────────────────
+
+/**
+ * For recipes saved before the unit existed: their number was read as
+ * servings, so a banana bread may say "10" and a tray of cookies "50" or
+ * nothing. Only the admin's backfill sends this; a recipe read now gets its
+ * unit from the reading prompts.
+ */
+export const YIELD_TEMPLATE = `You are reading a saved recipe to say what it makes: a number, and what the number counts.
+
+${YIELD_UNIT_RULE}
+
+The recipe is stored as making: {STORED}. That number was read earlier without a unit and always as servings, so it may count portions of something baked whole ("10" for one banana bread). Keep it when it already counts the unit you choose; otherwise give the number in that unit.
+
+Return ONLY a JSON object: { "servings": an integer or null, "yield_unit": one of "servings", "pieces", "loaf", "cake", "tray", "jar" }.`;
+
+export function yieldPrompt(title: string, description: string, stored: number | string | null, ingredientText: string, instructionPreview: string): string {
+  return `${YIELD_TEMPLATE.replace('{STORED}', stored == null ? 'no number' : String(stored))}
+
+Recipe: ${title}
+Description: ${description}
+Ingredients:
+${ingredientText}
+Steps (the start):
+${instructionPreview}`;
+}
+
 // ─── Translate ────────────────────────────────────────────────────────────────
 
 export const TRANSLATE_TEMPLATE = `You are a professional culinary translator.

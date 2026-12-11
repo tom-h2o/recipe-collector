@@ -122,6 +122,17 @@ export const tagResponseSchema: Schema = {
   propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look'],
 };
 
+/** What a saved recipe makes (the admin's backfill, 0088). */
+export const yieldResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    servings: { type: Type.INTEGER, nullable: true },
+    yield_unit: { type: Type.STRING, enum: [...YIELD_UNITS] },
+  },
+  required: ['servings', 'yield_unit'],
+  propertyOrdering: ['servings', 'yield_unit'],
+};
+
 export const nutritionResponseSchema: Schema = {
   type: Type.OBJECT,
   properties: {

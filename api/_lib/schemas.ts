@@ -182,6 +182,12 @@ export const MAX_ASK_QUESTIONS = 3;
 export const MAX_ASK_LABEL = 32;
 export const MAX_ASK_QUESTION = 160;
 
+/** What a saved recipe makes; a number the model cannot stand behind is dropped, the unit must be one of the list. */
+export const yieldResultSchema = z.object({
+  servings: z.coerce.number().int().min(1).max(1000).nullable().catch(null),
+  yield_unit: z.enum(YIELD_UNITS),
+});
+
 export const nutritionResultSchema = z.object({
   calories: z.coerce.number().int().nonnegative(),
   protein_g: z.coerce.number().int().nonnegative(),

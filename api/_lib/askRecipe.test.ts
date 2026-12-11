@@ -31,6 +31,14 @@ describe('buildAskPrompt', () => {
     expect(prompt).toContain('The cook is making 2 servings (the recipe is written for 4). Give amounts for 2 servings.');
   });
 
+  it('says what the number counts for a recipe that makes pieces (0088)', () => {
+    const cookies = { ...recipe, servings: 50, original_servings: 50, yield_unit: 'pieces' };
+    expect(buildAskPrompt({ recipe: cookies, question: 'Half?', history: [], language: 'en' })).toContain('Amounts are written for: 50 pieces');
+    expect(buildAskPrompt({ recipe: cookies, question: 'Half?', history: [], language: 'en', servings: 25 }))
+      .toContain('The cook is making 25 pieces (the recipe is written for 50). Give amounts for 25 pieces.');
+    expect(ASK_RECIPE_COLUMNS).toContain('yield_unit');
+  });
+
   it('answers in the app’s language, German with "du"', () => {
     expect(buildAskPrompt({ recipe, question: 'Keine Eier?', history: [], language: 'de' })).toContain('Write in German, addressing the cook informally with "du"');
     expect(buildAskPrompt({ recipe, question: 'x', history: [], language: 'xx' })).toContain('Write in English');
