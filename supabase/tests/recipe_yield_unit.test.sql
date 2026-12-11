@@ -13,7 +13,7 @@ insert into public.recipes (id, title, ingredients, instructions, servings, user
 values ('c9000000-0000-0000-0000-000000000001', 'Cookies', '[{"amount":"500 g","name":"flour"}]'::jsonb, 'bake', 50,
         'a9000000-0000-0000-0000-0000000000a9', 'e9000000-0000-0000-0000-000000000001');
 
-select is((select yield_unit from public.recipes where id = 'c9000000-0000-0000-0000-000000000001'), null,
+select is((select yield_unit from public.recipes where id = 'c9000000-0000-0000-0000-000000000001'), null::text,
   'a recipe stored before has no unit yet');
 
 select set_config('request.jwt.claims', '{"sub":"a9000000-0000-0000-0000-0000000000a9","role":"authenticated"}', true);

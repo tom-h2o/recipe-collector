@@ -1,6 +1,6 @@
 -- What a recipe's number counts. `servings` was always read as portions, so
 -- cookies that make about 50 showed "50 servings" and a banana bread had no
--- number at all (half a loaf is not baked).
+-- number at all.
 --
 -- yield_unit names what `servings` counts, from a fixed list the app
 -- translates: servings (portions), pieces (cookies, rolls, muffins), loaf,
