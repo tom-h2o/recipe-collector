@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import type { YieldUnit } from '../../shared/yieldUnits.js';
 import type { CheerioAPI } from 'cheerio';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GoogleGenAI } from '@google/genai';
@@ -36,6 +37,8 @@ export interface ExtractedRecipe {
   description: string;
   original_language: string;
   servings: number | null;
+  /** What servings counts (0088); schema.org data says only "50 Stück", the model names it. */
+  yield_unit?: YieldUnit | null;
   prep_time_mins: number | null;
   cook_time_mins: number | null;
   ingredients: ExtractedIngredient[];

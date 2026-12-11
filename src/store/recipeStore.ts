@@ -187,6 +187,21 @@ export async function getAdoptedOriginalIds(): Promise<string[]> {
   }
 }
 
+/**
+ * The minutes after a deploy before migration 0088 has run: the column is not
+ * there yet and PostgREST refuses the whole write. The recipe is saved
+ * without its unit rather than not at all.
+ */
+function missingYieldUnitColumn(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('yield_unit');
+}
+
+function withoutYieldUnit<T extends { yield_unit?: unknown }>(row: T): Omit<T, 'yield_unit'> {
+  const rest: Partial<T> = { ...row };
+  delete rest.yield_unit;
+  return rest as Omit<T, 'yield_unit'>;
+}
+
 export const useRecipeStore = create<RecipeState>((set, get) => ({
   recipes: [],
   loading: true,
@@ -441,7 +456,8 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
   saveRecipe: async (payload, userId, editingId) => {
     if (editingId) {
-      const { error } = await supabase.from('recipes').update(payload).eq('id', editingId);
+      let { error } = await supabase.from('recipes').update(payload).eq('id', editingId);
+      if (missingYieldUnitColumn(error)) ({ error } = await supabase.from('recipes').update(withoutYieldUnit(payload)).eq('id', editingId));
       if (error) throw error;
       set({
         recipes: get().recipes.map((r) => (r.id === editingId ? { ...r, ...payload } : r))
@@ -450,11 +466,14 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     } else {
       const withOriginal = { ...payload, original_servings: payload.original_servings ?? payload.servings };
       const insertPayload = userId ? { ...withOriginal, user_id: userId } : withOriginal;
-      const { data: newRow, error } = await supabase
+      let { data: newRow, error } = await supabase
         .from('recipes')
         .insert([insertPayload])
         .select('*')
         .single();
+      if (missingYieldUnitColumn(error)) {
+        ({ data: newRow, error } = await supabase.from('recipes').insert([withoutYieldUnit(insertPayload)]).select('*').single());
+      }
       if (error) throw error;
 
       if (newRow?.id) {
@@ -503,6 +522,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
             title: payload.title,
             ingredients: payload.ingredients,
             servings: payload.servings,
+            yield_unit: payload.yield_unit ?? undefined,
           }),
         }).catch(console.warn);
       }

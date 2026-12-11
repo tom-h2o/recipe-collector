@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { perYieldText } from '@/lib/yieldUnits';
 import type { ReactNode } from 'react';
 import { Clock, ExternalLink } from 'lucide-react';
 import type { Nutrition } from '@/types';
@@ -140,18 +141,18 @@ export function IngredientTable({ ingredients }: { ingredients: IngredientRow[] 
 }
 
 /**
- * Four tiles, per serving. Never multiplied when the recipe is scaled: the
+ * Four tiles, per serving (or per piece, loaf… as the recipe counts, 0088). Never multiplied when the recipe is scaled: the
  * figures are per serving (NUTRITION_TEMPLATE has the model divide by the
  * number of servings), and a serving does not change with the size of the
  * batch. Scaling them once made 8 servings report twice the calories each.
  */
-export function NutritionTiles({ nutrition }: { nutrition: Nutrition }) {
+export function NutritionTiles({ nutrition, yieldUnit }: { nutrition: Nutrition; yieldUnit?: unknown }) {
   const t = useT();
   const fmt = (v: number) => Math.round(v);
   return (
     <div className="mt-4">
       <p className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground mb-2">
-        {t('Per serving')}
+        {perYieldText(yieldUnit)}
       </p>
       <div className="grid grid-cols-2 gap-2">
         {[

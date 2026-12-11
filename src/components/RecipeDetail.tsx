@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
 import { cookButtonLabel } from '@/lib/cookLabel';
-import { PenLine, Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion } from 'lucide-react';
+import { PenLine, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
@@ -25,6 +25,8 @@ import { useDrawingOn } from '@/hooks/useDrawingOn';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
+import { yieldWord } from '@/lib/yieldUnits';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
 import { firstAskQuestion } from '@/lib/askStarters';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
@@ -928,7 +930,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               <div className="flex items-center gap-3 flex-wrap pt-1">
                 {recipe.servings && (
                   <div className="inline-flex items-center gap-2 bg-sk-primary-fixed/30 dark:bg-primary/15 rounded-full px-3 py-1.5">
-                    <Users className="w-4 h-4 text-sk-primary dark:text-primary" />
+                    <YieldIcon unit={recipe.yield_unit} className="w-4 h-4 text-sk-primary dark:text-primary" />
                     <button
                       onClick={() => changeServings(Math.max(1, scaledServings - 1))}
                       aria-label={t('Decrease servings')}
@@ -941,9 +943,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       className="w-8 h-8 rounded-full bg-sk-primary-fixed/60 dark:bg-primary/25 text-sk-primary dark:text-primary hover:bg-sk-primary-fixed flex items-center justify-center font-bold transition-colors"
                     ><Plus className="w-3 h-3" /></button>
                     <span className="text-xs font-sans font-semibold text-sk-primary dark:text-primary ml-1">
-                      {scaledServings === baseServings
-                        ? (scaledServings === 1 ? t('serving') : t('servings'))
-                        : (scaledServings === 1 ? t('serving (original: {n})', { n: baseServings }) : t('servings (original: {n})', { n: baseServings }))}
+                      {yieldWord(scaledServings, recipe.yield_unit)}
+                      {scaledServings !== baseServings && ` ${t('(original: {n})', { n: baseServings })}`}
                     </span>
                   </div>
                 )}
@@ -1031,7 +1032,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 <StepList steps={steps} />
               </>}
               /* Per serving, so deliberately not multiplied by `scale`. */
-              nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+              nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} yieldUnit={recipe.yield_unit} />}
             />
 
             {/* Tags */}

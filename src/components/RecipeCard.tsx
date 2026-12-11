@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
-import { Star, Users, Loader2, Clock, ExternalLink, Share2 } from 'lucide-react';
+import { Star, Loader2, Clock, ExternalLink, Share2 } from 'lucide-react';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { Recipe } from '@/types';
 import { recipePicture } from '../../shared/recipePicture';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
+import { yieldShort } from '@/lib/yieldUnits';
 
 interface Props {
   recipe: Recipe;
@@ -156,7 +158,7 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
         <div className="flex items-center gap-3">
           {recipe.servings ? (
             <span className="flex items-center gap-1.5 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
-              <Users className="w-3.5 h-3.5" /> {t('Serves {n}##card', { n: recipe.servings })}
+              <YieldIcon unit={recipe.yield_unit} className="w-3.5 h-3.5" /> {yieldShort(recipe.servings, recipe.yield_unit)}
             </span>
           ) : null}
           {totalTime > 0 && (

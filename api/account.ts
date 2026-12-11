@@ -859,7 +859,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Whitelist — never let a request rewrite user_id, id, or created_at
       const EDITABLE = [
         'title', 'description', 'ingredients', 'instructions', 'image_url',
-        'servings', 'prep_time_mins', 'cook_time_mins',
+        'servings', 'original_servings', 'yield_unit', 'prep_time_mins', 'cook_time_mins',
         'source_url', 'source_name', 'original_language',
       ] as const;
 
@@ -872,12 +872,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const supabase = getServerSupabase();
-      const { data: recipe, error } = await supabase
+      const write = () => supabase
         .from('recipes')
         .update(updates)
         .eq('id', viewRecipeId)
         .select('*')
         .single();
+      let { data: recipe, error } = await write();
+      // The minutes after a deploy before migration 0088: save the rest.
+      if (error && 'yield_unit' in updates && (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('yield_unit')) {
+        delete updates.yield_unit;
+        ({ data: recipe, error } = await write());
+      }
 
       if (error) throw error;
       if (!recipe) return res.status(404).json({ error: 'Recipe not found' });

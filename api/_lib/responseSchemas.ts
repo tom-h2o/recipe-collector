@@ -1,4 +1,5 @@
 import { AVAILABLE_TAGS } from '../../shared/tags.js';
+import { YIELD_UNITS } from '../../shared/yieldUnits.js';
 import { Type } from '@google/genai';
 import type { Schema } from '@google/genai';
 
@@ -58,6 +59,8 @@ export const extractedRecipeResponseSchema: Schema = {
     // Zod additionally enforces exactly two characters.
     original_language: { type: Type.STRING },
     servings: { type: Type.INTEGER, nullable: true },
+    // What servings counts (0088): only the list's values can be answered.
+    yield_unit: { type: Type.STRING, enum: [...YIELD_UNITS], nullable: true },
     prep_time_mins: { type: Type.INTEGER, nullable: true },
     cook_time_mins: { type: Type.INTEGER, nullable: true },
     ingredients: { type: Type.ARRAY, items: groupedIngredientItem },
@@ -66,11 +69,11 @@ export const extractedRecipeResponseSchema: Schema = {
     source_name: { type: Type.STRING },
   },
   required: [
-    'title', 'description', 'original_language', 'servings', 'prep_time_mins',
+    'title', 'description', 'original_language', 'servings', 'yield_unit', 'prep_time_mins',
     'cook_time_mins', 'ingredients', 'instructions', 'image_url', 'source_name',
   ],
   propertyOrdering: [
-    'title', 'description', 'original_language', 'servings', 'prep_time_mins',
+    'title', 'description', 'original_language', 'servings', 'yield_unit', 'prep_time_mins',
     'cook_time_mins', 'ingredients', 'instructions', 'image_url', 'source_name',
   ],
 };

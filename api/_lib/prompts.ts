@@ -1,4 +1,5 @@
 import { TAG_GROUPS } from '../../shared/tags.js';
+import { YIELD_UNIT_RULE } from '../../shared/yieldUnits.js';
 
 /**
  * Default prompt TEMPLATES for all Gemini endpoints.
@@ -47,6 +48,7 @@ The JSON MUST match this EXACT structure, nothing else:
   "description": "Short, enticing summary of the dish (1-2 sentences)",
   "original_language": "en",
   "servings": 4,
+  "yield_unit": "servings",
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
@@ -67,6 +69,7 @@ ${INGREDIENT_GROUP_RULE}
 - Extract descriptors like "finely chopped", "room temperature", "roasted at 200°C" into "details". Keep "name" as the pure ingredient base name.
 - If an ingredient has no measurable amount, set "amount" to an empty string.
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if not found.
+${YIELD_UNIT_RULE}
 - Express all temperatures in °C (Celsius). Convert any °F found in the source to °C.
 - "instructions" should use newlines to separate steps. Remove any existing step numbering.
 - "source_name" should be a short human-readable name (e.g. "Bon Appétit", "Jamie Oliver"). Empty string if unknown.

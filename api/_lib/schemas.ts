@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { YIELD_UNITS } from '../../shared/yieldUnits.js';
 
 /**
  * Upper bounds on what a request may ask the AI to read. Every endpoint is
@@ -37,6 +38,7 @@ export const nutritionSchema = z.object({
   title: z.string().max(MAX_TITLE).optional(),
   ingredients: looseIngredients,
   servings: z.number().optional(),
+  yield_unit: z.string().max(20).nullable().optional(),
 });
 
 export const suggestSchema = z.object({
@@ -132,6 +134,9 @@ export const extractedRecipeSchema = z.object({
   description: z.string().default(''),
   original_language: z.string().length(2).default('en'),
   servings: nullableInteger,
+  // What servings counts (0088). Absent from cached answers made before;
+  // anything off the list is dropped rather than refused.
+  yield_unit: z.enum(YIELD_UNITS).nullable().catch(null),
   prep_time_mins: nullableInteger,
   cook_time_mins: nullableInteger,
   ingredients: z.array(

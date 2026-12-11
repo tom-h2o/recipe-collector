@@ -5,6 +5,7 @@ import { modelFor, thinkingFor, type Settings } from './supabase.js';
 import { nutritionResponseSchema, tagResponseSchema } from './responseSchemas.js';
 import { nutritionResultSchema, tagResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_LABEL, MAX_ASK_QUESTION, MAX_DISH_LOOK } from './schemas.js';
 import type { AskQuestion } from '../../shared/askQuestions.js';
+import { yieldInEnglish, yieldUnitInEnglish, yieldUnitOf } from '../../shared/yieldUnits.js';
 import { makeCacheKey, getCached, setCached } from './cache.js';
 import { NUTRITION_TEMPLATE, TAG_TEMPLATE, AVAILABLE_TAGS } from './prompts.js';
 import { checkRateLimit } from './rateLimit.js';
@@ -42,6 +43,8 @@ export interface RecipeText {
   ingredients: unknown;
   instructions?: string | null;
   servings?: number | null;
+  /** What `servings` counts (migration 0088); null or unknown is servings. */
+  yield_unit?: string | null;
 }
 
 function ingredientLines(ingredients: unknown): string[] {
@@ -154,6 +157,19 @@ Title: ${title}
 Description: ${description || ''}
 Ingredients: ${ingredientText}
 Instructions: ${instructionPreview}`;
+}
+
+/**
+ * The "Servings:" line of the nutrition prompt. For a recipe counted in
+ * portions it is the bare number, as it always was; for one that makes pieces,
+ * a loaf or a tray it says so, because the values are shown "per piece" /
+ * "per loaf" and must be worked out for that.
+ */
+export function nutritionServings(servings: number | null, unit: unknown): number | string | null {
+  const u = yieldUnitOf(unit);
+  if (u === 'servings' || !servings) return servings;
+  const each = yieldUnitInEnglish(u);
+  return `${yieldInEnglish(servings, u)} (give the values per ${each}, so divide the whole recipe by ${servings})`;
 }
 
 export function buildNutritionPrompt(template: string, title: string, ingredientText: string, servings: number | string | null): string {
@@ -335,14 +351,18 @@ export async function addSearchWordsAndQuestions(
  */
 export async function estimateNutrition({ supabase, client, settings, userId }: EnrichContext, recipe: RecipeText) {
   const ingredientText = ingredientLines(recipe.ingredients).join('\n');
-  const prompt = buildNutritionPrompt(NUTRITION_TEMPLATE, recipe.title ?? '', ingredientText, recipe.servings ?? null);
+  const unit = yieldUnitOf(recipe.yield_unit);
+  const prompt = buildNutritionPrompt(NUTRITION_TEMPLATE, recipe.title ?? '', ingredientText, nutritionServings(recipe.servings ?? null, unit));
 
   const store = async (nutrition: ReturnType<typeof parseNutritionResult>) => {
     const { error: updateError } = await supabase.from('recipes').update({ nutrition }).eq('id', recipe.id).eq('user_id', userId);
     if (updateError) throw updateError;
   };
 
-  const cacheKey = makeCacheKey('nutrition', { ingredientText, servings: recipe.servings ?? null });
+  // A recipe in portions keeps the key it always had, so its cached answers still count.
+  const cacheKey = makeCacheKey('nutrition', unit === 'servings'
+    ? { ingredientText, servings: recipe.servings ?? null }
+    : { ingredientText, servings: recipe.servings ?? null, yieldUnit: unit });
   const cachedNutrition = await getCached(supabase, cacheKey);
   if (cachedNutrition) {
     const nutrition = parseNutritionResult(cachedNutrition);

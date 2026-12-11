@@ -2,7 +2,8 @@ import { createPortal } from 'react-dom';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 import type { Ingredient, Recipe } from '@/types';
-import { tn, useT } from '@/i18n';
+import { useT } from '@/i18n';
+import { nutritionPerYieldText, yieldText } from '@/lib/yieldUnits';
 import { cookTimePrintLabel } from '@/lib/cookLabel';
 
 interface Props {
@@ -49,7 +50,7 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
       )}
 
       <p className="print-sheet-meta">
-        {tn(servings, 'Serves {n}##one', 'Serves {n}')}
+        {yieldText(servings, recipe.yield_unit)}
         {recipe.prep_time_mins ? ` · ${t('Prep {n} min', { n: recipe.prep_time_mins })}` : ''}
         {recipe.cook_time_mins ? ` · ${t(cookTimePrintLabel(recipe), { n: recipe.cook_time_mins })}` : ''}
         {totalMins > 0 ? ` · ${t('Total {n} min', { n: totalMins })}` : ''}
@@ -85,7 +86,7 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
 
       {recipe.nutrition && (
         <section className="print-sheet-section">
-          <h2 className="print-sheet-heading">{t('Nutrition, per serving')}</h2>
+          <h2 className="print-sheet-heading">{nutritionPerYieldText(recipe.yield_unit)}</h2>
           <table className="print-sheet-nutrition">
             <tbody>
               <tr><th>{t('Calories')}</th><td>{recipe.nutrition.calories} kcal</td></tr>
