@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useRecipeStore } from '@/store/recipeStore';
+import type { MealPlanChanges } from '@/types';
 
 export function useMealPlans(userId?: string | null) {
   const mealPlans = useRecipeStore((state) => state.mealPlans);
@@ -9,7 +10,7 @@ export function useMealPlans(userId?: string | null) {
   }, []);
 
   const addMealPlan = useCallback(
-    async (date: string, mealType: string, recipeId: string) => {
+    async (date: string | null, mealType: string | null, recipeId: string) => {
       await useRecipeStore.getState().addMealPlan(date, mealType, recipeId, userId ?? null);
     },
     [userId]
@@ -23,7 +24,7 @@ export function useMealPlans(userId?: string | null) {
   );
 
   const updateMealPlan = useCallback(
-    async (id: string, changes: { servings?: number | null; in_shopping?: boolean }) =>
+    async (id: string, changes: MealPlanChanges) =>
       useRecipeStore.getState().updateMealPlan(id, changes),
     []
   );

@@ -47,6 +47,14 @@ describe('AuthGate', () => {
     expect(screen.getByRole('link', { name: /what happens to your data/i })).toHaveAttribute('href', '/about#your-data');
   });
 
+  it('shows the jar large while the session is read', () => {
+    auth.state = { user: null, loading: true, isPasswordRecovery: false, isInvite: false };
+    render(<AuthGate><p>vault</p></AuthGate>);
+    const jar = screen.getByRole('status', { name: 'Loading...' }).querySelector('svg');
+    expect(jar).toHaveAttribute('width', '128');
+    expect(screen.queryByText('vault')).toBeNull();
+  });
+
   it('welcomes an invited person with a password to choose, not the vault', () => {
     auth.state = { user: { id: 'u1' }, loading: false, isPasswordRecovery: true, isInvite: true };
     render(<AuthGate><p>vault</p></AuthGate>);

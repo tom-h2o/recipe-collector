@@ -153,6 +153,16 @@ const create: Record<string, string> = {
   'Add another dish to {meal}': 'Noch ein Gericht zum {meal}',
   'Remove from the plan': 'Aus dem Plan nehmen',
   'Options for {title}': 'Optionen für {title}',
+  // Planned without a day (migration 0087)
+  'No day yet': 'Noch ohne Tag',
+  'Plan without a day': 'Ohne Tag einplanen',
+  'To cook soon. The day can be chosen later.': 'Bald zu kochen. Den Tag wählst du später.',
+  'To cook soon, day still open. On the shopping list too.': 'Bald zu kochen, der Tag ist noch offen. Kommt auch auf die Einkaufsliste.',
+  'Choose a day': 'Tag wählen',
+  'Move to another day': 'Auf einen anderen Tag legen',
+  'Mealtime': 'Mahlzeit',
+  'Moved to "No day yet"': 'Nach „Noch ohne Tag“ verschoben',
+  'Planned for {meal} on {day}': 'Eingeplant: {meal}, {day}',
   'Failed to remove meal.': 'Der Eintrag konnte nicht entfernt werden.',
 
   // ── Einkauf (ShoppingList) ────────────────────────────────────────────────

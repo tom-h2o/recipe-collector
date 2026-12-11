@@ -20,6 +20,9 @@ interface Props {
 type AuthMode = 'password' | 'magic';
 type PasswordStep = 'signin' | 'forgot' | 'reset';
 
+/** The jar on the loading screen, in px: about a third of a phone's width. */
+export const LOADING_LOGO_SIZE = 128;
+
 export function AuthGate({ children }: Props) {
   const {
     user, loading, isPasswordRecovery, isInvite, pendingLink, linkExpired,
@@ -160,10 +163,12 @@ export function AuthGate({ children }: Props) {
     }
   }
 
+  // What shows while the session is read, the first thing seen on opening the
+  // app: the jar large (it was 48 px, lost in the middle of a phone screen).
   if (loading) {
     return (
-      <div className="min-h-screen bg-sk-surface dark:bg-background flex items-center justify-center">
-        <SpeisekammerLogo size={48} />
+      <div role="status" aria-label={t('Loading...')} className="min-h-screen bg-sk-surface dark:bg-background flex items-center justify-center">
+        <SpeisekammerLogo size={LOADING_LOGO_SIZE} />
       </div>
     );
   }

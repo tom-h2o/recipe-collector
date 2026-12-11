@@ -8,8 +8,8 @@ import type { RecipeTranslation } from '@/types';
 import { recipePicture } from '../../shared/recipePicture';
 
 interface Props {
-  /** The slot being filled, or null while closed. */
-  slot: { date: string; meal: string } | null;
+  /** The slot being filled, or null while closed. A slot without a date and meal: a dish without a day yet. */
+  slot: { date: string | null; meal: string | null } | null;
   translationsCache?: Record<string, RecipeTranslation>;
   onPick: (recipeId: string) => void;
   onClose: () => void;
@@ -71,15 +71,22 @@ export function PlanRecipePicker({ slot, translationsCache, onPick, onClose }: P
     <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider font-sans text-sk-on-surface-variant dark:text-muted-foreground">{text}</p>
   );
 
-  const meal = slot ? t(slot.meal) : '';
+  // The slot last opened, so the title does not change while the sheet closes.
+  const [lastSlot, setLastSlot] = useState(slot);
+  if (slot && slot !== lastSlot) setLastSlot(slot);
+  const shown = slot ?? lastSlot;
+  const meal = shown?.meal ? t(shown.meal) : '';
+  const noDay = shown !== null && !shown.date;
   const nothing = !loading && !failed && recipes.length === 0;
 
   return (
     <Sheet
       open={slot !== null}
       onClose={close}
-      title={t('Add to {meal}', { meal })}
-      description={slot ? new Date(slot.date + 'T12:00:00').toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) : undefined}
+      title={noDay ? t('Plan without a day') : t('Add to {meal}', { meal })}
+      description={shown?.date
+        ? new Date(shown.date + 'T12:00:00').toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' })
+        : noDay ? t('To cook soon. The day can be chosen later.') : undefined}
       className="sm:max-w-md"
     >
       <div className="relative">

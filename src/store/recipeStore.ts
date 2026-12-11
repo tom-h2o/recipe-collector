@@ -8,7 +8,7 @@ import { PAGE_SIZE } from '@/lib/constants';
 import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import type { Recipe, MealPlan, ShoppingItem, PantryItem } from '@/types';
+import type { Recipe, MealPlan, MealPlanChanges, ShoppingItem, PantryItem } from '@/types';
 
 export type RecipePayload = Omit<Recipe, 'id' | 'created_at' | 'tags' | 'is_favourite' | 'nutrition' | 'rating' | 'notes' | 'user_id'>;
 
@@ -72,10 +72,10 @@ interface RecipeState {
   // Meal Plans
   mealPlans: MealPlan[];
   fetchMealPlans: () => Promise<void>;
-  addMealPlan: (date: string, mealType: string, recipeId: string, userId: string | null) => Promise<void>;
+  addMealPlan: (date: string | null, mealType: string | null, recipeId: string, userId: string | null) => Promise<void>;
   removeMealPlan: (id: string) => Promise<void>;
   /** Portions, or whether the meal goes on the shopping list. False when it could not be saved. */
-  updateMealPlan: (id: string, changes: { servings?: number | null; in_shopping?: boolean }) => Promise<boolean>;
+  updateMealPlan: (id: string, changes: MealPlanChanges) => Promise<boolean>;
 
   // Shopping / Pantry
   shoppingList: ShoppingItem[];
@@ -551,7 +551,8 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     const { data } = await supabase
       .from('meal_plan')
       .select('*, recipe:recipes(*)')
-      .order('date', { ascending: true });
+      // A dish without a day (null) comes last.
+      .order('date', { ascending: true, nullsFirst: false });
     if (data) {
       set({ mealPlans: data as MealPlan[] });
     }

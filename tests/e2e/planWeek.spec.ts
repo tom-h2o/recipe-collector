@@ -20,8 +20,23 @@ async function servePlan(page: Page, extra: object[] = []) {
     ...extra,
   ] as Array<{ id: string }>;
   const deleted: string[] = [];
+  const inserted: Record<string, unknown>[] = [];
   await page.route('**/rest/v1/meal_plan*', (route) => {
     const request = route.request();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (request.method() === 'POST') {
+      const row = request.postDataJSON() as Record<string, unknown>;
+      inserted.push(row);
+      plans.push({ id: `p-new-${inserted.length}`, ...row, recipe: MOCK_RECIPES.find((r) => r.id === row.recipe_id), servings: null, in_shopping: true } as { id: string });
+      return json([], 201);
+    }
+    if (request.method() === 'PATCH') {
+      const id = new URL(request.url()).searchParams.get('id')?.replace('eq.', '') ?? '';
+      const plan = plans.find((p) => p.id === id);
+      if (plan) Object.assign(plan, request.postDataJSON());
+      // `.select('id')` asks for the changed row back.
+      return json(plan ? [{ id }] : []);
+    }
     if (request.method() === 'DELETE') {
       const id = new URL(request.url()).searchParams.get('id')?.replace('eq.', '') ?? '';
       deleted.push(id);
@@ -32,7 +47,7 @@ async function servePlan(page: Page, extra: object[] = []) {
     if (request.method() !== 'GET') return route.fallback();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans) });
   });
-  return { deleted };
+  return { deleted, inserted, plans: plans as Array<{ id: string; date?: string | null; meal_type?: string | null }> };
 }
 
 async function openPlanner(page: Page) {
@@ -162,4 +177,57 @@ test('on a computer the grid stays, with recipes to drag', async ({ browser }) =
   await expect(page.getByText('Draggable Recipes')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Add a recipe to / })).toHaveCount(28);
   await context.close();
+});
+
+test('a dish can be planned without a day, from the planner', async ({ page }) => {
+  await installMockBackend(page);
+  const { inserted } = await servePlan(page);
+  await openPlanner(page);
+  const noDay = page.locator('[data-plan-no-day]');
+  await expect(noDay).toContainText('No day yet');
+  await noDay.getByRole('button', { name: 'Plan without a day' }).click();
+  const picker = page.getByRole('dialog', { name: 'Plan without a day' });
+  await picker.getByRole('button', { name: /Avocado Toast/ }).click();
+  await expect.poll(() => inserted).toEqual([{ date: null, meal_type: null, recipe_id: MOCK_RECIPES[1].id, user_id: 'mock-user-123' }]);
+  await expect(noDay.getByRole('button', { name: 'Avocado Toast', exact: true })).toBeVisible();
+});
+
+test('a dish without a day is given one from its menu, and can go back', async ({ page }) => {
+  await installMockBackend(page);
+  const { plans } = await servePlan(page, [
+    { id: 'p-open', date: null, meal_type: null, recipe_id: 'recipe-b', recipe: MOCK_RECIPES[1], servings: null, in_shopping: true, user_id: 'mock-user-123' },
+  ]);
+  await openPlanner(page);
+  const noDay = page.locator('[data-plan-no-day]');
+  await expect(noDay.locator('[data-plan-entry="p-open"]')).toContainText('Avocado Toast');
+
+  await noDay.getByRole('button', { name: 'Options for Avocado Toast' }).click();
+  await page.getByRole('menuitem', { name: 'Choose a day' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Choose a day' });
+  await sheet.getByRole('radio', { name: 'Lunch' }).click();
+  await sheet.getByRole('button', { name: /^Tomorrow/ }).click();
+  await expect.poll(() => plans.find((p) => p.id === 'p-open')).toMatchObject({ date: day(1), meal_type: 'Lunch' });
+  await expect(page.locator(`[data-plan-day="${day(1)}"] [data-plan-entry="p-open"]`)).toBeVisible();
+  await expect(noDay.locator('[data-plan-entry="p-open"]')).toHaveCount(0);
+
+  // And back: "Move to another day" offers "No day yet".
+  await page.locator('[data-plan-entry="p-open"]').getByRole('button', { name: 'Options for Avocado Toast' }).click();
+  await page.getByRole('menuitem', { name: 'Move to another day' }).click();
+  await page.getByRole('dialog', { name: 'Choose a day' }).getByRole('button', { name: 'No day yet' }).click();
+  await expect.poll(() => plans.find((p) => p.id === 'p-open')).toMatchObject({ date: null, meal_type: null });
+  await expect(noDay.locator('[data-plan-entry="p-open"]')).toBeVisible();
+});
+
+test('from a recipe, "No day yet" plans it without a day', async ({ page }) => {
+  await installMockBackend(page);
+  const { inserted } = await servePlan(page);
+  await page.goto('/');
+  await page.getByText(MOCK_RECIPES[1].title).first().click();
+  const recipe = page.getByRole('dialog');
+  await recipe.getByRole('button', { name: 'Add to meal plan' }).click();
+  await recipe.getByRole('combobox').first().selectOption({ label: 'No day yet' });
+  await expect(recipe.getByRole('combobox', { name: 'Mealtime' })).toBeDisabled();
+  await recipe.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect.poll(() => inserted).toEqual([{ date: null, meal_type: null, recipe_id: MOCK_RECIPES[1].id, user_id: 'mock-user-123' }]);
+  await expect(page.getByText('Added to the plan, without a day yet')).toBeVisible();
 });

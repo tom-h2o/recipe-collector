@@ -11,7 +11,7 @@ import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBacke
  * written to them.
  */
 interface Row { id: string; item: string; category: string | null; is_checked: boolean; from_plan: boolean; in_pantry?: boolean }
-interface Plan { id: string; date: string; meal_type: string; recipe_id: string; recipe: unknown; user_id: string; servings: number | null; in_shopping: boolean }
+interface Plan { id: string; date: string | null; meal_type: string | null; recipe_id: string; recipe: unknown; user_id: string; servings: number | null; in_shopping: boolean }
 
 const day = (offset: number) => {
   const d = new Date();
@@ -27,7 +27,7 @@ const STEW = {
 };
 const TOAST = { ...MOCK_RECIPES[1], servings: 1, original_servings: 1, ingredients: [{ amount: '2 slices', name: 'bread', details: '' }] };
 
-async function openShopping(page: Page, width = 390, { pantry = [] as string[], german = false } = {}) {
+async function openShopping(page: Page, width = 390, { pantry = [] as string[], german = false, extraPlans = [] as Plan[] } = {}) {
   await page.setViewportSize({ width, height: 844 });
   await installMockBackend(page);
   const rows: Row[] = [];
@@ -38,6 +38,7 @@ async function openShopping(page: Page, width = 390, { pantry = [] as string[], 
     { id: 'plan-today', date: day(0), meal_type: 'Dinner', recipe_id: STEW.id, recipe: STEW, user_id: MOCK_USER.id, servings: null, in_shopping: true },
     { id: 'plan-toast', date: day(2), meal_type: 'Breakfast', recipe_id: TOAST.id, recipe: TOAST, user_id: MOCK_USER.id, servings: null, in_shopping: true },
     { id: 'plan-far', date: day(12), meal_type: 'Dinner', recipe_id: STEW.id, recipe: STEW, user_id: MOCK_USER.id, servings: null, in_shopping: true },
+    ...extraPlans,
   ];
 
   await page.route('**/rest/v1/shopping_list*', async (route) => {
@@ -112,6 +113,16 @@ test('the meals the list is for are shown first: today and the next seven days, 
   // Each with the portions the recipe is written for.
   await expect(basket.getByRole('group', { name: 'Portions of Kartoffeleintopf' })).toContainText('4');
   await expect(basket.getByRole('group', { name: 'Portions of Avocado Toast' })).toContainText('1');
+});
+
+test('a dish planned without a day is in the basket too, after the week', async ({ page }) => {
+  const { basket, sent } = await openShopping(page, 390, {
+    extraPlans: [{ id: 'plan-no-day', date: null, meal_type: null, recipe_id: TOAST.id, recipe: { ...TOAST, title: 'Shakshuka' }, user_id: MOCK_USER.id, servings: 2, in_shopping: true }],
+  });
+  await expect(basket.getByRole('listitem')).toHaveText([/Kartoffeleintopf/, /Avocado Toast/, /Shakshuka.*No day yet/]);
+  await basket.getByRole('button', { name: 'Create list' }).click();
+  await expect(page.getByText('3 onions')).toBeVisible();
+  expect(sent[0].ingredients).toContain('4 slices bread');
 });
 
 test('the list is made from the ticked meals, at their portions', async ({ page }) => {

@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Plan without a day': 'Ohne Tag einplanen',
+  'Not sure yet when you will cook it? The plan now has “No day yet” for dishes whose day is still open.':
+    'Noch nicht sicher, wann du es kochst? Im Plan gibt es jetzt „Noch ohne Tag“ für Gerichte, deren Tag noch offen ist.',
+  'They go on the shopping list like the rest of the week, and you give them a day later: ⋯ → Choose a day.':
+    'Diese Gerichte kommen wie der Rest der Woche auf die Einkaufsliste, und den Tag gibst du ihnen später: ⋯ → Tag wählen.',
+  'Adding a recipe to the plan, you can choose “No day yet” instead of a day.':
+    'Wenn du ein Rezept einplanst, kannst du statt eines Tages „Noch ohne Tag“ wählen.',
   'Asking about a recipe': 'Fragen zum Rezept',
   'Tap a suggestion and you see the whole question: the field now grows with it.':
     'Tippst du einen Vorschlag an, siehst du die ganze Frage: Das Feld wächst jetzt mit.',
