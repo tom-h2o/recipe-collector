@@ -222,6 +222,24 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Collections with covers': 'Sammlungen mit Titelbild',
+  'Your collections sit above the filters as cards, each with photos of its recipes, like albums.':
+    'Deine Sammlungen stehen jetzt als Kacheln über den Filtern, jede mit Fotos ihrer Rezepte, wie Fotoalben.',
+  'Tap the heading “Collections” to fold them away. They stay folded until you open them again.':
+    'Tippe auf die Überschrift „Sammlungen“, um sie einzuklappen. Dann bleiben sie zu, bis du sie wieder öffnest.',
+  'In a recipe, “Add to a collection” shows every collection with a tick. One tap puts the recipe in or takes it out.':
+    'Im Rezept zeigt „Zu einer Sammlung hinzufügen“ alle Sammlungen mit einem Häkchen. Ein Tipp legt das Rezept hinein oder nimmt es heraus.',
+  'Pieces, loaves and trays': 'Stück, Brote und Bleche',
+  'A recipe now says what its number counts: servings, pieces, a loaf, a cake, a tray or jars. Cookies say “Makes 50 pieces” instead of “Serves 50”.':
+    'Ein Rezept sagt jetzt, was seine Zahl zählt: Portionen, Stück, ein Brot, einen Kuchen, ein Blech oder Gläser. Bei Plätzchen steht „Ergibt 50 Stück“ statt „Für 50 Portionen“.',
+  'The nutrition is per piece, per loaf or per tray to match.': 'Die Nährwerte gelten passend dazu pro Stück, pro Brot oder pro Blech.',
+  'New recipes are read with their unit. You can change it in the editor, next to the number.':
+    'Neue Rezepte werden mit ihrer Einheit gelesen. Im Editor kannst du sie neben der Zahl ändern.',
+  'Older recipes where this was wrong are being put right.': 'Ältere Rezepte, bei denen das nicht stimmte, werden nachgebessert.',
+  'Photos on the phone': 'Fotos auf dem Handy',
+  'Tap a photo in a recipe to see it large. Underneath are two big buttons: use it as the cover, or delete it.':
+    'Tippe auf ein Foto im Rezept, um es groß zu sehen. Darunter sind zwei große Knöpfe: als Titelbild verwenden oder löschen.',
+  'Swipe sideways to go to the next photo.': 'Wische zur Seite, um zum nächsten Foto zu kommen.',
   'Plan without a day': 'Ohne Tag einplanen',
   'Not sure yet when you will cook it? The plan now has “No day yet” for dishes whose day is still open.':
     'Noch nicht sicher, wann du es kochst? Im Plan gibt es jetzt „Noch ohne Tag“ für Gerichte, deren Tag noch offen ist.',
@@ -550,6 +568,13 @@ const admin: Record<string, string> = {
   'Done. {added} added; every recipe has search words and questions.': 'Fertig. {added} ergänzt; jedes Rezept hat Suchwörter und Fragen.',
   '{added} added, {remaining} left.': '{added} ergänzt, {remaining} übrig.',
   '{failed} could not be read.': '{failed} konnten nicht gelesen werden.',
+  'What existing recipes make': 'Was vorhandene Rezepte ergeben',
+  'A recipe now says what its number counts: servings, pieces, a loaf, a cake, a tray or jars. Recipes saved before that were all read as servings, so cookies said “50 servings” and a cake often had no number. This reads the likely ones again (baked, no number, or more than 8): one small AI call per recipe, outside the daily limit. A recipe that stays in servings keeps its number; where the number changes, the nutrition is estimated again.':
+    'Ein Rezept sagt jetzt, was seine Zahl zählt: Portionen, Stück, ein Brot, einen Kuchen, ein Blech oder Gläser. Ältere Rezepte wurden alle als Portionen gelesen, deshalb standen bei Plätzchen „50 Portionen“ und bei einem Kuchen oft gar keine Zahl. Das hier liest die wahrscheinlichen noch einmal (Gebackenes, ohne Zahl oder mehr als 8): ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Ein Rezept, das bei Portionen bleibt, behält seine Zahl; wo sich die Zahl ändert, werden die Nährwerte neu geschätzt.',
+  'Check what recipes make': 'Prüfen, was Rezepte ergeben',
+  'Done. {done} checked, {changed} now counted in something other than servings.': 'Fertig. {done} geprüft, {changed} zählen jetzt nicht mehr in Portionen.',
+  '{done} checked, {changed} changed, {remaining} left.': '{done} geprüft, {changed} geändert, {remaining} übrig.',
+  'Nothing to check: every likely recipe has its unit.': 'Nichts zu prüfen: Jedes infrage kommende Rezept hat seine Einheit.',
   'Search in German and English, and a roomier top bar': 'Suche auf Deutsch und Englisch, und eine luftigere obere Leiste',
   'Search finds recipes in both languages: “eggs” finds a recipe with “Eier”, and “Kartoffeln” one with “potatoes”. New recipes get this at once; older ones as soon as they have been updated.':
     'Die Suche findet Rezepte in beiden Sprachen: „eggs“ findet ein Rezept mit „Eier“ und „Kartoffeln“ eines mit „potatoes“. Neue Rezepte können das sofort, ältere, sobald sie aktualisiert wurden.',
@@ -673,6 +698,9 @@ const admin: Record<string, string> = {
   'Making the list from the meals ticked on the shopping page, with the pantry.': 'Die Liste aus den auf der Einkaufsseite angehakten Gerichten, mit dem Vorrat.',
   'The ingredients a person typed and up to 30 of their recipes.': 'Die eingegebenen Zutaten und bis zu 30 der eigenen Rezepte.',
   'Drawing of a dish': 'Zeichnung eines Gerichts',
+  'What a recipe makes': 'Was ein Rezept ergibt',
+  'Only for Admin → System → Check what recipes make: recipes saved before the unit existed.':
+    'Nur für Admin → System → Prüfen, was Rezepte ergeben: Rezepte, die gespeichert wurden, bevor es die Einheit gab.',
   'How the dish looks': 'So sieht das Gericht aus',
   'Copy drawing prompt': 'Zeichen-Prompt kopieren',
   'Not written yet: Admin → System → Add search words and questions adds it.': 'Noch nicht geschrieben: Admin → System → Suchwörter und Fragen ergänzen holt das nach.',

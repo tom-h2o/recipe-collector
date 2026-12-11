@@ -396,16 +396,20 @@
  * so where one recipe ends is visible while scrolling. It used to have
  * neither until hovered, and a phone never hovers: its pale footer met the
  * pale page and the next photo began 16px later, so the recipes ran into one
- * another. Hovering (desktop) only lifts it further.
+ * another. Hovering (desktop) only lifts it further. A collection's cover on
+ * the shelf (.collection-card) has the same edge; it is a class of its own
+ * because tests and code count recipes by .recipe-card.
  */
-.recipe-card {
+.recipe-card,
+.collection-card {
   box-shadow:
     0 0 0 1px rgb(var(--card-edge) / var(--card-edge-alpha)),
     0 1px 2px rgb(var(--glass-shadow) / calc(var(--card-lift-alpha) * 0.5)),
     0 12px 28px -16px rgb(var(--glass-shadow) / var(--card-lift-alpha));
 }
 @media (hover: hover) {
-  .recipe-card:hover {
+  .recipe-card:hover,
+  .collection-card:hover {
     box-shadow:
       0 0 0 1px rgb(var(--card-edge) / var(--card-edge-alpha)),
       0 2px 4px rgb(var(--glass-shadow) / calc(var(--card-lift-alpha) * 0.5)),

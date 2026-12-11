@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getServerSupabase } from './_lib/supabase.js';
 import { recipePicture } from '../shared/recipePicture.js';
+import { yieldInEnglish, yieldUnitOf } from '../shared/yieldUnits.js';
 
 /**
  * Link previews for public share links.
@@ -40,6 +41,8 @@ export interface PreviewRecipe {
   sketch_url?: string | null;
   cover_shows_dish?: boolean | null;
   servings: number | null;
+  /** What `servings` counts (0088); missing is servings. */
+  yield_unit?: string | null;
   prep_time_mins: number | null;
   cook_time_mins: number | null;
 }
@@ -56,7 +59,9 @@ export function buildPreviewHtml(recipe: PreviewRecipe, canonicalUrl: string, ap
   const title = escapeAttribute(recipe.title);
   const parts = [
     recipe.description ? truncate(recipe.description) : '',
-    recipe.servings ? `Serves ${recipe.servings}.` : '',
+    !recipe.servings ? ''
+      : yieldUnitOf(recipe.yield_unit) === 'servings' ? `Serves ${recipe.servings}.`
+      : `Makes ${yieldInEnglish(recipe.servings, recipe.yield_unit)}.`,
     (recipe.prep_time_mins || recipe.cook_time_mins)
       ? `${(recipe.prep_time_mins ?? 0) + (recipe.cook_time_mins ?? 0)} min.`
       : '',

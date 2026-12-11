@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Check, Copy, Pencil, RefreshCw, Loader2, ShieldCheck, Users, X } from 'lucide-react';
+import { Check, Copy, Pencil, RefreshCw, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
@@ -8,6 +8,8 @@ import { sketchPrompt } from '../../shared/sketchPrompt';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { recipePicture } from '../../shared/recipePicture';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
+import { yieldCount } from '@/lib/yieldUnits';
 import {
   IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SectionRule, SourceLink, StepList,
 } from '@/components/recipe/RecipeParts';
@@ -116,8 +118,8 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                 <div className="flex items-center gap-3 flex-wrap pt-1">
                   {recipe.servings ? (
                     <span className="inline-flex items-center gap-2 bg-sk-primary-fixed/30 dark:bg-primary/15 rounded-full px-3 py-1.5 text-xs font-sans font-semibold text-sk-primary dark:text-primary">
-                      <Users className="w-4 h-4" aria-hidden="true" />
-                      {tn(recipe.servings, '{n} serving', '{n} servings')}
+                      <YieldIcon unit={recipe.yield_unit} className="w-4 h-4" />
+                      {yieldCount(recipe.servings, recipe.yield_unit)}
                     </span>
                   ) : null}
                   <RecipeTimes prep={recipe.prep_time_mins} cook={recipe.cook_time_mins} tags={recipe.tags} />
@@ -144,7 +146,7 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                     <SectionLabel>{t('Instructions')}</SectionLabel>
                     <StepList steps={steps} />
                   </>}
-                  nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+                  nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} yieldUnit={recipe.yield_unit} />}
                 />
 
                 <div className="pt-6">

@@ -13,7 +13,8 @@ import { PullToRefresh } from './PullToRefresh';
 import { useRecipeStore } from '@/store/recipeStore';
 import { useT } from '@/i18n';
 import { rich } from '@/i18n/rich';
-import type { Recipe, RecipeTranslation, Collection, RecipeCollection, LinkedPerson } from '@/types';
+import type { Recipe, RecipeTranslation, Collection, LinkedPerson } from '@/types';
+import type { CollectionSummary } from '@/lib/collectionCovers';
 
 interface Props {
   recipes: Recipe[];
@@ -27,7 +28,6 @@ interface Props {
   translationsCache: Record<string, RecipeTranslation>;
   translationsLoading: boolean;
   collections: Collection[];
-  memberships: RecipeCollection[];
   activeCollectionId: string | null;
   /** Accepted connections, used for the owner chips. */
   linkedPeople?: LinkedPerson[];
@@ -41,6 +41,8 @@ interface Props {
   onCreateCollection: (name: string) => Promise<void>;
   onDeleteCollection: (id: string) => Promise<void>;
   onRenameCollection: (id: string, name: string) => Promise<void>;
+  /** Count and cover of a collection. */
+  summaryOf: (id: string) => CollectionSummary;
   onLoadMore: () => void;
   onOpenRecipe: (r: Recipe) => void;
   onToggleFavourite: (r: Recipe, e: React.MouseEvent) => void;
@@ -57,10 +59,10 @@ interface Props {
 export function RecipeVault({
   recipes, loading, processingIds, searchQuery, activeFilters, hasMore,
   recipeLanguages, translationsCache, translationsLoading,
-  collections, memberships, activeCollectionId,
+  collections, activeCollectionId,
   linkedPeople = [], activeOwnerId = null, currentUserId = null, onOwnerChange,
   sortBy, onSortChange,
-  onSearchChange, onFiltersChange, onCollectionChange, onCreateCollection, onDeleteCollection, onRenameCollection,
+  onSearchChange, onFiltersChange, onCollectionChange, onCreateCollection, onDeleteCollection, onRenameCollection, summaryOf,
   onLoadMore, onOpenRecipe, onToggleFavourite,
   banner, newRecipeIds, onRefresh,
 }: Props) {
@@ -148,12 +150,12 @@ export function RecipeVault({
 
         <CollectionBar
           collections={collections}
-          memberships={memberships}
           activeCollectionId={activeCollectionId}
           onChange={onCollectionChange}
           onCreate={onCreateCollection}
           onRename={onRenameCollection}
           onDelete={onDeleteCollection}
+          summaryOf={summaryOf}
         />
 
         <FilterBar
@@ -224,7 +226,7 @@ export function RecipeVault({
                   })()}
                 </p>
                 <p className="font-sans text-sm text-sk-on-surface-variant dark:text-muted-foreground">
-                  {rich(t, 'Open a recipe and use <b>⋯ → Add to collection</b> to populate it.', { b: (s) => <strong>{s}</strong> })}
+                  {rich(t, 'Open a recipe and tap <b>Add to a collection</b>.', { b: (s) => <strong>{s}</strong> })}
                 </p>
               </>
             ) : (

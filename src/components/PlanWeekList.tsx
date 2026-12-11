@@ -5,6 +5,7 @@ import { MEAL_TYPES } from '@/lib/constants';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { MealPlan, Recipe } from '@/types';
 import { recipePicture } from '../../shared/recipePicture';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
 
 /** How far a row is pulled to the left before letting go removes it. */
 export const SWIPE_REMOVE_DISTANCE = 96;
@@ -233,11 +234,11 @@ export function PlanMealRow({ meal, title, portions, editable, onOpen, onPortion
             aria-label={tn(portions, '{n} portion of {title}: change', '{n} portions of {title}: change', { title })}
             className="inline-flex h-9 shrink-0 items-center gap-1 px-2 rounded-lg text-xs font-semibold tabular-nums text-sk-primary dark:text-primary hover:bg-white/60 dark:hover:bg-white/10"
           >
-            <Users className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />{portions}
+            <YieldIcon unit={meal.recipe?.yield_unit} className="w-3.5 h-3.5 opacity-70" />{portions}
           </button>
         ) : (
           <span className="inline-flex shrink-0 items-center gap-1 px-2 text-xs font-semibold tabular-nums text-sk-on-surface-variant dark:text-muted-foreground">
-            <Users className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />{portions}
+            <YieldIcon unit={meal.recipe?.yield_unit} className="w-3.5 h-3.5 opacity-70" />{portions}
           </span>
         )}
         {editable && (

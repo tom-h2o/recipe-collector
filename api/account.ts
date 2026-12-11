@@ -11,7 +11,7 @@ import { captureException } from './_lib/sentry.js';
 import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
-import { addSearchWordsAndQuestions, DailyLimitError } from './_lib/enrich.js';
+import { addSearchWordsAndQuestions, addYieldUnit, DailyLimitError } from './_lib/enrich.js';
 import { checkRateLimit } from './_lib/rateLimit.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
@@ -22,6 +22,12 @@ import { isSketchModel } from '../shared/sketchModels.js';
 const SKETCH_WAITING = 'image_url.is.null,cover_shows_dish.is.null,cover_shows_dish.is.false';
 
 const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null';
+/**
+ * Recipes the yield backfill (0088) reads: no unit yet, and something that
+ * suggests portions may be the wrong count: baked, no number, or more than 8.
+ * A recipe "for 4" untagged Baking is left as servings without a call.
+ */
+const LIKELY_NOT_SERVINGS = 'tags.cs.{Baking},servings.is.null,servings.gt.8';
 import { promptCatalog } from './_lib/promptCatalog.js';
 
 const MAX_PAGE_SIZE = 100;
@@ -765,6 +771,61 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ done: results.length - failed.length, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
     }
 
+    // ── POST /api/account?action=yield-units — admin: backfill (0088) ─────────
+    // Recipes saved before the unit existed had their number read as servings:
+    // "50 Portionen" of cookies, "10" for one banana bread, or none for a cake.
+    // Each request reads a few likely ones (one small AI call each, logged as
+    // yield-unit, from no one's allowance), stores the unit and, where the
+    // unit is not servings, the number in it, and estimates the nutrition
+    // again when the number changed. Same loop and `skip` as search-words.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'yield-units') {
+      const adminId = await assertAdmin(auth);
+      const parsed = searchWordsSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
+      const supabase = getServerSupabase();
+      const skipped = parsed.data.skip.length ? `(${parsed.data.skip.join(',')})` : null;
+      const missing = () => {
+        let q = supabase.from('recipes').select('id', { count: 'exact', head: true }).is('yield_unit', null).or(LIKELY_NOT_SERVINGS);
+        if (skipped) q = q.not('id', 'in', skipped);
+        return q;
+      };
+      const before = await missing();
+      if (before.error) {
+        if (before.error.code === '42703' || (before.error.message ?? '').includes('yield_unit')) {
+          return res.status(503).json({ error: 'What recipes make needs the latest database migration. Try again in a few minutes.' });
+        }
+        throw before.error;
+      }
+      if (parsed.data.limit === 0 || (before.count ?? 0) === 0) {
+        return res.status(200).json({ done: 0, changed: 0, failed: [], remaining: before.count ?? 0 });
+      }
+
+      let rows = supabase.from('recipes').select('id, title, description, ingredients, instructions, servings, original_servings, nutrition')
+        .is('yield_unit', null).or(LIKELY_NOT_SERVINGS);
+      if (skipped) rows = rows.not('id', 'in', skipped);
+      const { data: batch, error: batchError } = await rows.order('created_at', { ascending: true }).limit(parsed.data.limit);
+      if (batchError) throw batchError;
+
+      const settings = await getSettings(supabase, adminId);
+      const apiKey = resolveApiKey(settings);
+      if (!apiKey) return res.status(503).json({ error: 'GEMINI_API_KEY is not configured.' });
+      const ctx = { supabase, client: getGeminiClient(apiKey), settings, userId: adminId };
+      const results = await Promise.allSettled((batch ?? []).map((r) => addYieldUnit(ctx, r)));
+      const failed: string[] = [];
+      let changed = 0;
+      results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+          failed.push(batch![i].id);
+          console.error('Yield unit failed for recipe', batch![i].id, result.reason);
+        } else if (result.value.yield_unit !== 'servings') {
+          changed += 1;
+        }
+      });
+      const after = await missing();
+      if (after.error) throw after.error;
+      return res.status(200).json({ done: results.length - failed.length, changed, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
+    }
+
     // ── POST /api/account?action=draw — a person: draw one of their recipes ───
     // "Create a drawing" / "Draw again" in the recipe's ⋯ menu, own
     // recipes only, while the admin has drawing on (0085). One unit of the
@@ -859,7 +920,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Whitelist — never let a request rewrite user_id, id, or created_at
       const EDITABLE = [
         'title', 'description', 'ingredients', 'instructions', 'image_url',
-        'servings', 'prep_time_mins', 'cook_time_mins',
+        'servings', 'original_servings', 'yield_unit', 'prep_time_mins', 'cook_time_mins',
         'source_url', 'source_name', 'original_language',
       ] as const;
 
@@ -872,12 +933,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const supabase = getServerSupabase();
-      const { data: recipe, error } = await supabase
+      const write = () => supabase
         .from('recipes')
         .update(updates)
         .eq('id', viewRecipeId)
         .select('*')
         .single();
+      let { data: recipe, error } = await write();
+      // The minutes after a deploy before migration 0088: save the rest.
+      if (error && 'yield_unit' in updates && (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('yield_unit')) {
+        delete updates.yield_unit;
+        ({ data: recipe, error } = await write());
+      }
 
       if (error) throw error;
       if (!recipe) return res.status(404).json({ error: 'Recipe not found' });

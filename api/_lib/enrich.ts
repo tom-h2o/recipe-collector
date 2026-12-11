@@ -2,11 +2,12 @@ import type { GoogleGenAI } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateJson, EMBEDDING_MODEL } from './gemini.js';
 import { modelFor, thinkingFor, type Settings } from './supabase.js';
-import { nutritionResponseSchema, tagResponseSchema } from './responseSchemas.js';
-import { nutritionResultSchema, tagResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_LABEL, MAX_ASK_QUESTION, MAX_DISH_LOOK } from './schemas.js';
+import { nutritionResponseSchema, tagResponseSchema, yieldResponseSchema } from './responseSchemas.js';
+import { nutritionResultSchema, tagResultSchema, yieldResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_LABEL, MAX_ASK_QUESTION, MAX_DISH_LOOK } from './schemas.js';
 import type { AskQuestion } from '../../shared/askQuestions.js';
+import { yieldInEnglish, yieldUnitInEnglish, yieldUnitOf, type YieldUnit } from '../../shared/yieldUnits.js';
 import { makeCacheKey, getCached, setCached } from './cache.js';
-import { NUTRITION_TEMPLATE, TAG_TEMPLATE, AVAILABLE_TAGS } from './prompts.js';
+import { NUTRITION_TEMPLATE, TAG_TEMPLATE, AVAILABLE_TAGS, yieldPrompt } from './prompts.js';
 import { checkRateLimit } from './rateLimit.js';
 
 /**
@@ -42,6 +43,8 @@ export interface RecipeText {
   ingredients: unknown;
   instructions?: string | null;
   servings?: number | null;
+  /** What `servings` counts (migration 0088); null or unknown is servings. */
+  yield_unit?: string | null;
 }
 
 function ingredientLines(ingredients: unknown): string[] {
@@ -154,6 +157,19 @@ Title: ${title}
 Description: ${description || ''}
 Ingredients: ${ingredientText}
 Instructions: ${instructionPreview}`;
+}
+
+/**
+ * The "Servings:" line of the nutrition prompt. For a recipe counted in
+ * portions it is the bare number, as it always was; for one that makes pieces,
+ * a loaf or a tray it says so, because the values are shown "per piece" /
+ * "per loaf" and must be worked out for that.
+ */
+export function nutritionServings(servings: number | null, unit: unknown): number | string | null {
+  const u = yieldUnitOf(unit);
+  if (u === 'servings' || !servings) return servings;
+  const each = yieldUnitInEnglish(u);
+  return `${yieldInEnglish(servings, u)} (give the values per ${each}, so divide the whole recipe by ${servings})`;
 }
 
 export function buildNutritionPrompt(template: string, title: string, ingredientText: string, servings: number | string | null): string {
@@ -333,16 +349,28 @@ export async function addSearchWordsAndQuestions(
  * Estimates nutrition per serving, stores it, and returns it. Cached answers
  * cost none of the allowance; otherwise throws DailyLimitError when used up.
  */
-export async function estimateNutrition({ supabase, client, settings, userId }: EnrichContext, recipe: RecipeText) {
+export async function estimateNutrition(
+  { supabase, client, settings, userId }: EnrichContext,
+  recipe: RecipeText,
+  // The admin's yield backfill estimates again for anyone's recipe, outside
+  // the allowance: maintenance, not something a person asked for.
+  { charge = true, anyOwner = false }: { charge?: boolean; anyOwner?: boolean } = {},
+) {
   const ingredientText = ingredientLines(recipe.ingredients).join('\n');
-  const prompt = buildNutritionPrompt(NUTRITION_TEMPLATE, recipe.title ?? '', ingredientText, recipe.servings ?? null);
+  const unit = yieldUnitOf(recipe.yield_unit);
+  const prompt = buildNutritionPrompt(NUTRITION_TEMPLATE, recipe.title ?? '', ingredientText, nutritionServings(recipe.servings ?? null, unit));
 
   const store = async (nutrition: ReturnType<typeof parseNutritionResult>) => {
-    const { error: updateError } = await supabase.from('recipes').update({ nutrition }).eq('id', recipe.id).eq('user_id', userId);
+    let query = supabase.from('recipes').update({ nutrition }).eq('id', recipe.id);
+    if (!anyOwner) query = query.eq('user_id', userId);
+    const { error: updateError } = await query;
     if (updateError) throw updateError;
   };
 
-  const cacheKey = makeCacheKey('nutrition', { ingredientText, servings: recipe.servings ?? null });
+  // A recipe in portions keeps the key it always had, so its cached answers still count.
+  const cacheKey = makeCacheKey('nutrition', unit === 'servings'
+    ? { ingredientText, servings: recipe.servings ?? null }
+    : { ingredientText, servings: recipe.servings ?? null, yieldUnit: unit });
   const cachedNutrition = await getCached(supabase, cacheKey);
   if (cachedNutrition) {
     const nutrition = parseNutritionResult(cachedNutrition);
@@ -350,8 +378,10 @@ export async function estimateNutrition({ supabase, client, settings, userId }: 
     return nutrition;
   }
 
-  const rl = await checkRateLimit(supabase, userId);
-  if (!rl.allowed) throw new DailyLimitError(rl.limit);
+  if (charge) {
+    const rl = await checkRateLimit(supabase, userId);
+    if (!rl.allowed) throw new DailyLimitError(rl.limit);
+  }
 
   const nutrition = parseNutritionResult(await generateJson(client, modelFor(settings, 'nutrition'), prompt, { supabase, endpoint: 'nutrition', recipeId: recipe.id, userId }, {
     responseSchema: nutritionResponseSchema,
@@ -365,4 +395,61 @@ export async function estimateNutrition({ supabase, client, settings, userId }: 
   await store(nutrition);
   setCached(supabase, cacheKey, 'nutrition', nutrition, 24 * 30);
   return nutrition;
+}
+
+export interface YieldReading {
+  servings: number | null;
+  yield_unit: YieldUnit;
+  /** Whether the nutrition was estimated again for the new number. */
+  nutritionRedone: boolean;
+}
+
+/**
+ * What a recipe saved before migration 0088 makes, for Admin → System. One AI
+ * call, outside the allowance (logged as yield-unit), then:
+ * - the unit is always stored, so the recipe is not asked about again;
+ * - a recipe counted in servings keeps the number it has (its owner may have
+ *   set it) and takes the AI's only when it had none;
+ * - any other unit takes the AI's number, since the old one may have counted
+ *   portions of one loaf; both servings and original_servings, which is what
+ *   the recipe scales from;
+ * - when the number changed, the nutrition is estimated again, since it was
+ *   divided by the old one (or by 4 when there was none).
+ */
+export async function addYieldUnit(
+  ctx: EnrichContext,
+  recipe: RecipeText & { original_servings?: number | null; nutrition?: unknown },
+): Promise<YieldReading> {
+  const { supabase, client, settings, userId } = ctx;
+  const written = recipe.original_servings || recipe.servings || null;
+  const ingredientText = ingredientLines(recipe.ingredients).join('\n');
+  const prompt = yieldPrompt(recipe.title ?? '', recipe.description ?? '', written, ingredientText, (recipe.instructions || '').substring(0, 1000));
+  const answer = yieldResultSchema.parse(await generateJson(client, modelFor(settings, 'tag'), prompt, { supabase, endpoint: 'yield-unit', recipeId: recipe.id, userId }, {
+    responseSchema: yieldResponseSchema,
+    // Choosing from six units and reading a number off the text: the same
+    // kind of call as tagging, on the same model.
+    thinking: thinkingFor('tag'),
+  }));
+
+  const unit = answer.yield_unit;
+  const count = unit === 'servings' ? (written ?? answer.servings) : (answer.servings ?? written);
+  const payload: Record<string, unknown> = { yield_unit: unit };
+  if (count !== written) {
+    payload.servings = count;
+    payload.original_servings = count;
+  }
+  const { error } = await supabase.from('recipes').update(payload).eq('id', recipe.id);
+  if (error) throw error;
+
+  let nutritionRedone = false;
+  if (count !== written && count != null && recipe.nutrition != null) {
+    try {
+      await estimateNutrition(ctx, { ...recipe, servings: count, yield_unit: unit }, { charge: false, anyOwner: true });
+      nutritionRedone = true;
+    } catch (err) {
+      // The unit and number are stored; the old figures stay until the next try.
+      console.warn('Nutrition not estimated again for', recipe.id, err);
+    }
+  }
+  return { servings: count, yield_unit: unit, nutritionRedone };
 }

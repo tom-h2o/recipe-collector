@@ -19,6 +19,8 @@ import { cookTimeFieldLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import type { RecipeImageSource } from '@/types';
 import type { Recipe, Ingredient } from '@/types';
+import { YIELD_UNIT_OPTIONS } from '@/lib/yieldUnits';
+import { isYieldUnit, type YieldUnit } from '../../shared/yieldUnits';
 
 type RecipePayload = Omit<Recipe, 'id' | 'created_at' | 'tags' | 'is_favourite' | 'nutrition' | 'rating' | 'notes' | 'user_id'>;
 type ImportKind = 'url' | 'photo' | 'pdf' | 'text';
@@ -71,6 +73,8 @@ interface Extracted {
   title?: string;
   description?: string;
   servings?: number | null;
+  /** What servings counts (0088); anything unknown is ignored. */
+  yield_unit?: string | null;
   prep_time_mins?: number | null;
   cook_time_mins?: number | null;
   instructions?: string;
@@ -132,6 +136,10 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
   const [instructions, setInstructions] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [servings, setServings] = useState('');
+  // What the number counts. Null until chosen or read: a recipe whose unit
+  // was never determined stays that way when saved, so the Admin → System
+  // look at older recipes still finds it.
+  const [yieldUnit, setYieldUnit] = useState<YieldUnit | null>(null);
   const [prepTime, setPrepTime] = useState('');
   const [cookTime, setCookTime] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
@@ -151,6 +159,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
       setInstructions(editingRecipe.instructions || '');
       setImageUrl(editingRecipe.image_url || '');
       setServings(editingRecipe.servings ? String(editingRecipe.servings) : '');
+      setYieldUnit(isYieldUnit(editingRecipe.yield_unit) ? editingRecipe.yield_unit : null);
       setPrepTime(editingRecipe.prep_time_mins ? String(editingRecipe.prep_time_mins) : '');
       setCookTime(editingRecipe.cook_time_mins ? String(editingRecipe.cook_time_mins) : '');
       setSourceUrl(editingRecipe.source_url || '');
@@ -158,7 +167,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
       setOriginalLanguage(editingRecipe.original_language || null);
     } else {
       setTitle(''); setDescription(''); setIngredients([]);
-      setInstructions(''); setImageUrl(''); setServings('');
+      setInstructions(''); setImageUrl(''); setServings(''); setYieldUnit(null);
       setPrepTime(''); setCookTime('');
       setExtractUrl(''); setSourceUrl(''); setSourceName(''); setUrlProblem(null);
       setOriginalLanguage(null);
@@ -224,6 +233,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
     setTitle(data.title || '');
     setDescription(data.description || '');
     setServings(data.servings ? String(data.servings) : '');
+    setYieldUnit(isYieldUnit(data.yield_unit) ? data.yield_unit : null);
     setPrepTime(data.prep_time_mins ? String(data.prep_time_mins) : '');
     setCookTime(data.cook_time_mins ? String(data.cook_time_mins) : '');
     setInstructions(data.instructions || '');
@@ -383,6 +393,12 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
         // recipeStore auto-search a title-matched cover via /api/find-image.
         image_url: finalImageUrl,
         servings: servings ? parseInt(servings) : null,
+        // The amounts in this editor are what the number is written for, and
+        // the recipe scales from original_servings: an edit that left it
+        // behind changed nothing on screen ("50 servings" corrected to
+        // "1 tray" still showed 50).
+        original_servings: servings ? parseInt(servings) : null,
+        yield_unit: yieldUnit,
         prep_time_mins: prepTime ? parseInt(prepTime) : null,
         cook_time_mins: cookTime ? parseInt(cookTime) : null,
         source_url: sourceUrl.trim() || null,
@@ -531,10 +547,21 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
             <Label htmlFor="title" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Title')}</Label>
             <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('e.g. Spaghetti Bolognese')} required />
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
+            {/* The number and what it counts: 4 servings, 50 pieces, 1 loaf. */}
             <div className="space-y-2">
-              <Label htmlFor="servings" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Servings')}</Label>
-              <Input id="servings" type="number" min="1" value={servings} onChange={(e) => setServings(e.target.value)} placeholder={t('e.g. 4')} />
+              <Label htmlFor="servings" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Makes')}</Label>
+              <div className="flex gap-2">
+                <Input id="servings" type="number" min="1" value={servings} onChange={(e) => setServings(e.target.value)} placeholder={t('e.g. 4')} className="w-20 shrink-0" />
+                <select
+                  aria-label={t('What the number counts')}
+                  value={yieldUnit ?? 'servings'}
+                  onChange={(e) => setYieldUnit(e.target.value as YieldUnit)}
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100"
+                >
+                  {YIELD_UNIT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                </select>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="prep-time" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Prep')} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>

@@ -52,6 +52,12 @@ describe('buildPreviewHtml', () => {
     expect(html).toMatch(/35 min/);
   });
 
+  it('says what a recipe makes when it is not counted in servings (0088)', () => {
+    expect(buildPreviewHtml({ ...base, servings: 50, yield_unit: 'pieces' }, URL_, 'Speisekammer')).toMatch(/Makes 50 pieces\./);
+    expect(buildPreviewHtml({ ...base, servings: 1, yield_unit: 'loaf' }, URL_, 'Speisekammer')).toMatch(/Makes 1 loaf\./);
+    expect(buildPreviewHtml({ ...base, yield_unit: 'servings' }, URL_, 'Speisekammer')).toMatch(/Serves 4\./);
+  });
+
   it('falls back to a plain summary card when there is no photo', () => {
     const html = buildPreviewHtml({ ...base, image_url: null }, URL_, 'Speisekammer');
     expect(html).not.toContain('og:image');

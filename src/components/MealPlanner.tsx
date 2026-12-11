@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ChefHat, Users, X, Plus, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChefHat, X, Plus, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Recipe, MealPlan, MealPlanChanges, RecipeTranslation } from '@/types';
 import { MEAL_TYPES } from '@/lib/constants';
@@ -14,6 +14,9 @@ import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { Button } from '@/components/ui/button';
 import { MAX_PORTIONS, portionsOf, recipePortions } from '@/lib/shoppingMeals';
 import { recipePicture } from '../../shared/recipePicture';
+import { yieldUnitOf } from '../../shared/yieldUnits';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
+import { yieldCount, yieldWord } from '@/lib/yieldUnits';
 
 interface Props {
   mealPlans: MealPlan[];
@@ -205,7 +208,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                 <div className="flex flex-col justify-center overflow-hidden">
                   <span className="font-semibold text-sm text-zinc-800 dark:text-zinc-200 truncate">{getTitle(r)}</span>
                   <span className="text-xs text-zinc-500 flex items-center gap-1 mt-0.5">
-                    <Users className="w-3 h-3" /> {r.servings || '-'}
+                    <YieldIcon unit={r.yield_unit} className="w-3 h-3" /> {r.servings || '-'}
                   </span>
                 </div>
               </div>
@@ -358,11 +361,11 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
                               aria-label={tn(portionsOf(m), '{n} portion of {title}: change', '{n} portions of {title}: change', { title: m.recipe ? getTitle(m.recipe) : '' })}
                               className="inline-flex shrink-0 items-center gap-0.5 ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums text-sk-primary dark:text-primary hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
                             >
-                              <Users className="w-3 h-3 opacity-70" aria-hidden="true" />{portionsOf(m)}
+                              <YieldIcon unit={m.recipe?.yield_unit} className="w-3 h-3 opacity-70" />{portionsOf(m)}
                             </button>
                           ) : (
                             <span className="inline-flex shrink-0 items-center gap-0.5 ml-1 px-1.5 text-[11px] font-semibold tabular-nums text-sk-on-surface-variant dark:text-muted-foreground">
-                              <Users className="w-3 h-3 opacity-70" aria-hidden="true" />{portionsOf(m)}
+                              <YieldIcon unit={m.recipe?.yield_unit} className="w-3 h-3 opacity-70" />{portionsOf(m)}
                             </span>
                           )}
                           <button
@@ -420,7 +423,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
         <Sheet
           open
           onClose={() => setPortionsFor(null)}
-          title={t('Portions')}
+          title={yieldUnitOf(meal.recipe?.yield_unit) === 'servings' ? t('Portions') : t('Amount')}
           description={meal.recipe ? getTitle(meal.recipe) : undefined}
         >
           <div className="flex items-center justify-center gap-5 py-2">
@@ -433,7 +436,10 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
             >
               <Minus className="w-5 h-5" />
             </button>
-            <span className="min-w-16 text-center font-serif text-4xl text-sk-on-surface dark:text-foreground tabular-nums" aria-live="polite">{portions}</span>
+            <span className="min-w-16 text-center text-sk-on-surface dark:text-foreground" aria-live="polite">
+              <span className="block font-serif text-4xl tabular-nums">{portions}</span>
+              <span className="block text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">{yieldWord(portions, meal.recipe?.yield_unit)}</span>
+            </span>
             <button
               type="button"
               disabled={portions >= MAX_PORTIONS}
@@ -445,7 +451,7 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
             </button>
           </div>
           <p className="mt-2 text-center text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-            {t('The recipe is written for {n}. The shopping list scales its amounts to what you set here.', { n: own })}
+            {t('The recipe is written for {amount}. The shopping list scales its amounts to what you set here.', { amount: yieldCount(own, meal.recipe?.yield_unit) })}
           </p>
           <Button type="button" onClick={() => setPortionsFor(null)} className="mt-5 w-full rounded-full bg-sk-primary hover:bg-sk-primary-container text-white dark:text-primary-foreground border-0">
             {t('Done')}

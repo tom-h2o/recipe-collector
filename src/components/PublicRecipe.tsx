@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Flame, Users, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
+import { Flame, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
 import { RecipeColumns, RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
 import { withGroupFrom } from '@/lib/ingredientGroups';
@@ -10,7 +10,9 @@ import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { supabase } from '@/lib/supabase';
 import { LANGUAGES } from '@/lib/constants';
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, CAPABILITY_GROUPS, capabilityText } from '@/lib/appInfo';
-import { tn, useT } from '@/i18n';
+import { useT } from '@/i18n';
+import { yieldText } from '@/lib/yieldUnits';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
 import { cookButtonLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import { isSignupOpen } from '@/lib/signupOpen';
@@ -202,7 +204,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
               whatever the reader chose. */}
           <div className="flex items-center gap-x-3 gap-y-2 flex-wrap pt-1">
             <div className="inline-flex items-center gap-2 bg-sk-primary-fixed/30 dark:bg-primary/15 rounded-full px-2 py-1 text-sm font-sans font-semibold text-sk-primary dark:text-primary">
-              <Users className="w-4 h-4 ml-1" aria-hidden="true" />
+              <YieldIcon unit={recipe.yield_unit} className="w-4 h-4 ml-1" />
               <button
                 onClick={() => setServings((s) => Math.max(1, s - 1))}
                 disabled={servings <= 1}
@@ -211,7 +213,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <span aria-live="polite" className="px-1">{tn(servings, 'Serves {n}##one', 'Serves {n}')}</span>
+              <span aria-live="polite" className="px-1">{yieldText(servings, recipe.yield_unit)}</span>
               <button
                 onClick={() => setServings((s) => s + 1)}
                 aria-label={t('More servings')}
@@ -261,7 +263,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
             <StepList steps={steps} />
           </>}
           /* Per serving, so deliberately not scaled. */
-          nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+          nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} yieldUnit={recipe.yield_unit} />}
         />
       </div>
 

@@ -142,7 +142,15 @@ for (const { tab, settles } of VIEWS) {
 const SHEETS = [
   { name: 'account sheet', dialog: 'You', open: (page: Page) => openAccount(page) },
   { name: 'filters sheet', dialog: 'Filters', open: (page: Page) => page.getByRole('button', { name: 'Filters', exact: true }).click() },
-  { name: 'new collection sheet', dialog: 'New collection', open: (page: Page) => page.getByRole('button', { name: 'New collection' }).click() },
+  {
+    name: 'collections sheet',
+    dialog: 'Collections',
+    // Nested in the recipe, so the audit sees both.
+    open: async (page: Page) => {
+      await page.getByText('Classic Margherita Pizza').first().click();
+      await page.getByRole('button', { name: 'Add to a collection' }).click();
+    },
+  },
   { name: 'suggest sheet', dialog: 'What can I cook?', open: (page: Page) => page.getByRole('button', { name: 'Suggest a recipe' }).click() },
 ] as const;
 

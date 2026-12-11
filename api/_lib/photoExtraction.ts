@@ -7,6 +7,7 @@ import { extractedRecipeSchema } from './schemas.js';
 import { modelFor, type Settings } from './supabase.js';
 import { INGREDIENT_GROUP_RULE } from './prompts.js';
 import type { ImageKind } from '../../shared/imageKind.js';
+import { YIELD_UNIT_RULE } from '../../shared/yieldUnits.js';
 
 /**
  * Reading a recipe off images: the photo branch of POST /api/extract and the
@@ -46,6 +47,7 @@ Return ONLY a JSON object with this exact structure:
   "description": "Short, enticing summary of the dish (1-2 sentences)",
   "original_language": "en",
   "servings": 4,
+  "yield_unit": "servings",
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
@@ -65,6 +67,7 @@ ${LANGUAGE_RULE}
 - "ingredients" MUST be an array of objects with "amount", "name", "details" and "group".
 ${INGREDIENT_GROUP_RULE}
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if unknown.
+${YIELD_UNIT_RULE}
 - Express all temperatures in °${unit} (${unit === 'C' ? 'Celsius' : 'Fahrenheit'}). Convert any other unit found.
 - "instructions" should use newlines to separate steps. Remove any existing step numbering.
 - "image_url" and "source_name" should always be empty string.`;
@@ -83,6 +86,7 @@ Return ONLY a JSON object with this exact structure:
   "description": "Short, enticing summary of the dish (1-2 sentences)",
   "original_language": "en",
   "servings": 4,
+  "yield_unit": "servings",
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
@@ -107,6 +111,7 @@ ${LANGUAGE_RULE}
 - "ingredients" MUST be an array of objects with "amount", "name", "details" and "group".
 ${INGREDIENT_GROUP_RULE}
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if the text does not say.
+${YIELD_UNIT_RULE}
 - Express all temperatures in °${unit} (${unit === 'C' ? 'Celsius' : 'Fahrenheit'}). Convert any other unit found.
 - "instructions" should use newlines to separate steps. Remove any existing step numbering.
 - "image_url" and "source_name" should always be empty string.
@@ -135,6 +140,7 @@ Return ONLY a JSON object with this exact structure:
   "description": "Short, enticing summary of the dish (1-2 sentences)",
   "original_language": "en",
   "servings": 4,
+  "yield_unit": "servings",
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
@@ -158,6 +164,7 @@ ${LANGUAGE_RULE}
 - "ingredients" MUST be an array of objects with "amount", "name", "details" and "group".
 ${INGREDIENT_GROUP_RULE}
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if unknown.
+${YIELD_UNIT_RULE}
 - Express all temperatures in °${unit} (${unit === 'C' ? 'Celsius' : 'Fahrenheit'}). Convert any other unit found.
 - "instructions" should use newlines to separate steps. Remove any existing step numbering.
 - "image_url" and "source_name" should always be empty string.`;

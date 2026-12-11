@@ -1,0 +1,188 @@
+import { test, expect, type Page } from '@playwright/test';
+import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBackend';
+
+/**
+ * A recipe's photos on a phone.
+ *
+ * Making a photo the cover and deleting it were two 20 px icons on each
+ * thumbnail, shown on mouse hover: on a phone they appeared only after a first
+ * tap, and were hard to hit (reported by the owner on an iPhone). Now a
+ * thumbnail only opens the photo, full screen, and the two actions are a bar
+ * of labelled buttons under it; deleting asks in the same bar. A sideways
+ * swipe turns to the next photo.
+ */
+test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+/** A picture that says which one it is, so nothing needs the network. */
+const svg = (label: string, fill: string, w: number, h: number) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${fill}"/>` +
+  `<text x="50%" y="50%" font-size="${h / 3}" fill="white" text-anchor="middle" dominant-baseline="middle">${label}</text></svg>`;
+
+const PHOTOS = [
+  { id: 'img-1', url: 'https://photos.test/1.svg', storage_path: 'one.jpg', source: 'upload', picture: svg('1', '#7a4b2a', 800, 600) },
+  { id: 'img-2', url: 'https://photos.test/2.svg', storage_path: null, source: 'website', picture: svg('2', '#2a5d7a', 600, 900) },
+  { id: 'img-3', url: 'https://photos.test/3.svg', storage_path: 'sketches/three.png', source: 'sketch', picture: svg('3', '#3d7a2a', 800, 600) },
+].map((p, i) => ({ ...p, recipe_id: 'recipe-a', user_id: MOCK_USER.id, sort_order: i, created_at: '2026-12-01T10:00:00Z' }));
+
+interface Backend {
+  /** Bodies of the updates sent for the recipe. */
+  patches: Record<string, unknown>[];
+  /** Ids of the gallery rows deleted. */
+  deleted: string[];
+}
+
+async function openRecipe(page: Page, { owner = MOCK_USER.id } = {}): Promise<Backend> {
+  await installMockBackend(page);
+  const backend: Backend = { patches: [], deleted: [] };
+  let photos = PHOTOS.map((p) => ({ ...p, picture: undefined }));
+  const recipe = { ...MOCK_RECIPES[0], user_id: owner, image_url: PHOTOS[0].url };
+
+  await page.route('https://photos.test/**', (route) => {
+    const photo = PHOTOS.find((p) => p.url === route.request().url());
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: photo?.picture ?? '' });
+  });
+  await page.route('**/storage/v1/**', (route) => route.fulfill({ status: 200, json: [] }));
+  await page.route('**/rest/v1/recipe_images*', (route) => {
+    const request = route.request();
+    if (request.method() === 'DELETE') {
+      const id = new URL(request.url()).searchParams.get('id')!.replace(/^eq\./, '');
+      backend.deleted.push(id);
+      photos = photos.filter((p) => p.id !== id);
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 200, json: photos });
+  });
+  await page.route('**/rest/v1/recipes*', (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      const changes = request.postDataJSON() as Record<string, unknown>;
+      backend.patches.push(changes);
+      Object.assign(recipe, changes);
+      return route.fulfill({ status: 200, json: [{ id: recipe.id }] });
+    }
+    return route.fulfill({ status: 200, json: [recipe, MOCK_RECIPES[1]] });
+  });
+
+  await page.goto('/');
+  await page.getByText('Classic Margherita Pizza').first().click();
+  await expect(page.getByRole('button', { name: 'View photo 1 of 3' })).toBeAttached();
+  return backend;
+}
+
+const viewer = (page: Page) => page.locator('[data-photo-viewer]');
+/** Waits for the viewer's zoom-in to end, so what is measured is its real size. */
+const settle = (page: Page) => page.evaluate(() =>
+  Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined));
+const counter = (page: Page) => viewer(page).getByText(/^\d+ \/ \d+$/);
+
+test('a thumbnail carries no small buttons; tapped, it opens the photo with large ones', async ({ page }) => {
+  await openRecipe(page);
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  // The only buttons in the gallery: Add photo and one per thumbnail.
+  await expect(gallery.getByRole('button')).toHaveCount(1 + PHOTOS.length);
+
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+  await expect(viewer(page)).toBeVisible();
+  await expect(counter(page)).toHaveText('2 / 3');
+  await settle(page);
+
+  for (const name of ['Use as cover', 'Delete photo', 'Close photo']) {
+    const box = (await viewer(page).getByRole('button', { name }).boundingBox())!;
+    expect(box.height, `${name} is tall enough for a thumb`).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height, `${name} is on screen`).toBeLessThanOrEqual(844);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+});
+
+test('Use as cover makes this photo the recipe image', async ({ page }) => {
+  const backend = await openRecipe(page);
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Use as cover' }).click();
+
+  await expect.poll(() => backend.patches).toEqual([expect.objectContaining({ image_url: PHOTOS[1].url })]);
+  await expect(viewer(page).getByText('This is the cover')).toBeVisible();
+  await expect(viewer(page).getByRole('button', { name: 'Use as cover' })).toHaveCount(0);
+});
+
+test('Delete asks first, in the same bar, then shows the next photo', async ({ page }) => {
+  const backend = await openRecipe(page);
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await expect(viewer(page).getByText('Delete this photo?')).toBeVisible();
+  // A photo from a website: only the link goes.
+  await expect(viewer(page).getByText('The original stays on the website')).toBeVisible();
+  await viewer(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(viewer(page).getByText('Delete this photo?')).toHaveCount(0);
+  expect(backend.deleted).toEqual([]);
+
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => backend.deleted).toEqual(['img-2']);
+  await expect(viewer(page)).toBeVisible();
+  await expect(counter(page)).toHaveText('2 / 2');
+  await expect(viewer(page).locator('img')).toHaveAttribute('src', PHOTOS[2].url);
+});
+
+test('deleting the cover says so', async ({ page }) => {
+  await openRecipe(page);
+  await page.getByRole('button', { name: 'View photo 1 of 3' }).click();
+  await expect(viewer(page).getByText('This is the cover')).toBeVisible();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await expect(viewer(page).getByText('It is currently the recipe image')).toBeVisible();
+  await expect(viewer(page).getByText('cannot be recovered')).toBeVisible();
+});
+
+/** A finger dragged sideways across the photo, through the browser's own touch input. */
+async function swipe(page: Page, from: number, to: number) {
+  const stage = (await viewer(page).locator('[data-photo-stage]').boundingBox())!;
+  const y = stage.y + stage.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / steps, y }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+test('swiping sideways turns to the next and the previous photo; a short swipe does not', async ({ page }) => {
+  await openRecipe(page);
+  await page.getByRole('button', { name: 'View photo 1 of 3' }).click();
+  await expect(counter(page)).toHaveText('1 / 3');
+
+  await swipe(page, 320, 120);
+  await expect(counter(page)).toHaveText('2 / 3');
+  await swipe(page, 120, 320);
+  await expect(counter(page)).toHaveText('1 / 3');
+  await swipe(page, 200, 170);
+  await expect(counter(page)).toHaveText('1 / 3');
+  // A swipe is not a tap beside the photo: the viewer stays open.
+  await expect(viewer(page)).toBeVisible();
+});
+
+test('Escape closes the photo and leaves the recipe open', async ({ page }) => {
+  await openRecipe(page);
+  await page.getByRole('button', { name: 'View photo 1 of 3' }).click();
+  await expect(viewer(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer(page)).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Classic Margherita Pizza' })).toBeVisible();
+});
+
+test("a connected account's recipe shows its photos without the controls", async ({ page }) => {
+  await openRecipe(page, { owner: 'someone-else' });
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  await expect(gallery.getByRole('button', { name: 'Add photo' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+  await expect(viewer(page)).toBeVisible();
+  await expect(viewer(page).getByRole('button', { name: 'Use as cover' })).toHaveCount(0);
+  await expect(viewer(page).getByRole('button', { name: 'Delete photo' })).toHaveCount(0);
+  await expect(viewer(page).getByRole('link', { name: 'Open original' })).toBeVisible();
+});

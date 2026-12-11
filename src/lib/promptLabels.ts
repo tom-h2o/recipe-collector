@@ -54,6 +54,10 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     title: msg('What can I cook?'),
     when: msg('The ingredients a person typed and up to 30 of their recipes.'),
   },
+  'yield-unit': {
+    title: msg('What a recipe makes'),
+    when: msg('Only for Admin → System → Check what recipes make: recipes saved before the unit existed.'),
+  },
   'cover-check': {
     title: msg('Does the cover show the dish?'),
     when: msg('Before a drawing is made: sent with a recipe\'s own photo, which may be a cookbook page or a handwritten card.'),

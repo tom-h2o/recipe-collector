@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
 import {
-  ShoppingCart, Wand2, X, Package, ArrowLeft, Plus, Minus, Check, Users, RefreshCw,
+  ShoppingCart, Wand2, X, Package, ArrowLeft, Plus, Minus, Check, RefreshCw,
 } from 'lucide-react';
 import type { ShoppingItem, PantryItem, MealPlan, Recipe } from '@/types';
 import { useT, msg, tn, dateLocale } from '@/i18n';
@@ -259,7 +260,7 @@ export function ShoppingList({
                             <Minus className="w-4 h-4" />
                           </button>
                           <span className="inline-flex min-w-9 items-center justify-center gap-1 text-sm font-semibold font-sans tabular-nums text-sk-primary dark:text-primary" title={tn(portions, '{n} portion', '{n} portions')}>
-                            <Users className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
+                            <YieldIcon unit={meal.recipe?.yield_unit} className="w-3.5 h-3.5 opacity-70" />
                             <span aria-label={tn(portions, '{n} portion', '{n} portions')}>{portions}</span>
                           </span>
                           <button

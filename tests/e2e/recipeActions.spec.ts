@@ -82,3 +82,12 @@ test('the delete confirmation has buttons big enough for a thumb', async ({ page
     expect(box.width, name).toBeGreaterThanOrEqual(120);
   }
 });
+
+test('the notes field is named by its label and shows no example', async ({ page }) => {
+  // The example ("Add more garlic next time, great with crusty bread…") was
+  // the same on every recipe and fitted almost none.
+  const dialog = await openRecipe(page);
+  const notes = dialog.getByRole('textbox', { name: 'Notes' });
+  await expect(notes).toBeVisible();
+  await expect(notes).not.toHaveAttribute('placeholder');
+});

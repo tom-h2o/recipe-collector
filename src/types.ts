@@ -1,3 +1,5 @@
+import type { YieldUnit } from '../shared/yieldUnits';
+
 export interface Nutrition {
   calories: number;
   protein_g: number;
@@ -38,6 +40,8 @@ export interface Recipe {
   source_url: string | null;
   source_name: string | null;
   original_servings?: number | null;
+  /** What `servings` counts (0088): servings, pieces, loaf, cake, tray, jar. Null: servings. */
+  yield_unit?: YieldUnit | null;
   original_language?: string | null;
   preferred_language?: string | null;
   /** Set when this recipe was adopted from a linked account's copy. */

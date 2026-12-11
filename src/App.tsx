@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { recipePicture } from '../shared/recipePicture';
 import { Toaster, toast } from 'sonner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -14,6 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
 import { useRecipeShares } from '@/hooks/useRecipeShares';
 import { useCollections } from '@/hooks/useCollections';
+import { collectionSummaries, EMPTY_SUMMARY } from '@/lib/collectionCovers';
 
 import { AuthGate } from '@/components/AuthGate';
 import { Layout } from '@/components/Layout';
@@ -64,7 +66,7 @@ export default function App() {
   } = useAccountLinks(user?.id, user?.email);
   const { inboxShares, inboxCount, contacts, fetchInbox, fetchContacts, sendShare, acceptShare, rejectShare } = useRecipeShares(user?.id, user?.email);
   const { translationsCache, translationsLoading, cacheTranslation, forgetTranslation } = useTranslationCache(recipes);
-  const { collections, memberships, fetchCollections, createCollection, deleteCollection, renameCollection, addToCollection, removeFromCollection } = useCollections(user?.id);
+  const { collections, memberships, knownRecipes, fetchCollections, createCollection, deleteCollection, renameCollection, addToCollection, removeFromCollection, forgetRecipe } = useCollections(user?.id);
 
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null);
 
@@ -163,6 +165,9 @@ export default function App() {
   // dependency it is a new array on every load, so the vault refetched each
   // time collections arrived, with nothing about the result changing. The key
   // is empty unless a collection is selected, so those runs stop happening.
+  // Count and cover of each collection, for the shelf and the recipe's sheet.
+  const summaries = useMemo(() => collectionSummaries(memberships, knownRecipes, recipes), [memberships, knownRecipes, recipes]);
+  const summaryOf = useCallback((id: string) => summaries.get(id) ?? EMPTY_SUMMARY, [summaries]);
   const membershipKey = activeCollectionId
     ? memberships
         .filter((m) => m.collection_id === activeCollectionId)
@@ -310,6 +315,7 @@ export default function App() {
     if (!deleteTarget) return;
     try {
       await deleteRecipe(deleteTarget.id);
+      forgetRecipe(deleteTarget.id);
       setDeleteTarget(null);
       setSelectedRecipe(null);
     } catch {
@@ -417,7 +423,6 @@ export default function App() {
               translationsCache={translationsCache}
               translationsLoading={translationsLoading}
               collections={collections}
-              memberships={memberships}
               activeCollectionId={activeCollectionId}
               sortBy={sortBy}
               onSortChange={setSortBy}
@@ -425,7 +430,12 @@ export default function App() {
               onFiltersChange={setActiveFilters}
               onCollectionChange={setActiveCollectionId}
               onCreateCollection={async (name) => { await createCollection(name); }}
-              onDeleteCollection={deleteCollection}
+              onDeleteCollection={async (id) => {
+                await deleteCollection(id);
+                // The open collection is gone: back to all recipes, not an empty list.
+                if (activeCollectionId === id) setActiveCollectionId(null);
+              }}
+              summaryOf={summaryOf}
               onRenameCollection={renameCollection}
               onLoadMore={loadMore}
               onOpenRecipe={openRecipe}
@@ -544,12 +554,13 @@ export default function App() {
             onAddMealPlan={addMealPlan}
             collections={collections}
             recipeCollectionIds={memberships.filter((m) => m.recipe_id === selectedRecipe.id).map((m) => m.collection_id)}
-            onAddToCollection={(colId) => addToCollection(colId, selectedRecipe.id)}
+            onAddToCollection={(colId) => addToCollection(colId, selectedRecipe.id, recipePicture(selectedRecipe)?.url ?? null)}
             onRemoveFromCollection={(colId) => removeFromCollection(colId, selectedRecipe.id)}
             onCreateCollection={async (name) => {
               const created = await createCollection(name);
-              if (created) await addToCollection(created.id, selectedRecipe.id);
+              if (created) await addToCollection(created.id, selectedRecipe.id, recipePicture(selectedRecipe)?.url ?? null);
             }}
+            collectionInfo={summaryOf}
           />
           </ErrorBoundary>
         )}

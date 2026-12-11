@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
 import { cookButtonLabel } from '@/lib/cookLabel';
-import { PenLine, Users, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion } from 'lucide-react';
+import { PenLine, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
@@ -13,6 +13,8 @@ import { MEAL_TYPES, DEFAULT_MEAL_TYPE, LANGUAGES, TAG_GROUPS } from '@/lib/cons
 import type { Recipe, RecipeTranslation, Collection, LinkedPerson } from '@/types';
 import { CookMode } from '@/components/CookMode';
 import { AskRecipeSheet } from '@/components/AskRecipeSheet';
+import { CollectionsSheet } from '@/components/CollectionsSheet';
+import { EMPTY_SUMMARY, type CollectionSummary } from '@/lib/collectionCovers';
 import { Button } from '@/components/ui/button';
 import { RecipeGallery } from '@/components/RecipeGallery';
 import { useRecipeRatings } from '@/hooks/useRecipeRatings';
@@ -25,6 +27,8 @@ import { useDrawingOn } from '@/hooks/useDrawingOn';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
+import { yieldWord } from '@/lib/yieldUnits';
+import { YieldIcon } from '@/components/recipe/YieldIcon';
 import { firstAskQuestion } from '@/lib/askStarters';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
@@ -66,6 +70,8 @@ interface Props {
   onRemoveFromCollection?: (collectionId: string) => Promise<void>;
   /** Makes a collection with this name and puts this recipe into it. */
   onCreateCollection?: (name: string) => Promise<void>;
+  /** A collection's cover pictures and size, for the collections sheet. */
+  collectionInfo?: (id: string) => CollectionSummary;
 }
 
 /** One look for every row in the options menu, so they read as one list. */
@@ -86,7 +92,7 @@ function isLinkedRecipe(recipe: Recipe | null, userId?: string | null): boolean 
 /** The add-to-plan form's choice for a dish without a day yet. */
 const NO_DAY = 'no-day';
 
-export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection }: Props) {
+export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection, collectionInfo }: Props) {
   const t = useT();
   // On a phone the recipe is a full page that closes when pulled down from its
   // top, like the app's sheets. handleClose is defined further down, after the
@@ -96,8 +102,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const handleSwipe = useSwipeToClose(() => closeRef.current(), isPhoneWidth);
   const baseServings0 = recipe?.original_servings || recipe?.servings || 1;
   const [scaledServings, setScaledServings] = useState(baseServings0);
-  // The "New collection" chip turned into a field: null while it is a chip.
-  const [newCollectionName, setNewCollectionName] = useState<string | null>(null);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [aiIngredients, setAiIngredients] = useState<{ amount: string; name: string; details: string }[] | null>(null);
   const [isAiScaling, setIsAiScaling] = useState(false);
   const [isCookMode, setIsCookMode] = useState(false);
@@ -280,6 +285,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [planDate, setPlanDate] = useState(planDates[0].value);
 
   if (!recipe) return null;
+  const inCollections = (collections ?? []).filter((c) => recipeCollectionIds?.includes(c.id));
 
   const baseServings = recipe.original_servings || recipe.servings || 1;
   const isScaled = scaledServings !== baseServings;
@@ -788,68 +794,27 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 </div>
               </div>
 
-              {/* Collections: which ones this recipe is in, and a way to start
-                  a new one from here, also when there are none yet. */}
+              {/* Collections: one row that says where the recipe is, and opens
+                  the sheet to change it. */}
               {collections && (collections.length > 0 || onCreateCollection) && (
-                <div className="flex items-center gap-2 flex-wrap py-0.5">
-                  <FolderOpen className="w-3.5 h-3.5 text-sk-outline dark:text-muted-foreground shrink-0" />
-                  {collections.map((c) => {
-                    const inCollection = recipeCollectionIds?.includes(c.id);
-                    return (
-                      <button
-                        key={c.id}
-                        onClick={() => inCollection ? onRemoveFromCollection?.(c.id) : onAddToCollection?.(c.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold font-sans transition-all ${
-                          inCollection
-                            ? 'bg-sk-primary text-white dark:bg-primary dark:text-primary-foreground shadow-sm'
-                            : 'bg-sk-surface-low dark:bg-muted text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary hover:bg-sk-primary-fixed/30'
-                        }`}
-                      >
-                        {c.name}
-                      </button>
-                    );
-                  })}
-                  {onCreateCollection && (
-                    newCollectionName === null ? (
-                      <button
-                        type="button"
-                        onClick={() => setNewCollectionName('')}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold font-sans border border-dashed border-sk-outline-variant dark:border-border text-sk-on-surface-variant dark:text-muted-foreground hover:text-sk-primary dark:hover:text-primary hover:border-sk-primary/50 transition-colors"
-                      >
-                        <Plus className="w-3 h-3" aria-hidden="true" /> {t('New collection')}
-                      </button>
-                    ) : (
-                      <form
-                        onSubmit={async (e) => {
-                          e.preventDefault();
-                          const name = newCollectionName.trim();
-                          if (!name) return;
-                          try {
-                            await onCreateCollection(name);
-                            setNewCollectionName(null);
-                          } catch {
-                            toast.error(t('The collection could not be created.'));
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <input
-                          autoFocus
-                          value={newCollectionName}
-                          onChange={(e) => setNewCollectionName(e.target.value)}
-                          // Escape closes this field, not the recipe behind it.
-                          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setNewCollectionName(null); } }}
-                          maxLength={40}
-                          aria-label={t('New collection name')}
-                          placeholder={t('Collection name')}
-                          className="h-7 w-36 px-3 rounded-full text-xs border-0 bg-sk-surface-highest dark:bg-input focus:outline-none focus:ring-2 focus:ring-sk-primary/25 text-sk-on-surface dark:text-foreground font-sans"
-                        />
-                        <button type="submit" disabled={!newCollectionName.trim()} className="text-xs font-semibold text-sk-primary dark:text-primary disabled:opacity-40 px-1 font-sans">{t('Add')}</button>
-                        <button type="button" onClick={() => setNewCollectionName(null)} className="text-xs text-sk-outline hover:text-sk-on-surface-variant px-1 font-sans">{t('Cancel')}</button>
-                      </form>
-                    )
+                <button
+                  type="button"
+                  onClick={() => setCollectionsOpen(true)}
+                  className="w-full flex items-center gap-3 rounded-2xl bg-sk-surface-low dark:bg-muted px-3 py-2 text-left"
+                >
+                  <span className="w-9 h-9 shrink-0 rounded-full bg-white dark:bg-card flex items-center justify-center text-sk-primary dark:text-primary">
+                    <FolderOpen className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  {inCollections.length > 0 ? (
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[11px] font-sans font-semibold uppercase tracking-wider text-sk-outline dark:text-muted-foreground">{t('In collections')}</span>
+                      <span className="block text-sm font-sans font-semibold text-sk-on-surface dark:text-foreground truncate">{inCollections.map((c) => c.name).join(' · ')}</span>
+                    </span>
+                  ) : (
+                    <span className="flex-1 min-w-0 text-sm font-sans font-semibold text-sk-on-surface dark:text-foreground">{t('Add to a collection')}</span>
                   )}
-                </div>
+                  <ChevronRight className="w-4 h-4 shrink-0 text-sk-outline" aria-hidden="true" />
+                </button>
               )}
 
               {/* Language picker — shown when translate button is active */}
@@ -928,7 +893,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               <div className="flex items-center gap-3 flex-wrap pt-1">
                 {recipe.servings && (
                   <div className="inline-flex items-center gap-2 bg-sk-primary-fixed/30 dark:bg-primary/15 rounded-full px-3 py-1.5">
-                    <Users className="w-4 h-4 text-sk-primary dark:text-primary" />
+                    <YieldIcon unit={recipe.yield_unit} className="w-4 h-4 text-sk-primary dark:text-primary" />
                     <button
                       onClick={() => changeServings(Math.max(1, scaledServings - 1))}
                       aria-label={t('Decrease servings')}
@@ -941,9 +906,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       className="w-8 h-8 rounded-full bg-sk-primary-fixed/60 dark:bg-primary/25 text-sk-primary dark:text-primary hover:bg-sk-primary-fixed flex items-center justify-center font-bold transition-colors"
                     ><Plus className="w-3 h-3" /></button>
                     <span className="text-xs font-sans font-semibold text-sk-primary dark:text-primary ml-1">
-                      {scaledServings === baseServings
-                        ? (scaledServings === 1 ? t('serving') : t('servings'))
-                        : (scaledServings === 1 ? t('serving (original: {n})', { n: baseServings }) : t('servings (original: {n})', { n: baseServings }))}
+                      {yieldWord(scaledServings, recipe.yield_unit)}
+                      {scaledServings !== baseServings && ` ${t('(original: {n})', { n: baseServings })}`}
                     </span>
                   </div>
                 )}
@@ -1031,7 +995,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 <StepList steps={steps} />
               </>}
               /* Per serving, so deliberately not multiplied by `scale`. */
-              nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} />}
+              nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} yieldUnit={recipe.yield_unit} />}
             />
 
             {/* Tags */}
@@ -1106,18 +1070,22 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               </div>
             )}
 
-            {/* Photos */}
-            <div id="recipe-gallery" className="pt-6">
-              <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
-              <RecipeGallery
-                images={images}
-                coverUrl={recipe.image_url || null}
-                busy={galleryBusy}
-                onAdd={addImages}
-                onDelete={deleteImage}
-                onSetCover={setCoverImage}
-              />
-            </div>
+            {/* Photos. A connected account's recipe shows its photos, if
+                it has any, without the controls: the owner's to change. */}
+            {(!isLinked || images.length > 0) && (
+              <div id="recipe-gallery" className="pt-6">
+                <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
+                <RecipeGallery
+                  images={images}
+                  coverUrl={recipe.image_url || null}
+                  busy={galleryBusy}
+                  readOnly={isLinked}
+                  onAdd={addImages}
+                  onDelete={deleteImage}
+                  onSetCover={setCoverImage}
+                />
+              </div>
+            )}
 
             {/* Rating & Notes */}
             <div className="pt-6 space-y-4">
@@ -1165,7 +1133,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
 
               {(!isLinked || recipe.notes) && (
                 <div className="space-y-1.5">
-                  <label className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground">
+                  <label
+                    htmlFor={isLinked ? undefined : 'recipe-notes'}
+                    className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground"
+                  >
                     {isLinked ? (ownerLabel ? t('{name} notes', { name: ownerLabel }) : t('Their notes')) : t('Notes')}
                   </label>
                   {isLinked ? (
@@ -1173,11 +1144,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       {recipe.notes}
                     </p>
                   ) : (
+                    // No example in the field: a fixed one ("more garlic next
+                    // time…") fitted almost no recipe.
                     <textarea
+                      id="recipe-notes"
                       value={notesValue}
                       onChange={(e) => setNotesValue(e.target.value)}
                       onBlur={() => onUpdateRecipe(recipe.id, { notes: notesValue })}
-                      placeholder={t('e.g. Add more garlic next time, great with crusty bread...')}
                       className="w-full rounded-xl border-0 bg-sk-surface-highest dark:bg-input text-sk-on-surface dark:text-foreground font-sans text-sm px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sk-primary/25 min-h-[70px] resize-none placeholder:text-sk-outline dark:placeholder:text-muted-foreground"
                     />
                   )}
@@ -1197,6 +1170,18 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           questions={recipe.ask_questions}
           tags={recipe.tags}
         />
+        {collections && onAddToCollection && onRemoveFromCollection && (
+          <CollectionsSheet
+            open={collectionsOpen}
+            onClose={() => setCollectionsOpen(false)}
+            collections={collections}
+            selected={recipeCollectionIds ?? []}
+            summaryOf={collectionInfo ?? (() => EMPTY_SUMMARY)}
+            onAdd={onAddToCollection}
+            onRemove={onRemoveFromCollection}
+            onCreate={onCreateCollection}
+          />
+        )}
         {nestedDialogs}
       </DialogContent>
 

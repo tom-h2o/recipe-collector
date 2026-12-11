@@ -6,7 +6,7 @@ import { askResponseSchema, scaledIngredientsResponseSchema } from './_lib/respo
 import { getGeminiClient, generateJson, describeGeminiError } from './_lib/gemini.js';
 import { captureException } from './_lib/sentry.js';
 import { askRecipeSchema, askResultSchema, scaledIngredientsResultSchema, scaleSchema } from './_lib/schemas.js';
-import { ASK_RECIPE_COLUMNS, buildAskPrompt } from './_lib/askRecipe.js';
+import { ASK_RECIPE_COLUMNS, buildAskPrompt, type AskRecipeSource } from './_lib/askRecipe.js';
 import { scalePrompt } from './_lib/prompts.js';
 import { getCached, makeCacheKey, setCached } from './_lib/cache.js';
 import { checkRateLimit } from './_lib/rateLimit.js';
@@ -96,11 +96,16 @@ async function handleAsk(req: VercelRequest, res: VercelResponse) {
     if (!await userCanReadRecipe(supabase, recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
 
     // The recipe as stored, never as the request describes it.
-    const { data: recipe, error: recipeError } = await supabase
+    const read = (columns: string) => supabase
       .from('recipes')
-      .select(ASK_RECIPE_COLUMNS)
+      .select(columns)
       .eq('id', recipeId)
-      .maybeSingle();
+      .maybeSingle<AskRecipeSource>();
+    let { data: recipe, error: recipeError } = await read(ASK_RECIPE_COLUMNS);
+    // The minutes after a deploy before migration 0088 adds the unit.
+    if (recipeError && (recipeError.code === '42703' || recipeError.code === 'PGRST204') && (recipeError.message ?? '').includes('yield_unit')) {
+      ({ data: recipe, error: recipeError } = await read(ASK_RECIPE_COLUMNS.replace(', yield_unit', '')));
+    }
     if (recipeError) throw recipeError;
     if (!recipe) return res.status(404).json({ error: 'Recipe not found.' });
 

@@ -13,6 +13,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   'extract-link': msg('Shared link (iPhone Shortcut)'),
   tag: msg('Tags, after saving'),
   'search-words': msg('Search words and questions for existing recipes'),
+  'yield-unit': msg('What existing recipes make'),
   nutrition: msg('Nutrition, after saving'),
   translate: msg('Translation'),
   scale: msg('Scaling'),

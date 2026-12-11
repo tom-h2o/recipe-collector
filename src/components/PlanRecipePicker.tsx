@@ -3,9 +3,10 @@ import { Loader2, Search, Star } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { pickerSections, type PickerRecipe } from '@/lib/pickerRecipes';
-import { dateLocale, tn, useT } from '@/i18n';
+import { dateLocale, useT } from '@/i18n';
 import type { RecipeTranslation } from '@/types';
 import { recipePicture } from '../../shared/recipePicture';
+import { yieldText } from '@/lib/yieldUnits';
 
 interface Props {
   /** The slot being filled, or null while closed. A slot without a date and meal: a dish without a day yet. */
@@ -60,7 +61,7 @@ export function PlanRecipePicker({ slot, translationsCache, onPick, onClose }: P
         )}
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-sm text-sk-on-surface dark:text-foreground truncate">{titleOf(r)}</p>
-          {r.servings ? <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">{tn(r.servings, 'Serves {n}##one', 'Serves {n}')}</p> : null}
+          {r.servings ? <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">{yieldText(r.servings, r.yield_unit)}</p> : null}
         </div>
         {r.is_favourite && <Star className="w-4 h-4 shrink-0 fill-amber-400 text-amber-400" aria-label={t('Favourite')} />}
       </button>

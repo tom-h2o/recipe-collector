@@ -32,6 +32,36 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-18',
+    date: '2026-12-11',
+    title: msg('Collections with covers'),
+    items: [
+      msg('Your collections sit above the filters as cards, each with photos of its recipes, like albums.'),
+      msg('Tap the heading “Collections” to fold them away. They stay folded until you open them again.'),
+      msg('In a recipe, “Add to a collection” shows every collection with a tick. One tap puts the recipe in or takes it out.'),
+    ],
+  },
+  {
+    id: '2027-01-17',
+    date: '2026-12-11',
+    title: msg('Pieces, loaves and trays'),
+    items: [
+      msg('A recipe now says what its number counts: servings, pieces, a loaf, a cake, a tray or jars. Cookies say “Makes 50 pieces” instead of “Serves 50”.'),
+      msg('The nutrition is per piece, per loaf or per tray to match.'),
+      msg('New recipes are read with their unit. You can change it in the editor, next to the number.'),
+      msg('Older recipes where this was wrong are being put right.'),
+    ],
+  },
+  {
+    id: '2027-01-16',
+    date: '2026-12-11',
+    title: msg('Photos on the phone'),
+    items: [
+      msg('Tap a photo in a recipe to see it large. Underneath are two big buttons: use it as the cover, or delete it.'),
+      msg('Swipe sideways to go to the next photo.'),
+    ],
+  },
+  {
     id: '2027-01-15',
     date: '2026-12-10',
     title: msg('Plan without a day'),

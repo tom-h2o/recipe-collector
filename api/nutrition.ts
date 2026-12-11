@@ -18,7 +18,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { recipeId, title, ingredients, servings } = nutritionSchema.parse(req.body);
+    const { recipeId, title, ingredients, servings, yield_unit } = nutritionSchema.parse(req.body);
 
     const supabase = getServerSupabase();
     const userId = await getUserId(req.headers.authorization as string | undefined);
@@ -30,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const nutrition = await estimateNutrition(
       { supabase, client: getGeminiClient(apiKey), settings, userId },
-      { id: recipeId, title: title ?? '', ingredients, servings: servings ?? null },
+      { id: recipeId, title: title ?? '', ingredients, servings: servings ?? null, yield_unit: yield_unit ?? null },
     );
     return res.status(200).json({ nutrition });
   } catch (err: unknown) {

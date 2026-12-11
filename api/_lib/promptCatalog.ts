@@ -1,4 +1,4 @@
-import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
+import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
 import { pdfPrompt, photoPrompt, textPrompt } from './photoExtraction.js';
 import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
@@ -116,6 +116,12 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
       text: suggestPrompt([slot('the ingredients the person typed')], slot('up to 30 recipes, one per line: ID | Title | Ingredients')),
     },
     // Sent with the cover picture, before a drawing is made (migration 0085).
+    {
+      id: 'yield-unit',
+      endpoints: ['yield-unit'],
+      runs: [run('tag')],
+      text: yieldPrompt(slot('title'), slot('description'), slot('the number stored, or "no number"'), slot('ingredients, one per line'), slot('the first 1,000 characters of the steps')),
+    },
     { id: 'cover-check', endpoints: ['cover-check'], runs: [run('tag')], text: coverCheckPrompt() },
     // Sent to the image model the admin chose in Admin → System; none by default.
     { id: 'sketch', endpoints: ['sketch'], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged')) },

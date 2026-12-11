@@ -1,5 +1,6 @@
 import { ASK_TEMPLATE } from './prompts.js';
 import { splitSteps } from './translationGuard.js';
+import { yieldInEnglish } from '../../shared/yieldUnits.js';
 
 /**
  * "Ask about this recipe": the prompt for one question about one recipe.
@@ -11,7 +12,7 @@ import { splitSteps } from './translationGuard.js';
  */
 
 /** The columns the answer may draw on. Notes, ratings and owner stay out. */
-export const ASK_RECIPE_COLUMNS = 'title, description, ingredients, instructions, servings, original_servings, prep_time_mins, cook_time_mins';
+export const ASK_RECIPE_COLUMNS = 'title, description, ingredients, instructions, servings, original_servings, yield_unit, prep_time_mins, cook_time_mins';
 
 export interface AskRecipeSource {
   title?: unknown;
@@ -20,6 +21,8 @@ export interface AskRecipeSource {
   instructions?: unknown;
   servings?: unknown;
   original_servings?: unknown;
+  /** What the number counts (0088): "pieces", "loaf"…; missing is servings. */
+  yield_unit?: unknown;
   prep_time_mins?: unknown;
   cook_time_mins?: unknown;
 }
@@ -88,7 +91,7 @@ export function buildAskPrompt(input: {
   lines.push(`Title: ${String(recipe.title ?? '').trim()}`);
   const description = String(recipe.description ?? '').trim();
   if (description) lines.push(`Description: ${description}`);
-  if (written) lines.push(`Amounts are written for: ${written} servings`);
+  if (written) lines.push(`Amounts are written for: ${yieldInEnglish(written, recipe.yield_unit)}`);
   const prep = positiveInt(recipe.prep_time_mins);
   const cook = positiveInt(recipe.cook_time_mins);
   if (prep) lines.push(`Preparation time: ${prep} minutes`);
@@ -98,8 +101,8 @@ export function buildAskPrompt(input: {
   if (steps.length) lines.push('', 'Steps:', ...steps.map((step, i) => `${i + 1}. ${step}`));
 
   const making = servings && servings !== written
-    ? `The cook is making ${servings} servings${written ? ` (the recipe is written for ${written})` : ''}. Give amounts for ${servings} servings.`
-    : written ? `The cook is making the recipe as written, ${written} servings.` : '';
+    ? `The cook is making ${yieldInEnglish(servings, recipe.yield_unit)}${written ? ` (the recipe is written for ${written})` : ''}. Give amounts for ${yieldInEnglish(servings, recipe.yield_unit)}.`
+    : written ? `The cook is making the recipe as written, ${yieldInEnglish(written, recipe.yield_unit)}.` : '';
 
   const parts = [
     ASK_TEMPLATE.replace('{LANGUAGE}', ANSWER_LANGUAGES[language] ?? 'English'),

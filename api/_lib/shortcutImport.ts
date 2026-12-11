@@ -176,6 +176,23 @@ function finishImport(supabase: SupabaseClient, importId: string, fields: Record
   return supabase.from('recipe_imports').update({ ...fields, finished_at: new Date().toISOString() }).eq('id', importId).then(() => {}, () => {});
 }
 
+/**
+ * Saves a recipe the Shortcut sent. Its unit (migration 0088) is left out and
+ * the row written again if the database does not have that column yet: the
+ * minutes after a deploy before the migration job.
+ */
+async function insertRecipe(supabase: SupabaseClient, row: Record<string, unknown>) {
+  const write = (r: Record<string, unknown>) => supabase.from('recipes').insert(r).select('id').single();
+  const first = await write(row);
+  const { error } = first;
+  if (error && 'yield_unit' in row && (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('yield_unit')) {
+    const rest = { ...row };
+    delete rest.yield_unit;
+    return write(rest);
+  }
+  return first;
+}
+
 /** Tags and nutrition, as the app asks for after every save. Neither may undo the import. */
 async function enrichSaved(ctx: ImportContext, recipe: RecipeText): Promise<void> {
   const enriched = await Promise.allSettled([tagRecipe(ctx, recipe), estimateNutrition(ctx, recipe)]);
@@ -200,9 +217,7 @@ export async function importOne(ctx: ImportContext, pictures: Picture[], importI
     });
 
     const stored = await storePictures(supabase, pictures);
-    const { data: row, error } = await supabase
-      .from('recipes')
-      .insert({
+    const { data: row, error } = await insertRecipe(supabase, {
         title: recipe.title,
         description: recipe.description,
         ingredients: recipe.ingredients,
@@ -210,15 +225,14 @@ export async function importOne(ctx: ImportContext, pictures: Picture[], importI
         image_url: stored[0]?.url ?? '',
         servings: recipe.servings,
         original_servings: recipe.servings,
+        ...(recipe.yield_unit ? { yield_unit: recipe.yield_unit } : {}),
         prep_time_mins: recipe.prep_time_mins,
         cook_time_mins: recipe.cook_time_mins,
         source_url: null,
         source_name: null,
         original_language: recipe.original_language || null,
         user_id: userId,
-      })
-      .select('id')
-      .single();
+      });
     if (error || !row) throw error ?? new Error('The recipe could not be saved.');
 
     // The pictures are the recipe's gallery, as when importing in the app. A
@@ -228,7 +242,7 @@ export async function importOne(ctx: ImportContext, pictures: Picture[], importI
     })));
     if (galleryError) console.warn('Shortcut import: gallery rows not saved', galleryError);
 
-    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings });
+    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
 
     await finish({ status: 'saved', recipe_id: row.id });
     return { status: 'saved', title: recipe.title, recipeId: row.id as string };
@@ -294,9 +308,7 @@ export async function importPage(ctx: ImportContext, page: SharedPage, importId:
   try {
     // Checks the allowance itself, after the cache: a page read before is free.
     const { recipe } = await extractRecipeFromHtml({ ...ctx, endpoint }, page.html);
-    const { data: row, error } = await supabase
-      .from('recipes')
-      .insert({
+    const { data: row, error } = await insertRecipe(supabase, {
         title: recipe.title,
         description: recipe.description,
         ingredients: recipe.ingredients,
@@ -304,18 +316,17 @@ export async function importPage(ctx: ImportContext, page: SharedPage, importId:
         image_url: absoluteImageUrl(recipe.image_url, page.url),
         servings: recipe.servings,
         original_servings: recipe.servings,
+        ...(recipe.yield_unit ? { yield_unit: recipe.yield_unit } : {}),
         prep_time_mins: recipe.prep_time_mins,
         cook_time_mins: recipe.cook_time_mins,
         source_url: sourceUrl,
         source_name: recipe.source_name || new URL(sourceUrl).hostname.replace(/^www\./, ''),
         original_language: recipe.original_language || null,
         user_id: userId,
-      })
-      .select('id')
-      .single();
+      });
     if (error || !row) throw error ?? new Error('The recipe could not be saved.');
 
-    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings });
+    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
     await finishImport(supabase, importId, { status: 'saved', recipe_id: row.id });
     return { status: 'saved', title: recipe.title, recipeId: row.id as string };
   } catch (err) {
