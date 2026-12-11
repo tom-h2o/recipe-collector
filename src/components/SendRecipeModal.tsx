@@ -119,7 +119,7 @@ export function SendRecipeModal({ recipe, contacts, isOpen, onClose, onSend }: P
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
           )}
 
-          <p className="text-xs text-zinc-400 dark:text-zinc-500">
+          <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">
             {t('The recipient will see this recipe in their inbox and can choose to add it to their recipes.')}
           </p>
 

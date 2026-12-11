@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Collections with covers': 'Sammlungen mit Titelbild',
+  'Your collections sit above the filters as cards, each with photos of its recipes, like albums.':
+    'Deine Sammlungen stehen jetzt als Kacheln über den Filtern, jede mit Fotos ihrer Rezepte, wie Fotoalben.',
+  'Tap the heading “Collections” to fold them away. They stay folded until you open them again.':
+    'Tippe auf die Überschrift „Sammlungen“, um sie einzuklappen. Dann bleiben sie zu, bis du sie wieder öffnest.',
+  'In a recipe, “Add to a collection” shows every collection with a tick. One tap puts the recipe in or takes it out.':
+    'Im Rezept zeigt „Zu einer Sammlung hinzufügen“ alle Sammlungen mit einem Häkchen. Ein Tipp legt das Rezept hinein oder nimmt es heraus.',
   'Pieces, loaves and trays': 'Stück, Brote und Bleche',
   'A recipe now says what its number counts: servings, pieces, a loaf, a cake, a tray or jars. Cookies say “Makes 50 pieces” instead of “Serves 50”.':
     'Ein Rezept sagt jetzt, was seine Zahl zählt: Portionen, Stück, ein Brot, einen Kuchen, ein Blech oder Gläser. Bei Plätzchen steht „Ergibt 50 Stück“ statt „Für 50 Portionen“.',

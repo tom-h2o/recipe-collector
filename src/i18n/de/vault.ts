@@ -27,8 +27,8 @@ const vault: Record<string, string> = {
     'Klicke auf <b>Rezept hinzufügen</b> oder drücke <kbd>n</kbd>, um loszulegen!',
   '{name} is empty': '{name} ist leer',
   'This collection is empty': 'Diese Sammlung ist leer',
-  'Open a recipe and use <b>⋯ → Add to collection</b> to populate it.':
-    'Öffne ein Rezept und füge es über <b>⋯ → Zur Sammlung hinzufügen</b> hinzu.',
+  'Open a recipe and tap <b>Add to a collection</b>.':
+    'Öffne ein Rezept und tippe auf <b>Zu einer Sammlung hinzufügen</b>.',
   'No results found': 'Keine Treffer',
   'Try a different search or clear the filters.': 'Versuche eine andere Suche oder setze die Filter zurück.',
 
@@ -47,8 +47,8 @@ const vault: Record<string, string> = {
   'The collection could not be deleted. Please try again.': 'Die Sammlung konnte nicht gelöscht werden. Bitte versuche es noch einmal.',
   'New collection': 'Neue Sammlung',
   'Edit collections': 'Sammlungen bearbeiten',
-  'A named group of recipes, such as “Weeknight” or “For guests”. Add recipes to it from a recipe’s ⋯ menu.':
-    'Eine benannte Gruppe von Rezepten, etwa „Feierabend“ oder „Für Gäste“. Rezepte fügst du über das ⋯-Menü eines Rezepts hinzu.',
+  'A named group of recipes, such as “Weeknight” or “For guests”. Add recipes to it from the recipe itself.':
+    'Eine benannte Gruppe von Rezepten, etwa „Feierabend“ oder „Für Gäste“. Rezepte fügst du im Rezept selbst hinzu.',
   'Collection name': 'Name der Sammlung',
   'Creating…': 'Wird angelegt…',
   'Create': 'Anlegen',
@@ -235,6 +235,12 @@ const vault: Record<string, string> = {
   // Pull to refresh (PullToRefresh, App)
   'Refreshing the recipes…': 'Die Rezepte werden aktualisiert…',
   'The recipes could not be refreshed. Check the connection and try again.': 'Die Rezepte konnten nicht aktualisiert werden. Prüfe die Verbindung und versuch es noch einmal.',
+  // Collections in a recipe (RecipeDetail, CollectionsSheet)
+  'In collections': 'In Sammlungen',
+  'Add to a collection': 'Zu einer Sammlung hinzufügen',
+  'Tap where this recipe belongs.': 'Tippe an, wo dieses Rezept hingehört.',
+  'Give your first collection a name, and this recipe goes into it.': 'Gib deiner ersten Sammlung einen Namen, und dieses Rezept kommt hinein.',
+  'The collection could not be changed. Check the connection and try again.': 'Die Sammlung konnte nicht geändert werden. Prüfe die Verbindung und versuch es noch einmal.',
 };
 
 export default vault;

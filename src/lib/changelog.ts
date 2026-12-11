@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-18',
+    date: '2026-12-11',
+    title: msg('Collections with covers'),
+    items: [
+      msg('Your collections sit above the filters as cards, each with photos of its recipes, like albums.'),
+      msg('Tap the heading “Collections” to fold them away. They stay folded until you open them again.'),
+      msg('In a recipe, “Add to a collection” shows every collection with a tick. One tap puts the recipe in or takes it out.'),
+    ],
+  },
+  {
     id: '2027-01-17',
     date: '2026-12-11',
     title: msg('Pieces, loaves and trays'),

@@ -295,6 +295,25 @@ When a recipe is edited, the previous version is permanently overwritten with no
 - Store snapshots in a `recipe_versions` table on every update
 - Add a "History" option in `RecipeDetail` to browse and restore previous versions
 
+### Collections: what could come after the shelf
+*Talked over with the owner on 2026-12-11, when collections became a shelf of
+cards with photo covers above the filters, which folds away, and in a recipe
+one row that opens a sheet with a tick per collection. That day production had
+five collections holding four recipes. None of this is decided; it is kept for
+when it fits.*
+
+- **A page of its own for collections**: a grid of large covers, like the
+  albums in Photos. Not now: with a handful of collections the page would look
+  empty, and the shelf already reaches each one with one tap. Worth it once
+  people keep many collections, or once a collection can be shared (below),
+  which needs a place for the ones others shared.
+- **Sharing a collection**: send a whole collection the way a recipe is sent
+  today (`api/share.ts`), or a read-only link like a recipe's public link
+  (`public_share_token`). To decide first: is what the other person gets a
+  copy, or does it stay in step with the original?
+- **Choosing several recipes at once**: select in the list, then "Add to a
+  collection" for all of them. Only worth it with many recipes to sort.
+
 ### A closed test: invitation only
 *The app side is done (`VITE_SIGNUP_OPEN`, the data note, the footer); the
 Supabase switch is the owner's. Kept for the reasoning.*

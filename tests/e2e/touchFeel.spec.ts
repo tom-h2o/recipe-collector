@@ -60,10 +60,20 @@ test.describe('typing does not zoom the page', () => {
     await expectNoZoom(page, 'suggest');
     await page.keyboard.press('Escape');
 
-    await page.getByRole('button', { name: 'New collection' }).click();
-    await expect(page.getByRole('dialog', { name: 'New collection' })).toBeVisible();
+    // A first collection is named in the recipe's Collections sheet: with
+    // none, the vault shows no shelf to make one from.
+    await page.getByText('Classic Margherita Pizza').first().click();
+    await page.getByRole('button', { name: 'Add to a collection' }).click();
+    const collections = page.getByRole('dialog', { name: 'Collections' });
+    await collections.getByRole('button', { name: 'New collection' }).click();
+    await expect(collections.getByLabel('New collection name')).toBeVisible();
     await expectNoZoom(page, 'new collection');
     await page.keyboard.press('Escape');
+    await expect(collections.getByLabel('New collection name')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(collections).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await openAccount(page);
     await page.getByRole('button', { name: 'Send feedback' }).click();

@@ -1,10 +1,47 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { recipePicture } from '../../shared/recipePicture';
+import type { KnownRecipes } from '@/lib/collectionCovers';
 import type { Collection, RecipeCollection } from '@/types';
+
+/** Ids per request when reading the collections' recipes, to keep the address short. */
+const IDS_PER_REQUEST = 100;
+
+/**
+ * The pictures of every recipe in a collection, read on their own rather than
+ * taken from the list: the list holds 24 recipes at a time, so a collection of
+ * older recipes would show a folder instead of its photos. Also tells which
+ * recipes still exist (see `KnownRecipes`). Any failure gives null, and the
+ * covers fall back to the recipes loaded in the list.
+ */
+async function readRecipePictures(recipeIds: string[]): Promise<KnownRecipes> {
+  const ids = [...new Set(recipeIds)];
+  if (ids.length === 0) return new Map();
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) chunks.push(ids.slice(i, i + IDS_PER_REQUEST));
+  try {
+    const answers = await Promise.all(chunks.map((chunk) => supabase
+      .from('recipes')
+      .select('id, image_url, sketch_url, cover_shows_dish')
+      .in('id', chunk)));
+    const known = new Map<string, string | null>();
+    for (const { data, error } of answers) {
+      if (error || !data) return null;
+      for (const row of data as { id: string; image_url?: string | null; sketch_url?: string | null; cover_shows_dish?: boolean | null }[]) {
+        known.set(row.id, recipePicture(row)?.url ?? null);
+      }
+    }
+    return known;
+  } catch {
+    return null;
+  }
+}
 
 export function useCollections(userId?: string | null) {
   const [collections, setCollections] = useState<Collection[]>([]);
+  // Newest first, so a collection's cover shows what was added last.
   const [memberships, setMemberships] = useState<RecipeCollection[]>([]);
+  const [knownRecipes, setKnownRecipes] = useState<KnownRecipes>(null);
 
   const fetchCollections = useCallback(async () => {
     if (!userId) return;
@@ -14,9 +51,13 @@ export function useCollections(userId?: string | null) {
       .order('created_at', { ascending: true });
     const { data: mems } = await supabase
       .from('recipe_collections')
-      .select('collection_id, recipe_id');
+      .select('collection_id, recipe_id')
+      .order('added_at', { ascending: false });
     if (cols) setCollections(cols as Collection[]);
-    if (mems) setMemberships(mems as RecipeCollection[]);
+    if (mems) {
+      setMemberships(mems as RecipeCollection[]);
+      setKnownRecipes(await readRecipePictures((mems as RecipeCollection[]).map((m) => m.recipe_id)));
+    }
   }, [userId]);
 
   const createCollection = useCallback(async (name: string) => {
@@ -47,12 +88,16 @@ export function useCollections(userId?: string | null) {
     setCollections((prev) => prev.map((c) => (c.id === id ? { ...c, name: trimmed } : c)));
   }, []);
 
-  const addToCollection = useCallback(async (collectionId: string, recipeId: string) => {
+  /** `picture`: the recipe's picture, so the cover shows it before the next load. */
+  const addToCollection = useCallback(async (collectionId: string, recipeId: string, picture?: string | null) => {
     const { error } = await supabase
       .from('recipe_collections')
       .insert({ collection_id: collectionId, recipe_id: recipeId });
     if (error) throw error;
-    setMemberships((prev) => [...prev, { collection_id: collectionId, recipe_id: recipeId }]);
+    setMemberships((prev) => [{ collection_id: collectionId, recipe_id: recipeId }, ...prev]);
+    if (picture !== undefined) {
+      setKnownRecipes((prev) => (prev ? new Map(prev).set(recipeId, picture) : prev));
+    }
   }, []);
 
   const removeFromCollection = useCallback(async (collectionId: string, recipeId: string) => {
@@ -67,14 +112,21 @@ export function useCollections(userId?: string | null) {
     );
   }, []);
 
+  /** A deleted recipe leaves its collections at once, not only after the next load. */
+  const forgetRecipe = useCallback((recipeId: string) => {
+    setMemberships((prev) => prev.filter((m) => m.recipe_id !== recipeId));
+  }, []);
+
   return {
     collections,
     memberships,
+    knownRecipes,
     fetchCollections,
     createCollection,
     deleteCollection,
     renameCollection,
     addToCollection,
     removeFromCollection,
+    forgetRecipe,
   };
 }

@@ -1,36 +1,63 @@
 import { useRef, useState } from 'react';
-import { FolderOpen, Pencil, Plus, Trash2, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronLeft, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CollectionCover } from '@/components/CollectionCover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet } from '@/components/Sheet';
-import { addChipClass, chipClass } from '@/lib/tags';
 import { tn, useT } from '@/i18n';
-import type { Collection, RecipeCollection } from '@/types';
+import { cn } from '@/lib/utils';
+import type { CollectionSummary } from '@/lib/collectionCovers';
+import type { Collection } from '@/types';
 
 interface Props {
   collections: Collection[];
-  memberships: RecipeCollection[];
   activeCollectionId: string | null;
   onChange: (id: string | null) => void;
   onCreate: (name: string) => Promise<void>;
   onRename: (id: string, name: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  /** A collection's count and the pictures for its cover. */
+  summaryOf: (id: string) => CollectionSummary;
 }
 
 const MAX_COLLECTION_NAME = 40;
 const FIELD = 'bg-sk-surface-highest dark:bg-input border-0 focus-visible:ring-sk-primary/30 rounded-xl';
 const PRIMARY = 'rounded-full bg-sk-primary hover:bg-sk-primary-container text-white dark:text-primary-foreground border-0';
 
+/** Per device, like the other conveniences: folded stays folded until opened. */
+const FOLDED_KEY = 'sk-collections-folded';
+
+function readFolded(): boolean {
+  try {
+    return localStorage.getItem(FOLDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeFolded(folded: boolean) {
+  try {
+    if (folded) localStorage.setItem(FOLDED_KEY, '1');
+    else localStorage.removeItem(FOLDED_KEY);
+  } catch {
+    // Unavailable storage: the shelf opens again next time, nothing else.
+  }
+}
+
 /**
- * The vault's collections: one row of chips to choose from, a "+" that asks
- * for a name in a sheet, and "Edit" for renaming and deleting.
+ * The vault's collections, as a shelf above the filters: one card per
+ * collection with up to four of its recipes' pictures, like albums, scrolling
+ * sideways on a phone, and a last card to make a new one. Its heading folds
+ * the shelf away (on a phone it moves the first recipe down by about 190 px),
+ * and it stays folded on this device until opened again. An open collection
+ * replaces the shelf with its own head: back to all recipes, its cover, name
+ * and size, and ⋯ for renaming and deleting. With no collections nothing is
+ * shown; the first one is made from a recipe ("Add to a collection").
  *
- * The row used to wrap onto two lines, with a pencil and a bin beside every
- * chip that only appeared on mouse hover: on a phone they could not be
- * reached at all, and the bin deleted without asking. Editing is its own
- * sheet now, and deleting asks first.
+ * They used to be a row of chips with a pencil and a bin that appeared only on
+ * mouse hover. Editing is its own sheet, and deleting asks first.
  */
-export function CollectionBar({ collections, memberships, activeCollectionId, onChange, onCreate, onRename, onDelete }: Props) {
+export function CollectionBar({ collections, activeCollectionId, onChange, onCreate, onRename, onDelete, summaryOf }: Props) {
   const t = useT();
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
@@ -41,8 +68,17 @@ export function CollectionBar({ collections, memberships, activeCollectionId, on
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<Collection | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  const [folded, setFolded] = useState(readFolded);
 
-  const countOf = (id: string) => memberships.filter((m) => m.collection_id === id).length;
+  const countOf = (id: string) => summaryOf(id).count;
+
+  function toggleFolded() {
+    setFolded((was) => {
+      writeFolded(!was);
+      return !was;
+    });
+  }
+  const active = collections.find((c) => c.id === activeCollectionId) ?? null;
 
   function closeManage() {
     setManaging(false);
@@ -98,39 +134,92 @@ export function CollectionBar({ collections, memberships, activeCollectionId, on
 
   return (
     <>
-      {/* One line that scrolls sideways on a phone, from the screen's edge;
-          from sm there is room to wrap. */}
-      <div role="group" aria-label={t('Collections')} className="flex items-center gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
-        <FolderOpen className="w-4 h-4 text-sk-outline dark:text-muted-foreground shrink-0" aria-hidden="true" />
-        {collections.map((c) => (
+      {active ? (
+        // An open collection: its own head, with the way back to all recipes.
+        <div className="flex items-center gap-3">
           <button
-            key={c.id}
             type="button"
-            onClick={() => onChange(activeCollectionId === c.id ? null : c.id)}
-            aria-pressed={activeCollectionId === c.id}
-            className={chipClass(activeCollectionId === c.id)}
+            onClick={() => onChange(null)}
+            aria-label={t('All recipes')}
+            className="h-10 w-10 shrink-0 rounded-full bg-sk-surface-low dark:bg-muted text-sk-on-surface dark:text-foreground flex items-center justify-center"
           >
-            {c.name}
-            <span className="text-[11px] tabular-nums opacity-60">{countOf(c.id)}</span>
+            <ChevronLeft className="w-5 h-5" aria-hidden="true" />
           </button>
-        ))}
-        <button type="button" onClick={() => { setName(''); setError(null); setCreating(true); }} className={addChipClass()} aria-label={t('New collection')}>
-          <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          {/* Named while there are none yet; a bare + once the row has chips. */}
-          {collections.length === 0 && t('New collection')}
-        </button>
-        {collections.length > 0 && (
-          <button type="button" onClick={() => { setError(null); setManaging(true); }} className={chipClass(false)} aria-label={t('Edit collections')}>
-            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {t('Edit')}
+          <CollectionCover pictures={summaryOf(active.id).pictures} className="w-12 h-12 shrink-0 rounded-xl" />
+          <div className="flex-1 min-w-0">
+            <h2 className="font-serif text-xl leading-tight text-sk-on-surface dark:text-foreground truncate">{active.name}</h2>
+            <p className="text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{tn(countOf(active.id), '{n} recipe', '{n} recipes')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setError(null); setManaging(true); }}
+            aria-label={t('Edit collections')}
+            className="h-10 w-10 shrink-0 rounded-full text-sk-on-surface-variant dark:text-muted-foreground flex items-center justify-center hover:bg-sk-surface-low dark:hover:bg-muted"
+          >
+            <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
           </button>
-        )}
-      </div>
+        </div>
+      ) : collections.length > 0 ? (
+        // The shelf: one card per collection, scrolling sideways on a phone.
+        <section aria-labelledby="collections-heading" className={folded ? '' : 'space-y-2'}>
+          <div className="flex items-center justify-between">
+            <h2 id="collections-heading" className="font-serif text-lg text-sk-on-surface dark:text-foreground">
+              <button
+                type="button"
+                onClick={toggleFolded}
+                aria-expanded={!folded}
+                aria-controls="collections-shelf"
+                className="-ml-1 flex items-center gap-1.5 rounded-lg px-1 py-1.5"
+              >
+                {t('Collections')}
+                {folded && (
+                  <span className="font-sans text-sm tabular-nums text-sk-on-surface-variant dark:text-muted-foreground">{collections.length}</span>
+                )}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn('w-4 h-4 text-sk-on-surface-variant dark:text-muted-foreground transition-transform motion-reduce:transition-none', folded && '-rotate-90')}
+                />
+              </button>
+            </h2>
+            {!folded && (
+              <button type="button" onClick={() => { setError(null); setManaging(true); }} aria-label={t('Edit collections')} className="text-sm font-semibold font-sans text-sk-primary dark:text-primary px-1 py-1">
+                {t('Edit')}
+              </button>
+            )}
+          </div>
+          <div id="collections-shelf" className={cn(folded ? 'hidden' : 'flex', 'items-start gap-3 overflow-x-auto scrollbar-none -mx-4 px-4 pb-2 sm:mx-0 sm:px-0')}>
+            {collections.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                data-pressable="surface"
+                onClick={() => onChange(c.id)}
+                className="shrink-0 w-[124px] sm:w-[148px] text-left"
+              >
+                <CollectionCover pictures={summaryOf(c.id).pictures} className="w-[124px] h-[124px] sm:w-[148px] sm:h-[148px] rounded-2xl collection-card" />
+                <span className="mt-2 block text-sm font-semibold font-sans text-sk-on-surface dark:text-foreground truncate">{c.name}</span>
+                <span className="block text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{tn(countOf(c.id), '{n} recipe', '{n} recipes')}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => { setName(''); setError(null); setCreating(true); }}
+              className="shrink-0 w-[124px] sm:w-[148px] text-left"
+            >
+              <span className="w-[124px] h-[124px] sm:w-[148px] sm:h-[148px] rounded-2xl border-2 border-dashed border-sk-outline-variant dark:border-border flex items-center justify-center text-sk-primary dark:text-primary">
+                <Plus className="w-7 h-7" aria-hidden="true" />
+              </span>
+              <span className="mt-2 block text-sm font-semibold font-sans text-sk-on-surface-variant dark:text-muted-foreground">{t('New collection')}</span>
+            </button>
+          </div>
+        </section>
+      ) : null}
 
       <Sheet
         open={creating}
         onClose={() => setCreating(false)}
         title={t('New collection')}
-        description={t('A named group of recipes, such as “Weeknight” or “For guests”. Add recipes to it from a recipe’s ⋯ menu.')}
+        description={t('A named group of recipes, such as “Weeknight” or “For guests”. Add recipes to it from the recipe itself.')}
         initialFocus={nameInput}
       >
         <form onSubmit={handleCreate} className="space-y-4">
