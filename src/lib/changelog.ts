@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-16',
+    date: '2026-12-11',
+    title: msg('Photos on the phone'),
+    items: [
+      msg('Tap a photo in a recipe to see it large. Underneath are two big buttons: use it as the cover, or delete it.'),
+      msg('Swipe sideways to go to the next photo.'),
+    ],
+  },
+  {
     id: '2027-01-15',
     date: '2026-12-10',
     title: msg('Plan without a day'),

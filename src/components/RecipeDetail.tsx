@@ -1106,18 +1106,22 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               </div>
             )}
 
-            {/* Photos */}
-            <div id="recipe-gallery" className="pt-6">
-              <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
-              <RecipeGallery
-                images={images}
-                coverUrl={recipe.image_url || null}
-                busy={galleryBusy}
-                onAdd={addImages}
-                onDelete={deleteImage}
-                onSetCover={setCoverImage}
-              />
-            </div>
+            {/* Photos. A connected account's recipe shows its photos, if
+                it has any, without the controls: the owner's to change. */}
+            {(!isLinked || images.length > 0) && (
+              <div id="recipe-gallery" className="pt-6">
+                <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
+                <RecipeGallery
+                  images={images}
+                  coverUrl={recipe.image_url || null}
+                  busy={galleryBusy}
+                  readOnly={isLinked}
+                  onAdd={addImages}
+                  onDelete={deleteImage}
+                  onSetCover={setCoverImage}
+                />
+              </div>
+            )}
 
             {/* Rating & Notes */}
             <div className="pt-6 space-y-4">

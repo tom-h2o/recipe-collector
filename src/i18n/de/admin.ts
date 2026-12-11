@@ -222,6 +222,10 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Photos on the phone': 'Fotos auf dem Handy',
+  'Tap a photo in a recipe to see it large. Underneath are two big buttons: use it as the cover, or delete it.':
+    'Tippe auf ein Foto im Rezept, um es groß zu sehen. Darunter sind zwei große Knöpfe: als Titelbild verwenden oder löschen.',
+  'Swipe sideways to go to the next photo.': 'Wische zur Seite, um zum nächsten Foto zu kommen.',
   'Plan without a day': 'Ohne Tag einplanen',
   'Not sure yet when you will cook it? The plan now has “No day yet” for dishes whose day is still open.':
     'Noch nicht sicher, wann du es kochst? Im Plan gibt es jetzt „Noch ohne Tag“ für Gerichte, deren Tag noch offen ist.',

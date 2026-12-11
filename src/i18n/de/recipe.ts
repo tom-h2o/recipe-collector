@@ -35,7 +35,7 @@ const recipe: Record<string, string> = {
   'Save to my recipes': 'Zu meinen Rezepten',
   'Saved to your recipes': 'In deinen Rezepten gespeichert',
   'Could not save the recipe.': 'Das Rezept konnte nicht gespeichert werden.',
-  'Recipe image updated': 'Rezeptbild geändert',
+  'Recipe image updated': 'Titelbild geändert',
 
   // Collections
   'New collection': 'Neue Sammlung',
@@ -124,9 +124,9 @@ const recipe: Record<string, string> = {
   'Drawing': 'Zeichnung',
   'Cover': 'Titelbild',
   'View photo {n} of {total}': 'Foto {n} von {total} ansehen',
-  'Use photo {n} as the recipe image': 'Foto {n} als Rezeptbild verwenden',
-  'Use as recipe image': 'Als Rezeptbild verwenden',
-  'Delete photo {n}': 'Foto {n} löschen',
+  'Use as cover': 'Als Titelbild verwenden',
+  'This is the cover': 'Das ist das Titelbild',
+  'Photo {n} of {total}': 'Foto {n} von {total}',
   'Delete photo': 'Foto löschen',
   'Close photo': 'Foto schließen',
   'Previous photo': 'Vorheriges Foto',
@@ -136,7 +136,7 @@ const recipe: Record<string, string> = {
   'The file is removed permanently and cannot be recovered.': 'Die Datei wird endgültig gelöscht und lässt sich nicht wiederherstellen.',
   'This removes the link from the gallery. The original stays on the website it came from.':
     'Damit verschwindet der Link aus der Galerie. Das Original bleibt auf der Website, von der es stammt.',
-  'It is currently the recipe image, so pick another one afterwards.': 'Es ist gerade das Rezeptbild, wähle danach also ein anderes.',
+  'It is currently the recipe image, so pick another one afterwards.': 'Es ist gerade das Titelbild, wähle danach also ein anderes.',
   'Could not load the recipe photos.': 'Die Fotos zum Rezept konnten nicht geladen werden.',
   'Adding photo…': 'Foto wird hinzugefügt…',
   'Adding {n} photos…': '{n} Fotos werden hinzugefügt…',
