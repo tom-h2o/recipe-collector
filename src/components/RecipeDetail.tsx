@@ -1213,7 +1213,11 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       recipe={recipe}
       isOpen={isCookMode}
       onClose={() => setIsCookMode(false)}
-      translation={translation}
+      shown={{
+        title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
+        ingredients: displayIngredients,
+        instructions: displayInstructions,
+      }}
     />
     </>
   );

@@ -90,6 +90,18 @@ export interface RecipeTranslation {
 }
 
 /**
+ * A recipe as the screen that opens cook mode shows it: scaled to the servings
+ * chosen there (by arithmetic or by the AI), translated, temperatures in the
+ * person's unit. Cook mode used to read the stored recipe instead, so in the
+ * app it fell back to the original servings, °C and the original title.
+ */
+export interface CookShown {
+  title: string;
+  ingredients: Ingredient[];
+  instructions: string;
+}
+
+/**
  * A dish in the plan. `date` and `meal_type` are both null for a dish planned
  * without a day yet (migration 0087): to cook and shop for, day undecided.
  */

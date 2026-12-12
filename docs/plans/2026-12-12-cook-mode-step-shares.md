@@ -8,6 +8,8 @@
 
 **Tech Stack:** React 19 + Vite SPA, Zustand store, Supabase (Postgres, RLS, pgTAP), Vercel functions, `generateJson()` (Claude first, Gemini as backup), Vitest, Playwright.
 
+**Status (2026-12-12):** Tasks 1 and 2 are done, on their own, as bug fixes: the feature itself (Tasks 3–8) is not decided yet. Task 2 shipped `CookShown` with `title`, `ingredients` and `instructions` only; Task 6 adds `scale` and `translated`.
+
 **Spec:** `future_improvements.md` → "Cook mode shows each step's share of an ingredient" (written 2026-11-25), as amended by **Decisions** below. Task 8 replaces that section with a pointer to this plan.
 
 ---
@@ -89,7 +91,7 @@ These are the points where this plan departs from or settles the November note. 
 **Interfaces:**
 - Produces: `scaleAmount(amount: string, scale: number, style?: 'auto' | 'fractions'): string`. The default `'auto'` keeps the input's style: fractions stay fractions, a comma stays a comma, decimals stay decimals. `'fractions'` writes a common fraction wherever the result is one. All existing callers (RecipeDetail, PublicRecipe, shoppingMeals) keep calling with two arguments.
 
-- [ ] **Step 1: Write the failing tests** (add to the `scaleAmount` describe; the existing five stay unchanged)
+- [x] **Step 1: Write the failing tests** (add to the `scaleAmount` describe; the existing five stay unchanged)
 
 ```ts
 it('scales a slash fraction and keeps it a fraction', () => {
@@ -121,12 +123,12 @@ it('writes common fractions when asked', () => {
 });
 ```
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 Run: `npx vitest run src/lib/recipeUtils.test.ts`
 Expected: the new cases FAIL. For example, `'1/2 TL'` × 2 gives `'2/4 TL'`.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Tokenise each number in the amount as one quantity:
 - a mixed number `1 ½` or `1 1/2`;
@@ -135,12 +137,12 @@ Tokenise each number in the amount as one quantity:
 
 Scale it, then write it back in the requested style. Fractions are written within 0.01 of n + {0, ⅛, ¼, ⅓, ½, ⅔, ¾}; anything else is a decimal trimmed as today. A range `a-b` is two numbers.
 
-- [ ] **Step 4: Run them and see them pass**
+- [x] **Step 4: Run them and see them pass**
 
 Run: `npx vitest run src/lib/recipeUtils.test.ts src/lib/shoppingMeals.test.ts`
 Expected: PASS. The shopping basket tests still pass, because it calls `scaleAmount` with two arguments.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/recipeUtils.ts src/lib/recipeUtils.test.ts
@@ -168,16 +170,14 @@ Today `RecipeDetail` hands cook mode the stored recipe plus the translation. Tha
     title: string;
     ingredients: Ingredient[];   // as the table shows them: scaled, translated
     instructions: string;        // as the steps show them: translated, temperatures converted
-    scale: number;               // shown servings / the recipe's own (1 when not scaled)
-    translated: boolean;
   }
   ```
-  and in `CookMode.tsx`: `interface Props { recipe: Recipe | null; isOpen: boolean; onClose: () => void; shown?: CookShown; canMapSteps?: boolean }`
-  The `translation` prop goes. Without `shown`, cook mode uses `recipe` as stored, with `scale: 1` and `translated: false`. `canMapSteps` is used from Task 7 on; it defaults to `false`.
-- RecipeDetail passes `{ title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title, ingredients: displayIngredients, instructions: displayInstructions, scale, translated: !!translation }`. Cook mode's header showed the untranslated title until now as well.
-- PublicRecipe passes its `title`, `displayIngredients`, `instructions`, its `scale` and whether a translation is shown, and passes its stored `recipe` as `recipe`.
+  and in `CookMode.tsx`: `interface Props { recipe: Recipe | null; isOpen: boolean; onClose: () => void; shown?: CookShown }`
+  The `translation` prop goes. Without `shown`, cook mode uses `recipe` as stored.
+- RecipeDetail passes `{ title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title, ingredients: displayIngredients, instructions: displayInstructions }`. Cook mode's header showed the untranslated title until now as well.
+- PublicRecipe passes its `title`, `displayIngredients` and `instructions`, and its stored `recipe` as `recipe`.
 
-- [ ] **Step 1: Write the failing e2e test** in `tests/e2e/cookMode.spec.ts`
+- [x] **Step 1: Write the failing e2e test** in `tests/e2e/cookMode.spec.ts`
 
 ```ts
 test('cook mode shows the amounts the recipe is scaled to', async ({ page }) => {
@@ -195,19 +195,19 @@ test('cook mode shows the amounts the recipe is scaled to', async ({ page }) => 
 
 (SOUP has 2 servings, so one press makes 3, and 800 ml × 1.5 = 1200 ml. Step 2, "Mit Brühe aufgießen …", matches Gemüsebrühe by the compound rule.)
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `npx playwright test tests/e2e/cookMode.spec.ts --trace off`
 Expected: the new case FAILS with `800 mlGemüsebrühe`.
 
-- [ ] **Step 3: Implement** the props above. Cook mode then reads `shown` everywhere it read `recipe` or `translation` for text, title included.
+- [x] **Step 3: Implement** the props above. Cook mode then reads `shown` everywhere it read `recipe` or `translation` for text, title included.
 
-- [ ] **Step 4: Run it and see it pass**
+- [x] **Step 4: Run it and see it pass**
 
 Run: `npx playwright test tests/e2e/cookMode.spec.ts tests/e2e/publicRecipe.spec.ts tests/e2e/translationFlow.spec.ts --trace off`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/components/CookMode.tsx src/components/RecipeDetail.tsx src/components/PublicRecipe.tsx tests/e2e/cookMode.spec.ts
@@ -491,6 +491,7 @@ git commit -m "Server maps which ingredients each step uses, and how much"
 
 **Interfaces:**
 - Consumes: `StoredStepUses`, `StepUse`, `stepUsesBasis`, `readStoredStepUses` (Task 3); `scaleAmount(…, 'fractions')` (Task 1); `CookShown` from `@/types` (Task 2).
+- Adds to `CookShown`: `scale: number` (shown servings ÷ the recipe's own; 1 when not scaled) and `translated: boolean`. RecipeDetail passes its `scale` and `!!translation`; PublicRecipe its `scale` and `!!active`. Cook mode gets `canMapSteps?: boolean` (default `false`) in Task 7.
 - Produces, in `src/lib/stepUses.ts`:
   ```ts
   export interface StepChip { index: number; amount: string; name: string; note: string; tickKey: string }

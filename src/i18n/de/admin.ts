@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Cook mode cooks what you see': 'Der Kochmodus kocht, was du siehst',
+  'Cook mode now uses the servings you chose in the recipe. It used to go back to the original amounts.':
+    'Der Kochmodus übernimmt jetzt die Portionen, die du im Rezept eingestellt hast. Bisher sprang er auf die ursprünglichen Mengen zurück.',
+  'Temperatures in cook mode are shown in your unit (°C or °F), and a translated recipe keeps its translated title.':
+    'Temperaturen stehen im Kochmodus in deiner Einheit (°C oder °F), und ein übersetztes Rezept behält seinen übersetzten Titel.',
+  'Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.':
+    'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
   'Drawings with their ingredients': 'Zeichnungen mit Zutaten',
   'A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.':
     'Eine Zeichnung zeigt jetzt neben dem Gericht ein, zwei Zutaten, die es ausmachen: eine Tafel Schokolade neben der Mousse, Zimtstangen neben den Zimtplätzchen.',
