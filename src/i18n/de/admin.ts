@@ -222,6 +222,35 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Drawings with their ingredients': 'Zeichnungen mit Zutaten',
+  'A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.':
+    'Eine Zeichnung zeigt jetzt neben dem Gericht ein, zwei Zutaten, die es ausmachen: eine Tafel Schokolade neben der Mousse, Zimtstangen neben den Zimtplätzchen.',
+  'Drawings made before stay as they are. ⋯ → Draw again makes a new one with them.':
+    'Ältere Zeichnungen bleiben, wie sie sind. Mit ⋯ → Neu zeichnen entsteht eine neue mit Zutaten.',
+  'Send to people you know': 'An Bekannte senden',
+  'Sending a recipe or a collection now starts with the people you have shared with before, by name. Tap one and send, no address to type.':
+    'Beim Senden eines Rezepts oder einer Sammlung siehst du jetzt zuerst die Personen, mit denen du schon geteilt hast, mit Namen. Antippen und senden, ohne Adresse.',
+  'Someone appears there once they have accepted something from you, or you from them.':
+    'Eine Person erscheint dort, sobald sie etwas von dir angenommen hat oder du etwas von ihr.',
+  'Give a person a name of your own, or stop suggesting them, right in the send window.':
+    'Du kannst einer Person direkt beim Senden einen eigenen Namen geben oder sie nicht mehr vorschlagen lassen.',
+  'Notices at the bottom': 'Meldungen unten',
+  'Notices now appear at the bottom of the screen, above the tab bar, instead of over the top corner, where they could hide a close button.':
+    'Meldungen erscheinen jetzt unten über der Leiste statt oben in der Ecke, wo sie einen Schließen-Knopf verdecken konnten.',
+  'Only one shows at a time. Tap its ✕ or swipe it down to dismiss it sooner.':
+    'Es ist immer nur eine zu sehen. Mit dem ✕ oder einem Wisch nach unten verschwindet sie sofort.',
+  'Creating a drawing now shows in the recipe’s photos while it is being made. If you close the recipe first, a notice tells you when it is ready.':
+    'Während eine Zeichnung entsteht, siehst du das jetzt bei den Fotos des Rezepts. Schließt du das Rezept vorher, sagt dir eine Meldung, wenn sie fertig ist.',
+  'Send a whole collection': 'Ganze Sammlungen senden',
+  'Open a collection and tap the paper plane to send it to someone by email, like a single recipe.':
+    'Öffne eine Sammlung und tippe auf den Papierflieger, um sie per E-Mail an jemanden zu senden, wie ein einzelnes Rezept.',
+  'It arrives in their inbox with its cover. Accepting it gives them the collection with copies of your recipes in it; recipes they already have are not copied twice.':
+    'Die Sammlung kommt mit Titelbild in der Inbox an. Wer sie annimmt, bekommt die Sammlung mit Kopien deiner Rezepte darin; Rezepte, die schon da sind, werden nicht doppelt angelegt.',
+  'Cards in the inbox now have their buttons underneath, so nothing runs off a narrow screen.':
+    'Die Karten in der Inbox haben ihre Knöpfe jetzt darunter, damit auf schmalen Bildschirmen nichts über den Rand ragt.',
+  'Speisekammer in handwriting': 'Speisekammer in Schreibschrift',
+  'The name at the top is now written in a flowing script, like a label on a preserving jar, and set larger on the phone.':
+    'Der Name oben steht jetzt in geschwungener Schreibschrift, wie ein Etikett auf einem Einmachglas, und ist auf dem Handy größer.',
   'Collections with covers': 'Sammlungen mit Titelbild',
   'Your collections sit above the filters as cards, each with photos of its recipes, like albums.':
     'Deine Sammlungen stehen jetzt als Kacheln über den Filtern, jede mit Fotos ihrer Rezepte, wie Fotoalben.',
@@ -560,8 +589,8 @@ const admin: Record<string, string> = {
   'Your recipes stay in the language they were written in; translating a recipe works as before.':
     'Deine Rezepte bleiben in der Sprache, in der sie geschrieben wurden; ein Rezept übersetzen kannst du wie bisher.',
   'Search words and questions for existing recipes': 'Suchwörter und Fragen für vorhandene Rezepte',
-  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and a sentence on how the dish looks, for a drawn picture later. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
-    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, drei passende Fragen für „Frag zu diesem Rezept“ und einen Satz dazu, wie das Gericht aussieht, für eine spätere Zeichnung. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
+  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and, for its drawing, a sentence on how the dish looks and what to draw beside it. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
+    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, drei passende Fragen für „Frag zu diesem Rezept“ und für die Zeichnung einen Satz dazu, wie das Gericht aussieht, und was daneben liegen soll. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
   'Add search words and questions': 'Suchwörter und Fragen ergänzen',
   'Stop': 'Stopp',
   'Working…': 'Läuft…',
@@ -702,6 +731,9 @@ const admin: Record<string, string> = {
   'Only for Admin → System → Check what recipes make: recipes saved before the unit existed.':
     'Nur für Admin → System → Prüfen, was Rezepte ergeben: Rezepte, die gespeichert wurden, bevor es die Einheit gab.',
   'How the dish looks': 'So sieht das Gericht aus',
+  'Drawn beside it:': 'Daneben gezeichnet:',
+  'not chosen yet': 'noch nicht gewählt',
+  'nothing': 'nichts',
   'Copy drawing prompt': 'Zeichen-Prompt kopieren',
   'Not written yet: Admin → System → Add search words and questions adds it.': 'Noch nicht geschrieben: Admin → System → Suchwörter und Fragen ergänzen holt das nach.',
   'The AI gave no description for this recipe.': 'Die KI hat für dieses Rezept keine Beschreibung geliefert.',

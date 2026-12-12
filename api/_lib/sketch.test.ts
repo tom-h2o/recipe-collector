@@ -22,8 +22,11 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 
 
 type Row = Record<string, unknown>;
 
-/** Just enough of the tables and the bucket for one recipe's drawing. */
-function fakeDatabase(tables: Record<string, Row[]>) {
+/**
+ * Just enough of the tables and the bucket for one recipe's drawing.
+ * `missingColumn`: a column a read may not name yet (before its migration).
+ */
+function fakeDatabase(tables: Record<string, Row[]>, { missingColumn }: { missingColumn?: string } = {}) {
   const uploads: string[] = [];
   const removedFiles: string[] = [];
   const logs: Row[] = [];
@@ -31,9 +34,10 @@ function fakeDatabase(tables: Record<string, Row[]>) {
     const filters: ((r: Row) => boolean)[] = [];
     let update: Row | null = null;
     let remove = false;
+    let columns = '';
     const rows = () => (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
     const chain = {
-      select: () => chain,
+      select: (c?: string) => { columns = c ?? ''; return chain; },
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
       limit: () => chain,
       order: () => chain,
@@ -45,7 +49,9 @@ function fakeDatabase(tables: Record<string, Row[]>) {
         return { error: null };
       },
       single: async () => ({ data: rows()[0] ?? null, error: null }),
-      maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+      maybeSingle: async () => (missingColumn && columns.includes(missingColumn)
+        ? { data: null, error: { code: '42703', message: `column recipes.${missingColumn} does not exist` } }
+        : { data: rows().map((r) => (missingColumn ? Object.fromEntries(Object.entries(r).filter(([k]) => k !== missingColumn)) : r))[0] ?? null, error: null }),
       then: (resolve: (v: unknown) => unknown) => {
         const hit = rows();
         if (update) for (const r of hit) Object.assign(r, update);
@@ -205,5 +211,31 @@ describe('illustrateRecipe', () => {
     const unread = fakeDatabase({ recipes: [recipe({ dish_look: '' })] });
     expect(await illustrateRecipe(unread.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toEqual({ outcome: 'no-look' });
     expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  // Migration 0091: raw ingredients beside the dish say what kind of dish it is.
+  const promptSent = (generateContent: ReturnType<typeof imageClient>['generateContent']) =>
+    ((generateContent.mock.calls[0] as unknown[])[0] as { contents: { parts: { text: string }[] }[] }).contents[0].parts[0].text;
+
+  it('draws the chosen ingredients beside the dish', async () => {
+    const db = fakeDatabase({ recipes: [recipe({ dish_look: 'A glass of chocolate mousse.', sketch_ingredients: ['a broken bar of dark chocolate', 'a few raspberries'] })], recipe_images: [] });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
+    const prompt = promptSent(generateContent);
+    expect(prompt).toContain('The dish: A glass of chocolate mousse.');
+    expect(prompt).toContain('as in a cookbook photo: a broken bar of dark chocolate and a few raspberries. Laid loosely next to the dish, not on it.');
+  });
+
+  it('draws the dish alone when nothing was chosen, and before migration 0091 has run', async () => {
+    for (const db of [
+      fakeDatabase({ recipes: [recipe({ sketch_ingredients: [] })], recipe_images: [] }),
+      fakeDatabase({ recipes: [recipe({ sketch_ingredients: ['a sprig of basil'] })], recipe_images: [] }, { missingColumn: 'sketch_ingredients' }),
+    ]) {
+      const { client, generateContent } = imageClient(drawing);
+      expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
+      const prompt = promptSent(generateContent);
+      expect(prompt).not.toContain('Beside the dish');
+      expect(prompt.endsWith('The dish: A round pizza with basil.\n\nNothing else in the picture.')).toBe(true);
+    }
   });
 });

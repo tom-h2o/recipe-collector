@@ -73,7 +73,7 @@ export function Layout({ activeView, user, isAdmin, onOpenWhatsNew, hasUnreadRel
           <div className="flex min-w-0 lg:min-w-max items-center gap-2 sm:gap-3">
             <SpeisekammerLogo className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 text-sk-primary dark:text-primary" />
             <div className="flex min-w-0 flex-col leading-none">
-              <h1 className="truncate font-serif text-lg min-[375px]:text-[1.375rem] sm:text-2xl font-normal tracking-tight text-sk-primary dark:text-primary">
+              <h1 className="wordmark wordmark-header truncate text-sk-primary dark:text-primary">
                 Speisekammer
               </h1>
               <span className="hidden sm:block text-[10px] font-sans font-medium uppercase tracking-[0.15em] text-sk-on-surface-variant dark:text-muted-foreground">

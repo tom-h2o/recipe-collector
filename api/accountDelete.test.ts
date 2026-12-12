@@ -95,6 +95,10 @@ function world() {
       { addressee_email: 'leaving@example.com', status: 'pending' },
       { addressee_email: 'someone@example.com', status: 'pending' },
     ],
+    contacts: [
+      { user_id: OTHER, contact_email: 'leaving@example.com', name: 'Lea Leaving', confirmed: true },
+      { user_id: OTHER, contact_email: 'someone@example.com', name: 'Sam', confirmed: true },
+    ],
   } as Record<string, Row[]>;
 }
 
@@ -126,6 +130,12 @@ describe('deleting an account', () => {
       { recipient_email: 'someone@example.com', status: 'pending' },
     ]);
     expect(db.tables.account_links).toEqual([{ addressee_email: 'someone@example.com', status: 'pending' }]);
+  });
+
+  it('takes the person out of the send form of everyone they shared with, name and all (0090)', async () => {
+    const db = fakeDatabase(world());
+    await deleteUserData(db.supabase, ME);
+    expect(db.tables.contacts).toEqual([{ user_id: OTHER, contact_email: 'someone@example.com', name: 'Sam', confirmed: true }]);
   });
 
   it('deletes the rows that do not cascade, and then the account', async () => {

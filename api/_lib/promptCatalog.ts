@@ -124,7 +124,7 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
     },
     { id: 'cover-check', endpoints: ['cover-check'], runs: [run('tag')], text: coverCheckPrompt() },
     // Sent to the image model the admin chose in Admin → System; none by default.
-    { id: 'sketch', endpoints: ['sketch'], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged')) },
+    { id: 'sketch', endpoints: ['sketch'], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged'), [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')]) },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },
     { id: 'probe-claude', endpoints: ['health-check'], runs: [], text: CLAUDE_PROBE_PROMPT },

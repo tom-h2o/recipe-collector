@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateJson, EMBEDDING_MODEL } from './gemini.js';
 import { modelFor, thinkingFor, type Settings } from './supabase.js';
 import { nutritionResponseSchema, tagResponseSchema, yieldResponseSchema } from './responseSchemas.js';
-import { nutritionResultSchema, tagResultSchema, yieldResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_LABEL, MAX_ASK_QUESTION, MAX_DISH_LOOK } from './schemas.js';
+import { nutritionResultSchema, tagResultSchema, yieldResultSchema, MAX_SEARCH_WORDS, MAX_SEARCH_WORD_LENGTH, MAX_ASK_QUESTIONS, MAX_ASK_LABEL, MAX_ASK_QUESTION, MAX_DISH_LOOK, MAX_SKETCH_INGREDIENTS, MAX_SKETCH_INGREDIENT } from './schemas.js';
 import type { AskQuestion } from '../../shared/askQuestions.js';
 import { yieldInEnglish, yieldUnitInEnglish, yieldUnitOf, type YieldUnit } from '../../shared/yieldUnits.js';
 import { makeCacheKey, getCached, setCached } from './cache.js';
@@ -66,6 +66,8 @@ export interface TagAnswer {
   askQuestions: AskQuestion[];
   /** How the dish looks, in English, for its drawn picture (recipes.dish_look); '' when none. */
   dishLook: string;
+  /** Raw ingredients drawn beside the dish, in English (recipes.sketch_ingredients); [] when none fits. */
+  sketchIngredients: string[];
 }
 
 type RawAskQuestion = { label_en?: string; question_en?: string; label_de?: string; question_de?: string };
@@ -110,6 +112,26 @@ export function cleanDishLook(value: unknown): string {
   return look.length > MAX_DISH_LOOK ? '' : look;
 }
 
+/**
+ * The ingredients to draw beside the dish as they are stored: each on one
+ * line, one that is too long left out (it goes into an image prompt, where a
+ * cut phrase draws the wrong thing), no repeats, at most three.
+ */
+export function cleanSketchIngredients(values: readonly unknown[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of values) {
+    const item = oneLine(raw).replace(/[.;,]+$/, '');
+    if (!item || item.length > MAX_SKETCH_INGREDIENT) continue;
+    const key = item.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= MAX_SKETCH_INGREDIENTS) break;
+  }
+  return out;
+}
+
 /** The stored questions back in the answer's flat shape, for the cache. */
 function flatQuestions(questions: readonly AskQuestion[]): RawAskQuestion[] {
   return questions.map((q) => ({ label_en: q.en.label, question_en: q.en.question, label_de: q.de.label, question_de: q.de.question }));
@@ -140,6 +162,7 @@ function parseTagResult(value: unknown): TagAnswer {
     searchKeywords: cleanSearchWords(parsed.data.search_words),
     askQuestions: cleanAskQuestions(parsed.data.ask_questions),
     dishLook: cleanDishLook(parsed.data.dish_look),
+    sketchIngredients: cleanSketchIngredients(parsed.data.sketch_ingredients),
   };
 }
 
@@ -231,10 +254,11 @@ async function readTags(
   const instructionPreview = (recipe.instructions || '').substring(0, 1000);
   const prompt = buildTagPrompt(TAG_TEMPLATE, recipe.title, recipe.description ?? '', ingredientText, instructionPreview);
 
-  // 'tag-v3': answers cached before the questions (0083) and the dish's look
-  // (0084) existed have neither, and serving one would leave the recipe
-  // without them. ('tag-v2' was the same for search words.)
-  const cacheKey = makeCacheKey('tag-v3', { title: recipe.title, description: recipe.description ?? '', ingredientText, instructions: instructionPreview });
+  // 'tag-v4': answers cached before the ingredients to draw beside the dish
+  // (0091) existed have none, and serving one would store "none fits" for
+  // every recipe. ('tag-v3' was the same for the questions and the dish's
+  // look, 'tag-v2' for search words.)
+  const cacheKey = makeCacheKey('tag-v4', { title: recipe.title, description: recipe.description ?? '', ingredientText, instructions: instructionPreview });
   const cached = await getCached<unknown>(supabase, cacheKey);
   if (cached) {
     const answer = parseTagResult(cached);
@@ -261,6 +285,7 @@ async function readTags(
     search_words: answer.searchKeywords ? answer.searchKeywords.split(' ') : [],
     ask_questions: flatQuestions(answer.askQuestions),
     dish_look: answer.dishLook,
+    sketch_ingredients: answer.sketchIngredients,
   }, 24 * 30);
   return answer;
 }
@@ -284,12 +309,13 @@ export async function tagRecipe(ctx: EnrichContext, recipe: RecipeText): Promise
   // Admin → System does not ask about this recipe again.
   payload.ask_questions = answer.askQuestions;
   payload.dish_look = answer.dishLook;
+  payload.sketch_ingredients = answer.sketchIngredients;
   await updateWithoutMissingColumns(supabase, recipe.id, payload, userId);
   return answer.tags;
 }
 
 /** Columns added after the tags, newest last: the database may not have them yet. */
-const LATER_COLUMNS = ['search_keywords', 'ask_questions', 'dish_look'] as const;
+const LATER_COLUMNS = ['search_keywords', 'ask_questions', 'dish_look', 'sketch_ingredients'] as const;
 
 /**
  * Writes the payload, and if the database refuses a column a later migration
@@ -323,14 +349,14 @@ function missingColumn(error: { code?: string; message?: string }, payload: Reco
 }
 
 /**
- * Search words, questions and the dish's look for a recipe that was tagged
- * before they existed. Stores only what the recipe lacks: its tags are left alone, since
+ * Search words, questions, the dish's look and the ingredients to draw beside
+ * it, for a recipe that was tagged before they existed. Stores only what the recipe lacks: its tags are left alone, since
  * the owner may have edited them, and words it already has are kept. Returns
  * whether anything was added.
  */
 export async function addSearchWordsAndQuestions(
   ctx: EnrichContext,
-  recipe: RecipeText & { search_keywords?: string | null; ask_questions?: unknown; dish_look?: string | null },
+  recipe: RecipeText & { search_keywords?: string | null; ask_questions?: unknown; dish_look?: string | null; sketch_ingredients?: string[] | null },
 ): Promise<boolean> {
   const ingredientText = ingredientLines(recipe.ingredients).join(', ');
   const answer = await readTags(ctx, recipe, ingredientText, { endpoint: 'search-words', charge: false });
@@ -340,9 +366,10 @@ export async function addSearchWordsAndQuestions(
   if (recipe.search_keywords == null) payload.search_keywords = answer.searchKeywords || ' ';
   if (recipe.ask_questions == null) payload.ask_questions = answer.askQuestions;
   if (recipe.dish_look == null) payload.dish_look = answer.dishLook;
+  if (recipe.sketch_ingredients == null) payload.sketch_ingredients = answer.sketchIngredients;
   if (Object.keys(payload).length === 0) return false;
   await updateWithoutMissingColumns(ctx.supabase, recipe.id, payload);
-  return answer.searchKeywords.length > 0 || answer.askQuestions.length > 0 || answer.dishLook.length > 0;
+  return answer.searchKeywords.length > 0 || answer.askQuestions.length > 0 || answer.dishLook.length > 0 || answer.sketchIngredients.length > 0;
 }
 
 /**

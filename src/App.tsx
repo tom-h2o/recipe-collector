@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { recipePicture } from '../shared/recipePicture';
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
+import { AppToaster } from '@/components/AppToaster';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 import { useRecipes } from '@/hooks/useRecipes';
@@ -26,10 +27,10 @@ import { useTranslationCache } from '@/hooks/useTranslationCache';
 import { useRecipeImports } from '@/hooks/useRecipeImports';
 import { ImportBanner } from '@/components/ImportBanner';
 import { NEW_FROM_IPHONE, useRecipeStore } from '@/store/recipeStore';
-import type { ActiveView, Recipe } from '@/types';
+import type { ActiveView, Collection, Recipe } from '@/types';
 import type { RecipePayload } from '@/store/recipeStore';
 import type { SortOption } from '@/lib/constants';
-import { useT, translateMessage } from '@/i18n';
+import { tn, useT, translateMessage } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
 const RecipeVault = lazy(() => import('@/components/RecipeVault').then((m) => ({ default: m.RecipeVault })));
@@ -64,7 +65,7 @@ export default function App() {
     connected: connectedPeople, pendingIncoming: linkInvites,
     fetchLinks, accept: acceptLink, disconnect: declineLink,
   } = useAccountLinks(user?.id, user?.email);
-  const { inboxShares, inboxCount, contacts, fetchInbox, fetchContacts, sendShare, acceptShare, rejectShare } = useRecipeShares(user?.id, user?.email);
+  const { inboxShares, inboxCount, contacts, fetchInbox, fetchContacts, renameContact, hideContact, sendShare, sendCollection, acceptShare, rejectShare } = useRecipeShares(user?.id, user?.email);
   const { translationsCache, translationsLoading, cacheTranslation, forgetTranslation } = useTranslationCache(recipes);
   const { collections, memberships, knownRecipes, fetchCollections, createCollection, deleteCollection, renameCollection, addToCollection, removeFromCollection, forgetRecipe } = useCollections(user?.id);
 
@@ -98,6 +99,8 @@ export default function App() {
   const [isSuggestOpen, setIsSuggestOpen] = useState(false);
   const [isFirstStepsOpen, setIsFirstStepsOpen] = useState(false);
   const [sendTarget, setSendTarget] = useState<Recipe | null>(null);
+  // The open collection being sent to someone (migration 0089).
+  const [sendCollectionTarget, setSendCollectionTarget] = useState<Collection | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   // Filter chips in use; they combine (src/lib/tags.ts: one per tag group).
@@ -324,11 +327,31 @@ export default function App() {
   }
 
   async function handleAcceptShare(share: Parameters<typeof acceptShare>[0]) {
-    const newRecipeId = await acceptShare(share);
-    if (newRecipeId) {
-      // Refresh vault so the new recipe appears
-      fetchRecipes('');
-    }
+    const accepted = await acceptShare(share);
+    if (!accepted) return;
+    // Refresh vault so the new recipes appear
+    fetchRecipes('');
+    if (accepted.kind !== 'collection') return;
+    // The shelf must know the new collection before it can be opened.
+    await fetchCollections();
+    const parts = [
+      accepted.copied > 0 ? tn(accepted.copied, '{n} new recipe', '{n} new recipes') : null,
+      accepted.alreadyHad > 0 ? tn(accepted.alreadyHad, '{n} you had already', '{n} you had already') : null,
+    ].filter(Boolean);
+    toast.success(t('"{name}" is now one of your collections.', { name: accepted.collectionName }), {
+      description: parts.join(' · ') || undefined,
+      action: {
+        label: t('Show'),
+        onClick: () => {
+          // Nothing else narrowing the list, or the collection could look empty.
+          setSearchQuery('');
+          setActiveFilters([]);
+          setActiveOwnerId(null);
+          setActiveCollectionId(accepted.collectionId);
+          setActiveView('vault');
+        },
+      },
+    });
   }
 
   if (activeView === 'public_recipe' && publicRecipe) {
@@ -382,15 +405,7 @@ export default function App() {
   return (
     <AuthGate>
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 font-sans print:p-0 print:bg-white text-zinc-900 dark:text-zinc-50">
-        <Toaster
-          richColors
-          position="top-right"
-          className="print:hidden"
-          // Sonner's own offsets (24px, 16px on a phone) start at the top of the
-          // screen, which on an iPhone is behind the clock.
-          offset={{ top: 'calc(var(--safe-top) + 24px)', right: 'calc(var(--safe-right) + 24px)' }}
-          mobileOffset={{ top: 'calc(var(--safe-top) + 16px)' }}
-        />
+        <AppToaster />
 
         <Layout
           activeView={activeView}
@@ -436,6 +451,7 @@ export default function App() {
                 if (activeCollectionId === id) setActiveCollectionId(null);
               }}
               summaryOf={summaryOf}
+              onSendCollection={setSendCollectionTarget}
               onRenameCollection={renameCollection}
               onLoadMore={loadMore}
               onOpenRecipe={openRecipe}
@@ -532,11 +548,14 @@ export default function App() {
               <Suspense fallback={null}>
                 {sendTarget && (
                   <SendRecipeModal
-                    recipe={sendTarget}
+                    subject={{ kind: 'recipe', title: sendTarget.title }}
                     contacts={contacts}
                     isOpen={true}
                     onClose={() => setSendTarget(null)}
-                    onSend={sendShare}
+                    onSend={(email) => sendShare(sendTarget, email)}
+                    nested
+                    onRenameContact={renameContact}
+                    onHideContact={hideContact}
                   />
                 )}
                 {editingOpenRecipe && (
@@ -561,8 +580,26 @@ export default function App() {
               if (created) await addToCollection(created.id, selectedRecipe.id, recipePicture(selectedRecipe)?.url ?? null);
             }}
             collectionInfo={summaryOf}
+            onShowRecipe={(id) => {
+              // Read when tapped, not when the drawing began: the recipe has
+              // its drawing by now, which a captured list would not show.
+              const r = useRecipeStore.getState().recipes.find((x) => x.id === id);
+              if (r) openRecipe(r);
+            }}
           />
           </ErrorBoundary>
+        )}
+
+        {sendCollectionTarget && (
+          <SendRecipeModal
+            subject={{ kind: 'collection', title: sendCollectionTarget.name, count: summaryOf(sendCollectionTarget.id).count }}
+            contacts={contacts}
+            isOpen={true}
+            onClose={() => setSendCollectionTarget(null)}
+            onSend={(email) => sendCollection(sendCollectionTarget, email)}
+            onRenameContact={renameContact}
+            onHideContact={hideContact}
+          />
         )}
 
         {isFormOpen && !editingOpenRecipe && (

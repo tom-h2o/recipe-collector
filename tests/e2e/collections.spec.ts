@@ -126,15 +126,30 @@ test('the heading folds the shelf away, and it stays folded after a reload', asy
   const { shelf } = await open(page);
   const toggle = shelf.getByRole('button', { name: /^Collections/ });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const firstCardTop = async () => page.locator('.recipe-card').first().evaluate((el) => el.getBoundingClientRect().top);
-  const openTop = await firstCardTop();
+  // From the top of the page, not of the window: a scroll between the two
+  // measurements (a click scrolls its target into view) must not count.
+  const firstCardTop = async () => page.locator('.recipe-card').first().evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  // Measured once the list has settled: a card read while the list is redrawn
+  // has no box (top 0), which made this test fail about one run in six.
+  let openTop = 0;
+  await expect(async () => {
+    const first = await firstCardTop();
+    await page.waitForTimeout(100);
+    const second = await firstCardTop();
+    expect(first).toBeGreaterThan(0);
+    expect(second).toBe(first);
+    openTop = second;
+  }).toPass({ timeout: 10000 });
 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(toggle).toHaveText('Collections3');
   await expect(shelf.getByRole('button', { name: /^Weeknight/ })).toBeHidden();
   await expect(shelf.getByRole('button', { name: 'Edit collections' })).toHaveCount(0);
-  expect(openTop - (await firstCardTop()), 'folding should give the recipes the room').toBeGreaterThan(150);
+  await expect.poll(async () => {
+    const top = await firstCardTop();
+    return top > 0 ? openTop - top : -1;
+  }, { message: 'folding should give the recipes the room' }).toBeGreaterThan(150);
 
   await page.evaluate(() => sessionStorage.setItem('kept-fold', '1'));
   await page.reload();

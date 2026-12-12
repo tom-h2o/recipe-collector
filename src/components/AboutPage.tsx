@@ -62,7 +62,7 @@ export function AboutPage({ signUpHref = '/', onBack, section }: Props) {
         <header className="text-center space-y-4">
           <div className="flex items-center justify-center gap-3">
             <SpeisekammerLogo size={48} />
-            <h1 className="font-serif text-4xl sm:text-5xl font-normal text-sk-primary dark:text-primary tracking-tight">
+            <h1 className="wordmark text-4xl sm:text-6xl text-sk-primary dark:text-primary">
               {APP_NAME}
             </h1>
           </div>

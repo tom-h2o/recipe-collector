@@ -82,9 +82,9 @@ function extensionFor(mimeType: string): string {
  */
 export async function drawDish(
   supabase: SupabaseClient,
-  input: { recipeId: string; dishLook: string; model: string; userId?: string | null; client?: GoogleGenAI },
+  input: { recipeId: string; dishLook: string; ingredients?: readonly string[] | null; model: string; userId?: string | null; client?: GoogleGenAI },
 ): Promise<{ url: string; path: string }> {
-  const prompt = sketchPrompt(input.dishLook);
+  const prompt = sketchPrompt(input.dishLook, input.ingredients);
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
   const startedAt = Date.now();
   let attempts = 0;
@@ -214,14 +214,14 @@ export type IllustrateOutcome =
   | 'failed';
 
 /** The recipe columns a drawing depends on. */
-export const SKETCH_COLUMNS = 'id, user_id, image_url, cover_shows_dish, sketch_url, dish_look';
+export const SKETCH_COLUMNS = 'id, user_id, image_url, cover_shows_dish, sketch_url, dish_look, sketch_ingredients';
 
 /**
  * Gives a recipe a drawing if it needs one and drawing is on. Never throws:
  * it runs after a save (in the background) and in the admin's batch, and a
  * failure there must not undo anything. `model` skips reading the setting.
  */
-type SketchRow = { id: string; user_id: string | null; image_url: string | null; cover_shows_dish: boolean | null; sketch_url: string | null; dish_look: string | null };
+type SketchRow = { id: string; user_id: string | null; image_url: string | null; cover_shows_dish: boolean | null; sketch_url: string | null; dish_look: string | null; sketch_ingredients?: string[] | null };
 
 /**
  * Puts a new drawing on the recipe: sketch_url, a gallery entry (source
@@ -274,7 +274,12 @@ export async function illustrateRecipe(
     const model = options.model === undefined ? await readSketchModel(supabase) : options.model;
     if (!model) return { outcome: 'off' };
 
-    const { data: recipe, error } = await supabase.from('recipes').select(SKETCH_COLUMNS).eq('id', recipeId).maybeSingle();
+    let { data: recipe, error } = await supabase.from('recipes').select(SKETCH_COLUMNS).eq('id', recipeId).maybeSingle();
+    if (error && /sketch_ingredients/.test(error.message ?? '')) {
+      // The minutes after a deploy, before the migration job has run (0091):
+      // draw the dish without anything beside it.
+      ({ data: recipe, error } = await supabase.from('recipes').select(SKETCH_COLUMNS.replace(', sketch_ingredients', '')).eq('id', recipeId).maybeSingle());
+    }
     if (error) throw error;
     if (!recipe) return { outcome: 'missing' };
     const row = recipe as SketchRow;
@@ -303,7 +308,7 @@ export async function illustrateRecipe(
       await keepCoverInGallery(supabase, { id: row.id, user_id: row.user_id, image_url: row.image_url });
     }
 
-    const drawing = await drawDish(supabase, { recipeId, dishLook: row.dish_look, model, userId: row.user_id, client: options.client });
+    const drawing = await drawDish(supabase, { recipeId, dishLook: row.dish_look, ingredients: row.sketch_ingredients, model, userId: row.user_id, client: options.client });
     const { image_url } = await storeDrawing(supabase, row, drawing);
     return { outcome: 'drawn', sketch_url: drawing.url, image_url };
   } catch (err) {

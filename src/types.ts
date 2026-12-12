@@ -65,6 +65,12 @@ export interface Recipe {
    * (`sketchPrompt()` in shared/sketchPrompt.ts). null: not written yet.
    */
   dish_look?: string | null;
+  /**
+   * Up to three raw ingredients, in English as they are drawn, laid beside
+   * the dish in its drawn picture (migration 0091). null: not chosen yet;
+   * empty: none fits.
+   */
+  sketch_ingredients?: string[] | null;
   /** A drawing of the dish (migration 0085); shown when there is no photo of it. */
   sketch_url?: string | null;
   /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
@@ -326,9 +332,19 @@ export interface RecipeCollection {
   recipe_id: string;
 }
 
+/**
+ * Something sent to the signed-in person: a recipe, or since migration 0089 a
+ * whole collection (exactly one of `recipe_id` and `collection_id` is set).
+ * For a collection, `recipe_title` is its name, `recipe_count` how many of
+ * the sender's recipes it held when sent and `preview_images` up to four of
+ * their photos for the cover.
+ */
 export interface RecipeShare {
   id: string;
-  recipe_id: string;
+  recipe_id: string | null;
+  collection_id?: string | null;
+  recipe_count?: number | null;
+  preview_images?: string[] | null;
   recipe_title: string;
   recipe_description: string | null;
   recipe_image_url: string | null;
@@ -339,9 +355,21 @@ export interface RecipeShare {
   created_at: string;
 }
 
+/**
+ * Someone this person has sent something to (migration 0090). Only a
+ * `confirmed` contact (a share between the two was accepted) is offered in
+ * the send form, by `nickname`, else `name` (the other person's own, from
+ * their account), else the start of the address. The server writes all but
+ * `nickname` and `hidden`.
+ */
 export interface Contact {
   id: string;
   user_id: string;
   contact_email: string;
   created_at: string;
+  name?: string | null;
+  nickname?: string | null;
+  confirmed?: boolean;
+  hidden?: boolean;
+  last_shared_at?: string | null;
 }

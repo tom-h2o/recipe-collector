@@ -88,6 +88,14 @@
     --glass-blur: blur(18px) saturate(190%);
     --pill-tint: 49 95 59;
     --pill-tint-alpha: 0.13;
+    /* Notifications (.glass-toast): smoked glass, dark enough on any page
+       for white text and the green button (4.5:1 over white). */
+    --toast-surface: 22 25 22;
+    --toast-alpha: 0.66;
+    --toast-text: 246 246 241;
+    --toast-accent: 188 239 192;
+    --toast-error: 255 180 171;
+    --toast-warning: 255 214 140;
     /* The edge and lift of a recipe card (.recipe-card). */
     --card-edge: 191 202 186;
     --card-edge-alpha: 0.55;
@@ -153,6 +161,13 @@
     --glass-shade: 0.2;
     --pill-tint: 165 214 167;
     --pill-tint-alpha: 0.18;
+    /* On the dark page a black capsule would vanish: it is raised instead. */
+    --toast-surface: 70 72 67;
+    --toast-alpha: 0.7;
+    --toast-text: 246 246 241;
+    --toast-accent: 188 239 192;
+    --toast-error: 255 180 171;
+    --toast-warning: 255 214 140;
     --card-edge: 255 255 255;
     --card-edge-alpha: 0.08;
     --card-lift-alpha: 0.5;
@@ -210,6 +225,54 @@
   .font-sans {
     font-family: 'Manrope Variable', Manrope, system-ui, sans-serif;
   }
+  /*
+   * The name as a wordmark, beside the jar: Dancing Script in bold, with a
+   * hairline of its own colour around each letter, which makes it a little
+   * heavier than the font's heaviest weight. Wherever the name is the title
+   * (header, sign-in, About), not where it is a word in a sentence.
+   *
+   * A script's swashes reach past the box of its letters, and the header's
+   * name is `truncate` (overflow hidden), which would clip the S and the
+   * tail of the p: the padding keeps them inside, and the negative margin
+   * above and below keeps the line where it was.
+   */
+  .wordmark {
+    font-family: 'Dancing Script', 'Newsreader Variable', Newsreader, Georgia, serif;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.25;
+    -webkit-text-stroke: 0.035em currentColor;
+    padding: 0.08em 0.12em 0.12em 0.04em;
+    margin-top: -0.08em;
+    margin-bottom: -0.12em;
+  }
+  /*
+   * The header's name. On a phone it grows into the room the row leaves
+   * beside the jar and the two buttons (the row's margins, the jar and the
+   * buttons take about 222 px; the name is about 5.35 times its size wide),
+   * from 17.5 px, which still fits it at 320 px (Display Zoom), up to 31 px;
+   * only a narrower screen would cut it short. It keeps about 5 px to
+   * spare: the first formula left under 1 px, and CI's Chromium draws the
+   * script a fraction wider than this container's, which cut it at 360. From
+   * sm Suggest and Add carry their words, which in German leave 179 px at
+   * 640; from md there is room to spare, also beside the tabs from lg
+   * (tests/e2e/headerFit.spec.ts).
+   */
+  .wordmark-header {
+    font-size: clamp(17.5px, calc((100vw - 228px) / 5.35), 31px);
+  }
+  @media (min-width: 640px) {
+    .wordmark-header {
+      font-size: 32px;
+      /* Clear of the tagline under it: the p's tail reaches below the line. */
+      margin-bottom: 0.06em;
+    }
+  }
+  @media (min-width: 768px) {
+    .wordmark-header {
+      font-size: 36px;
+    }
+  }
   /* Category label style: uppercase, spaced, primary color */
   .label-category {
     @apply text-xs font-semibold uppercase tracking-widest text-sk-primary;
@@ -247,6 +310,15 @@
      with the toolbars hidden, so a 92vh dialog ran off the visible screen. */
   --dialog-top: calc(50% + (var(--safe-top) - var(--safe-bottom)) / 2);
   --dialog-max-h: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 3rem);
+  /* Where a notification's bottom edge sits: 12px above the phone's floating
+     tab bar (which is 60px tall, 12px above the home indicator's strip), and
+     near the bottom edge from lg, where there is no tab bar. */
+  --toast-bottom: calc(var(--safe-bottom) + 84px);
+}
+@media (min-width: 1024px) {
+  :root {
+    --toast-bottom: calc(var(--safe-bottom) + 24px);
+  }
 }
 
 /*
@@ -387,6 +459,179 @@
 .tab-bar-fade {
   height: calc(env(safe-area-inset-bottom, 0px) + 84px);
   background: linear-gradient(to top, oklch(var(--background) / 0.85) 0%, oklch(var(--background) / 0.35) 55%, transparent);
+}
+
+/*
+ * ── Notifications ───────────────────────────────────────────────────────────
+ *
+ * Sonner times, stacks, swipes and announces them; everything they look like
+ * is here (AppToaster passes `unstyled`). One dark capsule, centred at the
+ * bottom, above the tab bar on a phone. They used to be sonner's white cards
+ * in the top right corner, which on a phone is exactly where a dialog keeps
+ * its ✕, with no visible way to close them and a spinner that stood still
+ * under "Reduce motion".
+ *
+ * Specificity: sonner's own rules are attribute selectors, and on a phone
+ * (max-width 600px) they make the list and each toast full width. These win
+ * by one class, whatever order the two stylesheets load in.
+ */
+[data-sonner-toaster].app-toaster {
+  font-family: inherit;
+}
+@media (max-width: 600px) {
+  /* Sonner gives the list width: 100% and a left offset, and then narrows
+     each toast by twice the offset to make up for it; a centred capsule
+     needs the list to stop at the right offset instead. */
+  [data-sonner-toaster].app-toaster {
+    width: auto;
+  }
+}
+[data-sonner-toaster] [data-sonner-toast].app-toast {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 16px;
+  /* Round at one line, a soft rectangle when the text wraps. */
+  border-radius: 26px;
+  color: rgb(var(--toast-text));
+  font-size: 15px;
+  line-height: 1.35;
+}
+[data-sonner-toaster] [data-sonner-toast].app-toast[data-type='loading'] {
+  padding-right: 20px;
+}
+.glass-toast {
+  --glass-surface: var(--toast-surface);
+  --glass-alpha: var(--toast-alpha);
+  /* More blur than the bars: text lies on top, and whatever is behind must
+     turn to colour, not stay legible through it. */
+  --glass-blur: blur(24px) saturate(170%);
+  --glass-edge: 255 255 255;
+  --glass-edge-alpha: 0.12;
+  --glass-shadow: 0 0 0;
+  --glass-shadow-alpha: 0.34;
+  --glass-rim: 0.14;
+  --glass-sheen: 0.08;
+  --glass-shade: 0.18;
+}
+.app-toast [data-icon] {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+.app-toast-icon {
+  width: 22px;
+  height: 22px;
+  color: rgb(var(--toast-text) / 0.8);
+}
+.app-toast-icon[data-tone='success'] {
+  color: rgb(var(--toast-accent));
+}
+.app-toast-icon[data-tone='error'] {
+  color: rgb(var(--toast-error));
+}
+.app-toast-icon[data-tone='warning'] {
+  color: rgb(var(--toast-warning));
+}
+.app-toast [data-content] {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+  padding-block: 8px;
+}
+.app-toast [data-title] {
+  font-weight: 500;
+}
+.app-toast [data-description] {
+  font-size: 13px;
+  color: rgb(var(--toast-text) / 0.86);
+}
+.app-toast [data-button] {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 700;
+  color: rgb(var(--toast-accent));
+  background: rgb(var(--toast-accent) / 0.14);
+}
+.app-toast [data-cancel] {
+  color: rgb(var(--toast-text));
+  background: rgb(var(--toast-text) / 0.1);
+}
+/* On a phone a toast with a button puts the button under the text, as
+   Material's snackbar does on a narrow screen: side by side, the text was
+   left a third of the capsule and ran to four lines. */
+@media (max-width: 600px) {
+  [data-sonner-toaster] [data-sonner-toast].app-toast:has([data-button]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    padding-bottom: 6px;
+  }
+  .app-toast:has([data-button]) [data-icon] {
+    grid-area: 1 / 1;
+    align-self: start;
+    margin-top: 9px;
+  }
+  .app-toast:has([data-button]) [data-content] {
+    grid-area: 1 / 2;
+    padding-bottom: 0;
+  }
+  .app-toast:has([data-button]) [data-close-button] {
+    grid-area: 1 / 3;
+    align-self: start;
+  }
+  .app-toast:has([data-button]) [data-button] {
+    grid-area: 2 / 2;
+    justify-self: start;
+    margin-left: -14px;
+    background: transparent;
+  }
+}
+/* Sonner puts ✕ first; it belongs at the end of the row. */
+.app-toast [data-close-button] {
+  order: 10;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  color: rgb(var(--toast-text) / 0.7);
+}
+@media (hover: hover) {
+  .app-toast [data-close-button]:hover {
+    color: rgb(var(--toast-text));
+    background: rgb(var(--toast-text) / 0.1);
+  }
+}
+/* It keeps turning under "Reduce motion", as iOS's own indicator does: it is
+   the only sign that something is still happening, and it does not travel. */
+.app-toast-spinner {
+  width: 22px;
+  height: 22px;
+  stroke: rgb(var(--toast-text));
+  animation: app-toast-spin 0.9s linear infinite;
+}
+@keyframes app-toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /*
@@ -907,5 +1152,29 @@ button[data-released] {
     animation: none;
     opacity: 1;
     transform: translateY(-62%) rotate(-8deg);
+  }
+}
+
+/* The tile in a recipe's photos while a drawing of the dish is made
+   (RecipeGallery). The line draws itself, pauses, and starts again. */
+.drawing-tile {
+  background-color: rgb(var(--sk-primary) / 0.06);
+  animation: drawing-tile-tint 2.4s ease-in-out infinite;
+}
+.drawing-tile-line {
+  stroke-dasharray: 100;
+  animation: drawing-tile-line 2.4s ease-in-out infinite;
+}
+@keyframes drawing-tile-line {
+  0% { stroke-dashoffset: 100; }
+  60%, 85% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -100; }
+}
+@keyframes drawing-tile-tint {
+  50% { background-color: rgb(var(--sk-primary) / 0.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawing-tile-line {
+    animation: none;
   }
 }

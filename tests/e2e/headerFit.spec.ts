@@ -58,7 +58,7 @@ async function open(page: Page, width: number, { email, full = false }: { email?
   if (full) await fillVaultAndInbox(page);
   await page.goto('/');
   await expect(page.getByText('Classic Margherita Pizza').first()).toBeVisible();
-  // Newsreader is what the name is measured in; a fallback serif is narrower.
+  // Dancing Script is what the name is measured in; a fallback serif differs.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
@@ -105,10 +105,30 @@ async function expectHeaderFits(page: Page, tabs: RegExp[] = []) {
   }
 }
 
+/**
+ * The name is shown in full, with a few pixels to spare: browsers draw the
+ * script a fraction wider or narrower (CI's Chromium cut it at 360 px where
+ * this container's did not, with under 1 px left), so "just fits" here is
+ * not enough.
+ */
 async function expectNameInFull(page: Page) {
   const name = page.locator('header h1');
   await expect(name).toHaveText('Speisekammer');
   expect(await name.evaluate((h) => h.scrollWidth <= h.clientWidth), 'the name is cut short').toBe(true);
+  const spare = await name.evaluate((h) => {
+    // From lg the branding takes the width it needs (lg:min-w-max), so the
+    // name cannot be cut there and there is no room to measure.
+    if (window.innerWidth >= 1024) return Infinity;
+    // The branding row: the jar, a gap, then the column holding the name.
+    const row = h.parentElement!.parentElement!;
+    const jar = row.firstElementChild!.getBoundingClientRect().width;
+    const room = row.getBoundingClientRect().width - jar - parseFloat(getComputedStyle(row).columnGap);
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    const cs = getComputedStyle(h);
+    return room - range.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  });
+  expect(spare, 'the name has too little room to spare').toBeGreaterThanOrEqual(3);
 }
 
 for (const who of WHO) {
@@ -126,11 +146,35 @@ test('at 360 px the header fits on the admin dashboard too', async ({ page }) =>
   await expectHeaderFits(page);
 });
 
-test('at 320 px (Display Zoom) the name is cut short, not the page', async ({ page }) => {
+// The name grows and shrinks with the room the row leaves (.wordmark-header
+// in index.css), down to 18 px, which still fits it at 320 px (Display Zoom).
+// Narrower than that it would be cut short, never the page.
+test('at 320 px (Display Zoom) the name still fits, and so does the page', async ({ page }) => {
   await open(page, 320);
   await expectHeaderFits(page);
-  await expect(page.locator('header h1')).toBeVisible();
+  await expectNameInFull(page);
 });
+
+for (const locale of ['en-US', 'de-DE']) {
+  test(`from 320 to 1440 px the name is never cut short, in ${locale}`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await open(page, 320);
+    // 640 is where Suggest and Add get their words, which are longer in German.
+    for (const width of [320, 340, 360, 375, 390, 430, 640, 700, 768, 1024, 1280, 1440]) {
+      await test.step(`${width} px`, async () => {
+        await page.setViewportSize({ width, height: 780 });
+        // The controls are found by their English names; in German the page
+        // must still not scroll sideways.
+        if (locale === 'en-US') await expectHeaderFits(page);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(0);
+        await expectNameInFull(page);
+      });
+    }
+    await context.close();
+  });
+}
 
 test('from 640 px the buttons line up with the right margin', async ({ page }) => {
   await open(page, 768);
@@ -193,8 +237,12 @@ test('on a phone, Add recipe carries a word and the name is set large', async ({
   // Suggest stays an icon here: round, no label.
   const s = (await suggest.boundingBox())!;
   expect(Math.abs(s.width - s.height)).toBeLessThan(1);
+  // The script wordmark fills the room up to the buttons: 31 px at 390.
   const size = await page.locator('header h1').evaluate((h) => parseFloat(getComputedStyle(h).fontSize));
-  expect(size).toBeGreaterThanOrEqual(22);
+  expect(size).toBeGreaterThanOrEqual(30);
+  const family = await page.locator('header h1').evaluate((h) => getComputedStyle(h).fontFamily);
+  expect(family).toContain('Dancing Script');
+  expect(await page.evaluate(() => document.fonts.check('700 31px "Dancing Script"')), 'the script is loaded, not a fallback').toBe(true);
   await expectHeaderFits(page);
   await expectNameInFull(page);
 });

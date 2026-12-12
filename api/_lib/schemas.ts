@@ -172,10 +172,15 @@ export const tagResultSchema = z.object({
     question_de: z.string().default(''),
   })).default([]),
   dish_look: z.string().default(''),
+  sketch_ingredients: z.array(z.string()).default([]),
 });
 
 /** How long the description of a dish's look may be (migration 0084); a longer one is dropped, not cut. */
 export const MAX_DISH_LOOK = 400;
+
+/** How many raw ingredients are drawn beside a dish, and how long each may be (migration 0091). */
+export const MAX_SKETCH_INGREDIENTS = 3;
+export const MAX_SKETCH_INGREDIENT = 60;
 
 /** How many questions are kept per recipe, and how long each part may be (migration 0083). */
 export const MAX_ASK_QUESTIONS = 3;
@@ -289,9 +294,18 @@ export const shareSchema = z.discriminatedUnion('action', [
     recipeId: z.string().uuid(),
     recipientEmail: z.string().email(),
   }),
+  // A whole collection (migration 0089).
+  z.object({
+    action: z.literal('send-collection'),
+    collectionId: z.string().uuid(),
+    recipientEmail: z.string().email(),
+  }),
   z.object({
     action: z.literal('accept'),
     shareId: z.string().uuid(),
+    // The app's language, for the name of a collection that arrives beside
+    // one of the same name: "(von Anna)" or "(from Anna)".
+    language: z.enum(['en', 'de', 'fr', 'es']).optional().default('en'),
   }),
   z.object({
     action: z.literal('reject'),

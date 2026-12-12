@@ -83,6 +83,8 @@ const common: Record<string, string> = {
   'Email': 'E-Mail',
   'Password': 'Passwort',
   'Language': 'Sprache',
+  'Notifications': 'Mitteilungen',
+  'Close notification': 'Mitteilung schließen',
 
   // Meal types (stored in English, shown translated)
   'Breakfast': 'Frühstück',

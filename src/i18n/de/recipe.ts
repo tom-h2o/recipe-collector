@@ -16,8 +16,9 @@ const recipe: Record<string, string> = {
   'Regenerate tags': 'Tags neu erstellen',
   'Create a drawing': 'Zeichnung erstellen',
   'Draw again': 'Neu zeichnen',
-  'Creating a drawing of the dish…': 'Zeichnung des Gerichts wird erstellt…',
-  'Drawing created. It is with the photos, where you can make it the cover.': 'Zeichnung erstellt. Du findest sie bei den Fotos und kannst sie dort zum Titelbild machen.',
+  'Drawing…': 'Zeichnet…',
+  'Drawing the dish…': 'Zeichnung entsteht…',
+  'The drawing for “{title}” is ready.': 'Die Zeichnung für „{title}“ ist fertig.',
   'Regenerate nutrition': 'Nährwerte neu berechnen',
   'Delete {language} translation': 'Übersetzung auf {language} löschen',
   'Delete recipe': 'Rezept löschen',
@@ -242,6 +243,15 @@ const recipe: Record<string, string> = {
   // ── Sending a recipe, and the inbox ────────────────────────────────────────
   'Send recipe': 'Rezept senden',
   'Recipient email': 'E-Mail der Empfängerin oder des Empfängers',
+  'Send to': 'Senden an',
+  'To {email}': 'An {email}',
+  'Rename': 'Umbenennen',
+  'Stop suggesting': 'Nicht mehr vorschlagen',
+  '{name} is no longer suggested.': '{name} wird nicht mehr vorgeschlagen.',
+  'Your name for {email}': 'Dein Name für {email}',
+  'Only you see this name. Leave it empty for the name from their account.':
+    'Nur du siehst diesen Namen. Ohne ihn steht hier der Name, den die Person selbst angegeben hat.',
+  'Or another email address': 'Oder eine andere E-Mail-Adresse',
   'The recipient will see this recipe in their inbox and can choose to add it to their recipes.':
     'Das Rezept erscheint in der Inbox der Person, die es dann zu ihren Rezepten hinzufügen kann.',
   'Failed to send recipe.': 'Das Rezept konnte nicht gesendet werden.',
@@ -252,8 +262,8 @@ const recipe: Record<string, string> = {
   'Failed to accept recipe. Check your connection.': 'Das Rezept konnte nicht übernommen werden. Prüfe deine Verbindung.',
   'Failed to reject recipe.': 'Das Rezept konnte nicht abgelehnt werden.',
   'Your inbox is empty': 'Deine Inbox ist leer',
-  'Recipes people send you, and requests to connect accounts, appear here.':
-    'Hier erscheinen Rezepte, die dir jemand sendet, und Anfragen, Konten zu verknüpfen.',
+  'Recipes and collections people send you, and requests to connect accounts, appear here.':
+    'Hier erscheinen Rezepte und Sammlungen, die dir jemand sendet, und Anfragen, Konten zu verknüpfen.',
   'Recipe Inbox': 'Rezept-Inbox',
   'Connection request': 'Verknüpfungsanfrage',
   '<b>{email}</b> wants to connect. You would each be able to browse the other’s recipes and save copies — your whole collection, not selected recipes. Neither of you can edit the other’s.':
@@ -261,6 +271,21 @@ const recipe: Record<string, string> = {
   'Connect': 'Verknüpfen',
   'From <b>{email}</b>': 'Von <b>{email}</b>',
   'Add to my recipes': 'Zu meinen Rezepten',
+
+  // ── Sending a collection, and accepting one (migration 0089) ───────────────
+  'Send collection': 'Sammlung senden',
+  'The recipient will see this collection in their inbox and can add it to their own, with copies of your recipes in it. Recipes from connected accounts stay behind.':
+    'Die Sammlung erscheint in der Inbox der Person. Nimmt sie sie an, bekommt sie die Sammlung mit Kopien deiner Rezepte darin. Rezepte aus verknüpften Konten bleiben hier.',
+  '"{name}" sent to {email}!': '„{name}“ an {email} gesendet!',
+  'Failed to send the collection.': 'Die Sammlung konnte nicht gesendet werden.',
+  'Failed to send the collection. Check your connection.': 'Die Sammlung konnte nicht gesendet werden. Prüfe deine Verbindung.',
+  'Failed to accept the collection.': 'Die Sammlung konnte nicht übernommen werden.',
+  'Failed to accept the collection. Check your connection.': 'Die Sammlung konnte nicht übernommen werden. Prüfe deine Verbindung.',
+  'Add to my collections': 'Zu meinen Sammlungen',
+  '"{name}" is now one of your collections.': '„{name}“ ist jetzt eine deiner Sammlungen.',
+  '{n} new recipe': '{n} neues Rezept',
+  '{n} new recipes': '{n} neue Rezepte',
+  '{n} you had already': '{n} hattest du schon',
 
   // ── Ask about this recipe (AskRecipeSheet) ─────────────────────────────────
   'Ask about this recipe': 'Frag zu diesem Rezept',

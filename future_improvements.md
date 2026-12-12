@@ -307,10 +307,11 @@ when it fits.*
   empty, and the shelf already reaches each one with one tap. Worth it once
   people keep many collections, or once a collection can be shared (below),
   which needs a place for the ones others shared.
-- **Sharing a collection**: send a whole collection the way a recipe is sent
-  today (`api/share.ts`), or a read-only link like a recipe's public link
-  (`public_share_token`). To decide first: is what the other person gets a
-  copy, or does it stay in step with the original?
+- ✅ **Sharing a collection** (migration 0089, 2026-12-12): sent by email
+  like a recipe, from the open collection's head; the recipient gets a copy
+  (a collection of their own with copies of the sender's recipes), not one
+  that stays in step. Still open: a read-only public link for a collection,
+  like a recipe's `public_share_token`, and sending to several people at once.
 - **Choosing several recipes at once**: select in the list, then "Add to a
   collection" for all of them. Only worth it with many recipes to sort.
 

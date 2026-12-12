@@ -63,7 +63,7 @@ export function SearchWordsBackfill() {
         {t('Search words and questions for existing recipes')}
       </h3>
       <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl">
-        {t('New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and a sentence on how the dish looks, for a drawn picture later. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.')}
+        {t('New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and, for its drawing, a sentence on how the dish looks and what to draw beside it. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.')}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {running ? (

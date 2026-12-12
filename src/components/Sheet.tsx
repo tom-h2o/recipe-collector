@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { X } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
@@ -20,6 +20,12 @@ interface Props {
   children: ReactNode;
   /** What takes focus on opening; the first control otherwise. */
   initialFocus?: RefObject<HTMLElement | null>;
+  /**
+   * Opened on top of another dialog (the open recipe). A nested dialog gets
+   * no backdrop unless asked: without one the sheet floats on an undimmed
+   * recipe, and a click beside it lands on nothing.
+   */
+  nested?: boolean;
   className?: string;
 }
 
@@ -40,7 +46,7 @@ interface Props {
  * anywhere on its content once that is scrolled to the top
  * (`useContentSwipeToClose`), as a sheet in iOS itself does.
  */
-export function Sheet({ open, onClose, title, hideTitle, description, children, initialFocus, className }: Props) {
+export function Sheet({ open, onClose, title, hideTitle, description, children, initialFocus, nested, className }: Props) {
   const t = useT();
   const swipe = useSwipeToClose(onClose, isPhoneWidth);
   // The content can be pulled down too, once it is scrolled to its top.
@@ -49,6 +55,11 @@ export function Sheet({ open, onClose, title, hideTitle, description, children, 
   const keyboard = useKeyboardInset(open);
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      {nested && (
+        <DialogPortal>
+          <DialogOverlay forceRender className="bg-black/40" />
+        </DialogPortal>
+      )}
       <DialogContent
         showCloseButton={false}
         initialFocus={initialFocus}

@@ -317,7 +317,7 @@ export function AuthGate({ children }: Props) {
           <div className="text-center space-y-2 mb-10">
             <div className="flex items-center justify-center gap-3 mb-1">
               <SpeisekammerLogo size={44} />
-              <h1 className="font-serif text-3xl sm:text-4xl font-normal text-sk-primary dark:text-primary tracking-tight">
+              <h1 className="wordmark text-4xl sm:text-5xl text-sk-primary dark:text-primary">
                 Speisekammer
               </h1>
             </div>

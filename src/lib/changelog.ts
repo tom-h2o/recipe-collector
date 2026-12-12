@@ -32,6 +32,53 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-23',
+    date: '2026-12-12',
+    title: msg('Drawings with their ingredients'),
+    items: [
+      msg('A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.'),
+      msg('Drawings made before stay as they are. ⋯ → Draw again makes a new one with them.'),
+    ],
+  },
+  {
+    id: '2027-01-22',
+    date: '2026-12-12',
+    title: msg('Send to people you know'),
+    items: [
+      msg('Sending a recipe or a collection now starts with the people you have shared with before, by name. Tap one and send, no address to type.'),
+      msg('Someone appears there once they have accepted something from you, or you from them.'),
+      msg('Give a person a name of your own, or stop suggesting them, right in the send window.'),
+    ],
+  },
+  {
+    id: '2027-01-21',
+    date: '2026-12-12',
+    title: msg('Notices at the bottom'),
+    items: [
+      msg('Notices now appear at the bottom of the screen, above the tab bar, instead of over the top corner, where they could hide a close button.'),
+      msg('Only one shows at a time. Tap its ✕ or swipe it down to dismiss it sooner.'),
+      msg('Creating a drawing now shows in the recipe’s photos while it is being made. If you close the recipe first, a notice tells you when it is ready.'),
+    ],
+  },
+  {
+    id: '2027-01-20',
+    date: '2026-12-12',
+    title: msg('Send a whole collection'),
+    items: [
+      msg('Open a collection and tap the paper plane to send it to someone by email, like a single recipe.'),
+      msg('It arrives in their inbox with its cover. Accepting it gives them the collection with copies of your recipes in it; recipes they already have are not copied twice.'),
+      msg('Cards in the inbox now have their buttons underneath, so nothing runs off a narrow screen.'),
+    ],
+  },
+  {
+    id: '2027-01-19',
+    date: '2026-12-12',
+    title: msg('Speisekammer in handwriting'),
+    items: [
+      msg('The name at the top is now written in a flowing script, like a label on a preserving jar, and set larger on the phone.'),
+    ],
+  },
+  {
     id: '2027-01-18',
     date: '2026-12-11',
     title: msg('Collections with covers'),

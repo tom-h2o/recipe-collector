@@ -184,7 +184,7 @@ function AboutContent() {
         </div>
         </div>
 
-        <h2 className="mt-3 font-serif text-3xl tracking-tight text-sk-primary dark:text-primary">{APP_NAME}</h2>
+        <h2 className="wordmark mt-3 text-4xl text-sk-primary dark:text-primary">{APP_NAME}</h2>
         <p className="mt-1 font-serif italic text-base text-sk-on-surface-variant dark:text-muted-foreground">{t(APP_TAGLINE)}</p>
         <p className="mt-3 inline-flex items-center rounded-full border border-sk-primary/30 dark:border-primary/30 px-3 py-1 text-[11px] font-sans font-semibold uppercase tracking-[0.2em] text-sk-primary dark:text-primary">
           {t('Est. {year}', { year: ESTABLISHED })}

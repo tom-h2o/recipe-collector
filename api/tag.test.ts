@@ -150,7 +150,7 @@ describe('/api/tag', () => {
 
     expect(res.statusCode).toBe(200);
     expect(update).toHaveBeenCalledTimes(2);
-    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1], ask_questions: [], dish_look: '' });
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Breakfast'], embedding: [0.1], ask_questions: [], dish_look: '', sketch_ingredients: [] });
   });
 
   // Migration 0083: the same call writes questions for "Ask about this recipe".
@@ -200,7 +200,7 @@ describe('/api/tag', () => {
     await handler(REQUEST, res);
 
     expect(res.statusCode).toBe(200);
-    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza', dish_look: '' });
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza', dish_look: '', sketch_ingredients: [] });
   });
 
   it('keeps at most 60 search words', async () => {
@@ -225,6 +225,7 @@ describe('/api/tag', () => {
       search_keywords: 'eier eggs',
       ask_questions: [{ en: { label: 'No pizza stone?', question: 'Can I bake this on a tray instead of a stone?' }, de: { label: 'Kein Pizzastein?', question: 'Kann ich das auf einem Blech statt auf einem Stein backen?' } }],
       dish_look: 'Soft yellow scrambled eggs on a plate.',
+      sketch_ingredients: [],
     }]);
     expect(rateLimit.checkRateLimit).not.toHaveBeenCalled();
     expect(generateJson.mock.calls[0][3]).toMatchObject({ endpoint: 'search-words' });
@@ -239,7 +240,7 @@ describe('/api/tag', () => {
       userId: 'admin',
     } as unknown as Parameters<typeof enrich.addSearchWordsAndQuestions>[0];
 
-    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: 'eier eggs', ask_questions: null, dish_look: 'Scrambled eggs.' })).toBe(false);
+    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Rührei', ingredients: ['Eier'], search_keywords: 'eier eggs', ask_questions: null, dish_look: 'Scrambled eggs.', sketch_ingredients: [] })).toBe(false);
     // An empty list, so the recipe is not read again on the next run.
     expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ ask_questions: [] }]);
   });
@@ -265,6 +266,54 @@ describe('/api/tag', () => {
     const res = createResponse();
     await handler(REQUEST, res);
     expect(res.statusCode).toBe(200);
-    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza', ask_questions: [] });
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Italian'], embedding: [0.1], search_keywords: 'pizza', ask_questions: [], sketch_ingredients: [] });
+  });
+
+  // Migration 0091: and what to draw beside the dish.
+  it('stores the ingredients to draw beside the dish, cleaned and at most three', async () => {
+    const { handler, update } = await loadHandler({
+      tags: ['Baking'], search_words: [], ask_questions: [], dish_look: 'Spiral cookies.',
+      sketch_ingredients: ['  two cinnamon\n sticks. ', 'Two cinnamon sticks', '', 'x'.repeat(61), 'a star anise', 'a vanilla pod', 'half a lemon'],
+    });
+    await handler(REQUEST, createResponse());
+    expect((update.mock.calls[0] as unknown[])[0]).toMatchObject({ sketch_ingredients: ['two cinnamon sticks', 'a star anise', 'a vanilla pod'] });
+  });
+
+  it('stores an empty list when nothing fits, so the backfill does not ask again', async () => {
+    const { handler, update } = await loadHandler({ tags: ['Baking'], search_words: [], ask_questions: [], dish_look: 'A loaf of bread.' });
+    await handler(REQUEST, createResponse());
+    expect((update.mock.calls[0] as unknown[])[0]).toMatchObject({ dish_look: 'A loaf of bread.', sketch_ingredients: [] });
+  });
+
+  it('stores everything else until migration 0091 has run', async () => {
+    const { handler, update } = await loadHandler(
+      { tags: ['Dessert'], search_words: ['mousse'], ask_questions: [], dish_look: 'A glass of chocolate mousse.', sketch_ingredients: ['a broken bar of dark chocolate'] },
+      [{ code: 'PGRST204', message: "Could not find the 'sketch_ingredients' column of 'recipes' in the schema cache" }],
+    );
+    const res = createResponse();
+    await handler(REQUEST, res);
+    expect(res.statusCode).toBe(200);
+    expect((update.mock.calls[1] as unknown[])[0]).toEqual({ tags: ['Dessert'], embedding: [0.1], search_keywords: 'mousse', ask_questions: [], dish_look: 'A glass of chocolate mousse.' });
+  });
+
+  it('adds only what to draw beside the dish to a recipe that has everything else', async () => {
+    const { enrich, update } = await loadHandler({ tags: ['Dessert'], search_words: ['mousse'], ask_questions: [], dish_look: 'A glass of mousse.', sketch_ingredients: ['a broken bar of dark chocolate'] });
+    const ctx = {
+      supabase: { from: () => ({ update }) },
+      client: {},
+      settings: { gemini_model: 'gemini-test', temperature_unit: 'C' },
+      userId: 'admin',
+    } as unknown as Parameters<typeof enrich.addSearchWordsAndQuestions>[0];
+
+    expect(await enrich.addSearchWordsAndQuestions(ctx, { id: 'r1', title: 'Mousse', ingredients: ['Schokolade'], search_keywords: 'mousse', ask_questions: [], dish_look: 'A glass of mousse with cream.', sketch_ingredients: null })).toBe(true);
+    // The look it already has is kept.
+    expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ sketch_ingredients: ['a broken bar of dark chocolate'] }]);
+  });
+
+  it('asks the model again rather than serving an answer cached before 0091', async () => {
+    const { handler } = await loadHandler({ tags: ['Breakfast'], search_words: [] });
+    const cache = await import('./_lib/cache.js');
+    await handler(REQUEST, createResponse());
+    expect(vi.mocked(cache.makeCacheKey).mock.calls[0][0]).toBe('tag-v4');
   });
 });
