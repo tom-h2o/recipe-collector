@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-21',
+    date: '2026-12-12',
+    title: msg('Notices at the bottom'),
+    items: [
+      msg('Notices now appear at the bottom of the screen, above the tab bar, instead of over the top corner, where they could hide a close button.'),
+      msg('Only one shows at a time. Tap its ✕ or swipe it down to dismiss it sooner.'),
+      msg('Creating a drawing now shows in the recipe’s photos while it is being made. If you close the recipe first, a notice tells you when it is ready.'),
+    ],
+  },
+  {
     id: '2027-01-20',
     date: '2026-12-12',
     title: msg('Send a whole collection'),

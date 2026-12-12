@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Notices at the bottom': 'Meldungen unten',
+  'Notices now appear at the bottom of the screen, above the tab bar, instead of over the top corner, where they could hide a close button.':
+    'Meldungen erscheinen jetzt unten über der Leiste statt oben in der Ecke, wo sie einen Schließen-Knopf verdecken konnten.',
+  'Only one shows at a time. Tap its ✕ or swipe it down to dismiss it sooner.':
+    'Es ist immer nur eine zu sehen. Mit dem ✕ oder einem Wisch nach unten verschwindet sie sofort.',
+  'Creating a drawing now shows in the recipe’s photos while it is being made. If you close the recipe first, a notice tells you when it is ready.':
+    'Während eine Zeichnung entsteht, siehst du das jetzt bei den Fotos des Rezepts. Schließt du das Rezept vorher, sagt dir eine Meldung, wenn sie fertig ist.',
   'Send a whole collection': 'Ganze Sammlungen senden',
   'Open a collection and tap the paper plane to send it to someone by email, like a single recipe.':
     'Öffne eine Sammlung und tippe auf den Papierflieger, um sie per E-Mail an jemanden zu senden, wie ein einzelnes Rezept.',

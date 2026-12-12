@@ -126,7 +126,9 @@ test('the heading folds the shelf away, and it stays folded after a reload', asy
   const { shelf } = await open(page);
   const toggle = shelf.getByRole('button', { name: /^Collections/ });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const firstCardTop = async () => page.locator('.recipe-card').first().evaluate((el) => el.getBoundingClientRect().top);
+  // From the top of the page, not of the window: a scroll between the two
+  // measurements (a click scrolls its target into view) must not count.
+  const firstCardTop = async () => page.locator('.recipe-card').first().evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   const openTop = await firstCardTop();
 
   await toggle.click();

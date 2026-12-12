@@ -578,7 +578,9 @@ export default function App() {
             }}
             collectionInfo={summaryOf}
             onShowRecipe={(id) => {
-              const r = recipes.find((x) => x.id === id);
+              // Read when tapped, not when the drawing began: the recipe has
+              // its drawing by now, which a captured list would not show.
+              const r = useRecipeStore.getState().recipes.find((x) => x.id === id);
               if (r) openRecipe(r);
             }}
           />
