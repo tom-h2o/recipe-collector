@@ -64,4 +64,52 @@ describe('scaleAmount', () => {
   it('returns integer when result is whole', () => {
     expect(scaleAmount('0.5', 4)).toBe('2');
   });
+
+  // The cases below are written the way production recipes write them
+  // (2026-12-12): 75 of 738 amounts are fractions or use a decimal comma.
+  it('scales a slash fraction as one quantity and keeps it a fraction', () => {
+    expect(scaleAmount('1/2 TL', 2)).toBe('1 TL');
+    expect(scaleAmount('1/2 TL', 0.5)).toBe('¼ TL');
+    expect(scaleAmount('3/4 cup', 2)).toBe('1 ½ cup');
+    expect(scaleAmount('je 1/2 TL', 3)).toBe('je 1 ½ TL');
+  });
+
+  it('scales unicode fractions and mixed numbers', () => {
+    expect(scaleAmount('½ TL', 2)).toBe('1 TL');
+    expect(scaleAmount('½TL', 3)).toBe('1 ½TL');
+    expect(scaleAmount('1 ½ cups', 2)).toBe('3 cups');
+    expect(scaleAmount('1½ tbsp', 0.5)).toBe('¾ tbsp');
+    expect(scaleAmount('1 1/2 EL', 0.5)).toBe('¾ EL');
+    expect(scaleAmount('1¾ szklanki (220g)', 2)).toBe('3 ½ szklanki (440g)');
+    expect(scaleAmount('3/4 Bund', 0.5)).toBe('⅜ Bund');
+  });
+
+  it('keeps a decimal comma', () => {
+    expect(scaleAmount('1,5 kg', 2)).toBe('3 kg');
+    expect(scaleAmount('1,5 kg', 0.5)).toBe('0,75 kg');
+    expect(scaleAmount('2,5EL', 3)).toBe('7,5EL');
+  });
+
+  it('scales both ends of a range', () => {
+    expect(scaleAmount('2-3 Zehen', 2)).toBe('4-6 Zehen');
+    expect(scaleAmount('1–2 EL', 1.5)).toBe('1.5–3 EL');
+    expect(scaleAmount('380–420 ml', 0.5)).toBe('190–210 ml');
+  });
+
+  it('writes a fraction that is not a common one as a decimal', () => {
+    expect(scaleAmount('1/3 cup', 0.6)).toBe('0.2 cup');
+  });
+
+  it('leaves an amount without a number, or with a zero below the line, alone', () => {
+    expect(scaleAmount('eine Prise', 2)).toBe('eine Prise');
+    expect(scaleAmount('1/0', 2)).toBe('1/0');
+  });
+
+  it('writes common fractions when asked', () => {
+    expect(scaleAmount('1', 0.5, 'fractions')).toBe('½');
+    expect(scaleAmount('2 Eier', 0.5, 'fractions')).toBe('1 Eier');
+    expect(scaleAmount('300g', 0.5, 'fractions')).toBe('150g');
+    expect(scaleAmount('1', 0.4, 'fractions')).toBe('0.4');
+    expect(scaleAmount('1,5 kg', 0.5, 'fractions')).toBe('¾ kg');
+  });
 });
