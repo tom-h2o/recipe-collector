@@ -8,6 +8,7 @@ import { coverCheckResponseSchema } from './responseSchemas.js';
 import { coverCheckResultSchema } from './schemas.js';
 import { sniffImageType } from './imageBytes.js';
 import { captureException } from './sentry.js';
+import { recipePicture } from '../../shared/recipePicture.js';
 import { DEFAULT_SKETCH_STYLE, isSketchStyle, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt.js';
 import { onEvenPaper } from './evenPaper.js';
 import { isSketchModel } from '../../shared/sketchModels.js';
@@ -246,6 +247,32 @@ export async function keepCoverInGallery(
   if (insertError) throw insertError;
 }
 
+/**
+ * Recipes to paint again in `style` (the admin's "Paint again in this style"):
+ * the picture they are shown with is one the app made (recipePicture), in
+ * another style, none of the pictures the app made for them is in that style,
+ * and they have a description of the dish to paint from. The style is in a
+ * picture's file name, sketches/<recipe>-<style>-<hex>; a name without one
+ * counts as another style. A recipe shown with a photo of the dish is left
+ * alone. The new picture takes the old one's place on screen by itself.
+ */
+export async function restyleCandidates(supabase: SupabaseClient, style: string): Promise<{ id: string; title: string }[]> {
+  const inStyle = (url: unknown) => typeof url === 'string' && url.includes(`/sketches/`) && url.includes(`-${style}-`);
+  const { data, error } = await supabase.from('recipes').select('id, title, image_url, cover_shows_dish, sketch_url, dish_look').not('sketch_url', 'is', null).limit(1000);
+  if (error) throw error;
+  const others = (data ?? []).filter((r) => recipePicture(r)?.url === r.sketch_url && !inStyle(r.sketch_url) && String(r.dish_look ?? '').trim());
+  if (others.length === 0) return [];
+  const painted = new Set<unknown>();
+  // A hundred ids at a time keeps the request's address short.
+  for (let i = 0; i < others.length; i += 100) {
+    const { data: pictures, error: picturesError } = await supabase.from('recipe_images').select('recipe_id, url')
+      .eq('source', 'sketch').in('recipe_id', others.slice(i, i + 100).map((r) => r.id));
+    if (picturesError) throw picturesError;
+    for (const p of pictures ?? []) if (inStyle(p.url)) painted.add(p.recipe_id);
+  }
+  return others.filter((r) => !painted.has(r.id)).map((r) => ({ id: r.id as string, title: r.title as string }));
+}
+
 export type IllustrateOutcome =
   | 'drawn'
   | 'off'
@@ -292,8 +319,8 @@ async function storeDrawing(supabase: SupabaseClient, row: SketchRow, drawing: {
  * it runs after a save (in the background) and in the admin's batch, and a
  * failure there must not undo anything; the recipe keeps its picture.
  * `model` and `style` skip reading those settings. `force` is the person's
- * own "Create a drawing" / "Draw again": no cover check, an existing drawing
- * is replaced.
+ * own "Create a picture" / "New picture": no cover check, an existing drawing
+ * is replaced (and kept in the gallery).
  */
 export async function illustrateRecipe(
   supabase: SupabaseClient,

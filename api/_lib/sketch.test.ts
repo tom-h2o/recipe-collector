@@ -13,7 +13,7 @@ vi.mock('./supabase.js', async (importOriginal) => ({
 }));
 
 import { generateFromParts } from './gemini.js';
-import { illustrateRecipe, pictureFromAnswer, readSketchModel, readSketchStyle, SketchError } from './sketch';
+import { illustrateRecipe, pictureFromAnswer, readSketchModel, readSketchStyle, restyleCandidates, SketchError } from './sketch';
 import { settingFor, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
@@ -53,6 +53,12 @@ function fakeDatabase(tables: Record<string, Row[]>, { missingColumn }: { missin
     const chain = {
       select: (c?: string) => { columns = c ?? ''; return chain; },
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
+      not: (col: string, op: string, v: unknown) => {
+        if (op !== 'is' || v !== null) throw new Error(`fake: not.${op} is not supported`);
+        filters.push((r) => r[col] !== null && r[col] !== undefined);
+        return chain;
+      },
+      in: (col: string, values: unknown[]) => { filters.push((r) => values.includes(r[col])); return chain; },
       limit: (n: number) => { max = n; return chain; },
       order: (col: string, o?: { ascending?: boolean }) => { sort = { col, ascending: o?.ascending ?? true }; return chain; },
       update: (values: Row) => { update = values; return chain; },
@@ -117,6 +123,38 @@ describe('pictureFromAnswer', () => {
   it('says why there is no picture', () => {
     expect(() => pictureFromAnswer({ promptFeedback: { blockReason: 'SAFETY' } })).toThrow(SketchError);
     expect(() => pictureFromAnswer({ candidates: [{ finishReason: 'IMAGE_SAFETY', content: { parts: [] } }] })).toThrow(/IMAGE_SAFETY/);
+  });
+});
+
+// A picture's file name carries its style (sketches/<recipe>-<style>-<hex>).
+describe('restyleCandidates', () => {
+  const pic = (id: string, style: string) => OWN(`sketches/${id}-${style}-1a2b3c4d.png`);
+  const db = () => fakeDatabase({
+    recipes: [
+      // Shown with its drawing: no cover, or a handwritten card.
+      recipe({ id: 'a', title: 'A', sketch_url: pic('a', 'marker') }),
+      recipe({ id: 'b', title: 'B', sketch_url: pic('b', 'cezanne'), image_url: OWN('card.jpg'), cover_shows_dish: false }),
+      // Shown with a photo of the dish (or a cover nobody looked at): left alone.
+      recipe({ id: 'g', title: 'G', sketch_url: pic('g', 'marker'), image_url: OWN('dish.jpg'), cover_shows_dish: true }),
+      recipe({ id: 'h', title: 'H', sketch_url: pic('h', 'marker'), image_url: OWN('dish.jpg'), cover_shows_dish: null }),
+      // The drawing is the cover itself.
+      recipe({ id: 'i', title: 'I', sketch_url: pic('i', 'marker'), image_url: pic('i', 'marker'), cover_shows_dish: true }),
+      // Shows a marker drawing, but a painting is already among its photos.
+      recipe({ id: 'c', title: 'C', sketch_url: pic('c', 'marker') }),
+      recipe({ id: 'd', title: 'D', sketch_url: null }),
+      recipe({ id: 'e', title: 'E', sketch_url: pic('e', 'marker'), dish_look: '' }),
+      // Made before the style was in the name: its style is not known.
+      recipe({ id: 'f', title: 'F', sketch_url: OWN('sketches/f-1a2b3c4d.jpg') }),
+    ],
+    recipe_images: [
+      { recipe_id: 'c', url: pic('c', 'cezanne'), source: 'sketch' },
+      { recipe_id: 'a', url: OWN('sketches/a-cezanne-but-an-upload.jpg'), source: 'upload' },
+    ],
+  });
+
+  it('is every recipe shown with a picture in another style, none in the chosen one, and a description to paint from', async () => {
+    expect((await restyleCandidates(db().supabase, 'cezanne')).sort((x, y) => x.id.localeCompare(y.id))).toEqual([{ id: 'a', title: 'A' }, { id: 'f', title: 'F' }, { id: 'i', title: 'I' }]);
+    expect((await restyleCandidates(db().supabase, 'marker')).map((r) => r.id).sort()).toEqual(['b', 'f']);
   });
 });
 
