@@ -279,7 +279,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <SpeisekammerLogo size={32} />
-            <h2 className="font-serif text-2xl font-normal text-sk-primary dark:text-primary tracking-tight">
+            <h2 className="wordmark text-3xl text-sk-primary dark:text-primary">
               {APP_NAME}
             </h2>
           </div>

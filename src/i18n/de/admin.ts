@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Speisekammer in handwriting': 'Speisekammer in Schreibschrift',
+  'The name at the top is now written in a flowing script, like a label on a preserving jar, and set larger on the phone.':
+    'Der Name oben steht jetzt in geschwungener Schreibschrift, wie ein Etikett auf einem Einmachglas, und ist auf dem Handy größer.',
   'Collections with covers': 'Sammlungen mit Titelbild',
   'Your collections sit above the filters as cards, each with photos of its recipes, like albums.':
     'Deine Sammlungen stehen jetzt als Kacheln über den Filtern, jede mit Fotos ihrer Rezepte, wie Fotoalben.',

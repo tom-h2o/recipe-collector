@@ -6,6 +6,9 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/newsreader'
 import '@fontsource-variable/newsreader/wght-italic.css'
 import '@fontsource-variable/manrope'
+// The wordmark's script (.wordmark in index.css). It only ever writes
+// "Speisekammer", so the Latin subset in bold is the one file it needs.
+import '@fontsource/dancing-script/latin-700.css'
 import './index.css'
 import App from './App.tsx'
 import { initSentry, reactRootErrorHooks } from './lib/sentry'

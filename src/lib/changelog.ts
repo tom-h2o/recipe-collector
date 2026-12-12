@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-19',
+    date: '2026-12-12',
+    title: msg('Speisekammer in handwriting'),
+    items: [
+      msg('The name at the top is now written in a flowing script, like a label on a preserving jar, and set larger on the phone.'),
+    ],
+  },
+  {
     id: '2027-01-18',
     date: '2026-12-11',
     title: msg('Collections with covers'),

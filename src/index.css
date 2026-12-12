@@ -210,6 +210,52 @@
   .font-sans {
     font-family: 'Manrope Variable', Manrope, system-ui, sans-serif;
   }
+  /*
+   * The name as a wordmark, beside the jar: Dancing Script in bold, with a
+   * hairline of its own colour around each letter, which makes it a little
+   * heavier than the font's heaviest weight. Wherever the name is the title
+   * (header, sign-in, About), not where it is a word in a sentence.
+   *
+   * A script's swashes reach past the box of its letters, and the header's
+   * name is `truncate` (overflow hidden), which would clip the S and the
+   * tail of the p: the padding keeps them inside, and the negative margin
+   * above and below keeps the line where it was.
+   */
+  .wordmark {
+    font-family: 'Dancing Script', 'Newsreader Variable', Newsreader, Georgia, serif;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.25;
+    -webkit-text-stroke: 0.035em currentColor;
+    padding: 0.08em 0.12em 0.12em 0.04em;
+    margin-top: -0.08em;
+    margin-bottom: -0.12em;
+  }
+  /*
+   * The header's name. On a phone it grows into the room the row leaves
+   * beside the jar and the two buttons (the row's margins, the jar and the
+   * buttons take about 224 px; the name is about 5.2 times its size wide),
+   * from 18 px, which still fits it at 320 px (Display Zoom), up to 31 px;
+   * only a narrower screen would cut it short. From
+   * sm Suggest and Add carry their words, which in German leave 179 px at
+   * 640; from md there is room to spare, also beside the tabs from lg
+   * (tests/e2e/headerFit.spec.ts).
+   */
+  .wordmark-header {
+    font-size: clamp(18px, calc((100vw - 224px) / 5.3), 31px);
+  }
+  @media (min-width: 640px) {
+    .wordmark-header {
+      font-size: 32px;
+      /* Clear of the tagline under it: the p's tail reaches below the line. */
+      margin-bottom: 0.06em;
+    }
+  }
+  @media (min-width: 768px) {
+    .wordmark-header {
+      font-size: 36px;
+    }
+  }
   /* Category label style: uppercase, spaced, primary color */
   .label-category {
     @apply text-xs font-semibold uppercase tracking-widest text-sk-primary;
