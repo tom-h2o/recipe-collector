@@ -15,6 +15,9 @@ vi.mock('./supabase.js', async (importOriginal) => ({
 import { generateFromParts } from './gemini.js';
 import { illustrateRecipe, pictureFromAnswer, readSketchModel, readSketchStyle, SketchError } from './sketch';
 import { settingFor, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt';
+import jpeg from 'jpeg-js';
+import { PNG } from 'pngjs';
+import { rgbOf } from './evenPaper';
 
 const PROJECT = 'https://proj.supabase.co';
 const OWN = (path: string) => `${PROJECT}/storage/v1/object/public/recipe-images/${path}`;
@@ -29,6 +32,7 @@ type Row = Record<string, unknown>;
  */
 function fakeDatabase(tables: Record<string, Row[]>, { missingColumn }: { missingColumn?: string } = {}) {
   const uploads: string[] = [];
+  const uploaded: Uint8Array[] = [];
   const removedFiles: string[] = [];
   const logs: Row[] = [];
   const from = (table: string) => {
@@ -66,13 +70,13 @@ function fakeDatabase(tables: Record<string, Row[]>, { missingColumn }: { missin
     from,
     storage: {
       from: () => ({
-        upload: async (path: string) => { uploads.push(path); return { error: null }; },
+        upload: async (path: string, bytes: Uint8Array) => { uploads.push(path); uploaded.push(bytes); return { error: null }; },
         getPublicUrl: (path: string) => ({ data: { publicUrl: OWN(path) } }),
         remove: async (paths: string[]) => { removedFiles.push(...paths); return { error: null }; },
       }),
     },
   };
-  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, removedFiles, logs };
+  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, uploaded, removedFiles, logs };
 }
 
 function imageClient(answer: () => Promise<unknown>) {
@@ -261,6 +265,38 @@ describe('illustrateRecipe', () => {
     expect(prompt.startsWith('A very simple drawing, like a quick doodle on a kitchen notepad.')).toBe(true);
     expect(prompt).not.toContain('The dish stands on');
     expect(prompt).toContain('drawn the same way, as in a cookbook photo: a sprig of basil.');
+  });
+
+  // Each marker drawing came back on paper of another colour; it is stored on one.
+  it('stores a marker drawing on one paper colour, as a PNG, and a painting as it came', async () => {
+    const W = 64;
+    const H = 48;
+    const pixels = new Uint8Array(W * H * 4);
+    for (let i = 0; i < W * H; i++) pixels.set(i % W > 30 && i % W < 34 ? [40, 38, 36, 255] : [226 - Math.floor(i / W) / 4, 210, 182, 255], i * 4);
+    const beige = Buffer.from(jpeg.encode({ data: pixels, width: W, height: H }, 90).data).toString('base64');
+    const answer = () => Promise.resolve({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/jpeg', data: beige } }] } }] });
+
+    const marker = fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }], recipes: [recipe()], recipe_images: [] });
+    await illustrateRecipe(marker.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(answer).client });
+    expect(marker.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
+    const png = PNG.sync.read(Buffer.from(marker.uploaded[0]));
+    const paper = rgbOf(sketchStyleFor('marker').onPaper!.paper);
+    for (const [x, y] of [[0, 0], [63, 47], [10, 40]]) {
+      expect([...png.data.subarray((y * W + x) * 4, (y * W + x) * 4 + 3)], `${x},${y}`).toEqual([...paper]);
+    }
+    expect(marker.logs).toEqual([expect.objectContaining({ status: 'success', output: expect.stringMatching(/^image\/png, \d+ KB, on even paper$/) })]);
+
+    const painted = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
+    await illustrateRecipe(painted.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(answer).client });
+    expect(painted.uploads).toEqual([expect.stringMatching(/\.jpg$/)]);
+    expect(Buffer.from(painted.uploaded[0]).toString('base64')).toBe(beige);
+  });
+
+  it('keeps a marker drawing as it came when its paper cannot be evened out', async () => {
+    // The fixture's PNG is a signature and nothing else: unreadable.
+    const db = fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }], recipes: [recipe()], recipe_images: [] });
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(drawing).client })).toMatchObject({ outcome: 'drawn' });
+    expect(Buffer.from(db.uploaded[0]).toString('base64')).toBe(PNG_BASE64);
   });
 
   it('takes a style it is given without reading the setting', async () => {

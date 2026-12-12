@@ -8,7 +8,8 @@ import { coverCheckResponseSchema } from './responseSchemas.js';
 import { coverCheckResultSchema } from './schemas.js';
 import { sniffImageType } from './imageBytes.js';
 import { captureException } from './sentry.js';
-import { DEFAULT_SKETCH_STYLE, isSketchStyle, sketchPrompt } from '../../shared/sketchPrompt.js';
+import { DEFAULT_SKETCH_STYLE, isSketchStyle, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt.js';
+import { onEvenPaper } from './evenPaper.js';
 import { isSketchModel } from '../../shared/sketchModels.js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
 
@@ -91,6 +92,19 @@ export function pictureFromAnswer(answer: {
   throw new SketchError(`The image model answered without a picture${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
 }
 
+/**
+ * An ink-on-paper picture laid on the style's one paper colour, or null to
+ * keep it as it came: a picture it cannot read is still a picture.
+ */
+function evenPaperOrNull(picture: { bytes: Uint8Array; mimeType: string }, colours: { paper: string; ink: string }) {
+  try {
+    return onEvenPaper(picture, colours);
+  } catch (err) {
+    captureException(err);
+    return null;
+  }
+}
+
 function extensionFor(mimeType: string): string {
   if (mimeType === 'image/jpeg') return 'jpg';
   if (mimeType === 'image/webp') return 'webp';
@@ -107,7 +121,8 @@ export async function drawDish(
 ): Promise<{ url: string; path: string }> {
   // The setting (for a painted style) is picked by the recipe's id, so the
   // prompt Admin copies for a recipe is the prompt sent here.
-  const prompt = sketchPrompt(input.dishLook, input.ingredients, { style: input.style, recipeId: input.recipeId });
+  const style = sketchStyleFor(input.style);
+  const prompt = sketchPrompt(input.dishLook, input.ingredients, { style: style.id, recipeId: input.recipeId });
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
   const startedAt = Date.now();
   let attempts = 0;
@@ -124,8 +139,10 @@ export async function drawDish(
       { deadlineMs: DRAW_DEADLINE_MS, onAttempt: () => { attempts += 1; } },
     );
     modelVersion = value.modelVersion;
-    const picture = pictureFromAnswer(value);
-    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
+    const drawn = pictureFromAnswer(value);
+    const even = style.onPaper ? evenPaperOrNull(drawn, style.onPaper) : null;
+    const picture = even ?? drawn;
+    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB${even ? ', on even paper' : ''}`;
 
     const path = `sketches/${input.recipeId}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });

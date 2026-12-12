@@ -36,6 +36,12 @@ export interface SketchStyle {
   style: string;
   /** Where the dish stands; none for a style drawn on empty paper. */
   setting?: SketchSetting;
+  /**
+   * Ink on paper: the server lays every picture on exactly this paper with
+   * this ink (api/_lib/evenPaper.ts), since an image model gives each one a
+   * paper of its own. #RRGGBB.
+   */
+  onPaper?: { paper: string; ink: string };
   /** How the ingredients beside the dish are made: "…, smaller and <beside>: …". */
   beside: string;
   /** The prompt's last sentence. */
@@ -51,6 +57,8 @@ const MARKER: SketchStyle = {
 - Simple shapes, almost an icon, no shading, no hatching, no colour fills.
 - No text, no letters, no numbers, no labels or printing on packaging, no people, no hands, no table or background.
 - The dish centred, seen from slightly above, with plenty of empty paper around it. Landscape, 4:3.`,
+  // A light cream, and the app's own dark text colour (--sk-on-surface).
+  onPaper: { paper: '#F2EBDC', ink: '#1B1C1A' },
   beside: 'drawn the same way, as in a cookbook photo',
   last: 'Nothing else in the picture.',
 };
