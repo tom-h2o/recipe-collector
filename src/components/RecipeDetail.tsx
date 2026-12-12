@@ -72,6 +72,8 @@ interface Props {
   onCreateCollection?: (name: string) => Promise<void>;
   /** A collection's cover pictures and size, for the collections sheet. */
   collectionInfo?: (id: string) => CollectionSummary;
+  /** Opens a recipe again: the drawing finished after it was closed. */
+  onShowRecipe?: (id: string) => void;
 }
 
 /** One look for every row in the options menu, so they read as one list. */
@@ -92,7 +94,7 @@ function isLinkedRecipe(recipe: Recipe | null, userId?: string | null): boolean 
 /** The add-to-plan form's choice for a dish without a day yet. */
 const NO_DAY = 'no-day';
 
-export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection, collectionInfo }: Props) {
+export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection, collectionInfo, onShowRecipe }: Props) {
   const t = useT();
   // On a phone the recipe is a full page that closes when pulled down from its
   // top, like the app's sheets. handleClose is defined further down, after the
@@ -216,6 +218,12 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [notesValue, setNotesValue] = useState(recipe?.notes || '');
   const [isRegeneratingTags, setIsRegeneratingTags] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
+  // Whether this recipe is still open when a drawing comes back.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const drawingOn = useDrawingOn();
   const [isRegeneratingNutrition, setIsRegeneratingNutrition] = useState(false);
 
@@ -454,23 +462,36 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
    */
   async function handleDraw() {
     if (!recipe) return;
+    const drawn = recipe;
     setIsDrawing(true);
-    const progress = toast.loading(t('Creating a drawing of the dish…'));
+    // The drawing will appear among the photos, so the progress is shown
+    // there, as a tile, rather than announced in a corner: the sheet scrolls
+    // down to it.
+    requestAnimationFrame(() => {
+      document.getElementById('recipe-gallery')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
     try {
       const res = await apiFetch('/api/account?action=draw', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipeId: recipe.id }),
+        body: JSON.stringify({ recipeId: drawn.id }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? 'Request failed.');
-      onUpdateRecipe(recipe.id, { sketch_url: body.sketch_url, image_url: body.image_url });
-      void fetchImages();
-      toast.success(t('Drawing created. It is with the photos, where you can make it the cover.'), { id: progress });
+      onUpdateRecipe(drawn.id, { sketch_url: body.sketch_url, image_url: body.image_url });
+      if (mountedRef.current) {
+        // Still open: the tile becomes the drawing, which says it all.
+        void fetchImages();
+      } else {
+        // Closed in the meantime: the one case worth a notification.
+        toast.success(t('The drawing for “{title}” is ready.', { title: drawn.title }), {
+          action: onShowRecipe ? { label: t('Show'), onClick: () => onShowRecipe(drawn.id) } : undefined,
+        });
+      }
     } catch (err) {
-      toast.error(translateMessage(err instanceof Error ? err.message : 'Request failed.'), { id: progress });
+      toast.error(translateMessage(err instanceof Error ? err.message : 'Request failed.'));
     } finally {
-      setIsDrawing(false);
+      if (mountedRef.current) setIsDrawing(false);
     }
   }
 
@@ -752,7 +773,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                               className={MENU_ITEM}
                             >
                               {isDrawing ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <PenLine className="w-3.5 h-3.5 shrink-0" />}
-                              {recipe.sketch_url ? t('Draw again') : t('Create a drawing')}
+                              {isDrawing ? t('Drawing…') : recipe.sketch_url ? t('Draw again') : t('Create a drawing')}
                             </button>
                           )}
 
@@ -1079,6 +1100,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                   images={images}
                   coverUrl={recipe.image_url || null}
                   busy={galleryBusy}
+                  drawing={isDrawing}
                   readOnly={isLinked}
                   onAdd={addImages}
                   onDelete={deleteImage}

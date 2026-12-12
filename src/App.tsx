@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { recipePicture } from '../shared/recipePicture';
-import { Toaster, toast } from 'sonner';
+import { toast } from 'sonner';
+import { AppToaster } from '@/components/AppToaster';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 import { useRecipes } from '@/hooks/useRecipes';
@@ -404,15 +405,7 @@ export default function App() {
   return (
     <AuthGate>
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 font-sans print:p-0 print:bg-white text-zinc-900 dark:text-zinc-50">
-        <Toaster
-          richColors
-          position="top-right"
-          className="print:hidden"
-          // Sonner's own offsets (24px, 16px on a phone) start at the top of the
-          // screen, which on an iPhone is behind the clock.
-          offset={{ top: 'calc(var(--safe-top) + 24px)', right: 'calc(var(--safe-right) + 24px)' }}
-          mobileOffset={{ top: 'calc(var(--safe-top) + 16px)' }}
-        />
+        <AppToaster />
 
         <Layout
           activeView={activeView}
@@ -584,6 +577,10 @@ export default function App() {
               if (created) await addToCollection(created.id, selectedRecipe.id, recipePicture(selectedRecipe)?.url ?? null);
             }}
             collectionInfo={summaryOf}
+            onShowRecipe={(id) => {
+              const r = recipes.find((x) => x.id === id);
+              if (r) openRecipe(r);
+            }}
           />
           </ErrorBoundary>
         )}

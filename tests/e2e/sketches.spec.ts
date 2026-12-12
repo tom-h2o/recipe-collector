@@ -135,9 +135,11 @@ test('"Create a drawing" draws the dish, and the drawing becomes the picture of 
   });
   const { dialog, menu } = await openPizza(page);
   await menu.getByRole('button', { name: 'Create a drawing' }).click();
-  await expect(page.getByText('Drawing created. It is with the photos, where you can make it the cover.')).toBeVisible();
-  expect(sent).toEqual([{ recipeId: 'recipe-a' }]);
+  // The drawing shows where it lands, among the photos; no notification
+  // while the recipe is open.
   await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
+  expect(sent).toEqual([{ recipeId: 'recipe-a' }]);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await dialog.getByTitle('More options').click();
   await expect(menu.getByRole('button', { name: 'Draw again' })).toBeVisible();
 });

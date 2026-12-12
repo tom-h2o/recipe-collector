@@ -10,6 +10,8 @@ interface Props {
   images: RecipeImage[];
   coverUrl: string | null;
   busy?: boolean;
+  /** A drawing of the dish is being made: it will join the photos. */
+  drawing?: boolean;
   /** A connected account's recipe: the photos can be looked at, not changed. */
   readOnly?: boolean;
   onAdd: (files: File[]) => void;
@@ -26,7 +28,7 @@ interface Props {
  * A thumbnail only opens the photo; making it the cover and deleting it are
  * buttons in the full-size view (PhotoViewer), large enough for a thumb.
  */
-export function RecipeGallery({ images, coverUrl, busy, readOnly, onAdd, onDelete, onSetCover }: Props) {
+export function RecipeGallery({ images, coverUrl, busy, drawing, readOnly, onAdd, onDelete, onSetCover }: Props) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -71,7 +73,7 @@ export function RecipeGallery({ images, coverUrl, busy, readOnly, onAdd, onDelet
         )}
       </div>
 
-      {images.length === 0 ? (
+      {images.length === 0 && !drawing ? (
         <p className="text-xs font-sans text-sk-outline dark:text-muted-foreground">
           {t('No photos yet. Add one to remember how yours turned out.')}
         </p>
@@ -102,6 +104,7 @@ export function RecipeGallery({ images, coverUrl, busy, readOnly, onAdd, onDelet
               </div>
             );
           })}
+          {drawing && <DrawingTile />}
         </div>
       )}
 
@@ -116,6 +119,37 @@ export function RecipeGallery({ images, coverUrl, busy, readOnly, onAdd, onDelet
         onDelete={onDelete}
         onSetCover={onSetCover}
       />
+    </div>
+  );
+}
+
+/**
+ * Where the drawing will appear, while it is made: a pen drawing a line, over
+ * and over. Under "Reduce motion" the line stays drawn and only the tile's
+ * tint breathes.
+ */
+function DrawingTile() {
+  const t = useT();
+  return (
+    <div
+      role="status"
+      className="drawing-tile relative aspect-[4/3] rounded-lg border-2 border-dashed border-sk-primary/35 dark:border-primary/40 flex flex-col items-center justify-center gap-1 px-2 text-center"
+    >
+      <svg viewBox="0 0 64 28" className="w-14 h-6 text-sk-primary dark:text-primary" aria-hidden="true">
+        <path
+          className="drawing-tile-line"
+          d="M4 20c6-10 10-12 14-4s8 6 12-2 9-10 13-2 8 8 17-4"
+          pathLength={100}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className="text-[11px] font-semibold leading-tight text-sk-primary dark:text-primary">
+        {t('Drawing the dish…')}
+      </span>
     </div>
   );
 }
