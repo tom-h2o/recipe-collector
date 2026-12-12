@@ -88,9 +88,10 @@
     --glass-blur: blur(18px) saturate(190%);
     --pill-tint: 49 95 59;
     --pill-tint-alpha: 0.13;
-    /* Notifications (.glass-toast): a dark capsule on the light page. */
-    --toast-surface: 28 31 28;
-    --toast-alpha: 0.9;
+    /* Notifications (.glass-toast): smoked glass, dark enough on any page
+       for white text and the green button (4.5:1 over white). */
+    --toast-surface: 22 25 22;
+    --toast-alpha: 0.66;
     --toast-text: 246 246 241;
     --toast-accent: 188 239 192;
     --toast-error: 255 180 171;
@@ -161,8 +162,8 @@
     --pill-tint: 165 214 167;
     --pill-tint-alpha: 0.18;
     /* On the dark page a black capsule would vanish: it is raised instead. */
-    --toast-surface: 64 66 61;
-    --toast-alpha: 0.92;
+    --toast-surface: 70 72 67;
+    --toast-alpha: 0.7;
     --toast-text: 246 246 241;
     --toast-accent: 188 239 192;
     --toast-error: 255 180 171;
@@ -506,6 +507,9 @@
 .glass-toast {
   --glass-surface: var(--toast-surface);
   --glass-alpha: var(--toast-alpha);
+  /* More blur than the bars: text lies on top, and whatever is behind must
+     turn to colour, not stay legible through it. */
+  --glass-blur: blur(24px) saturate(170%);
   --glass-edge: 255 255 255;
   --glass-edge-alpha: 0.12;
   --glass-shadow: 0 0 0;
@@ -550,7 +554,7 @@
 }
 .app-toast [data-description] {
   font-size: 13px;
-  color: rgb(var(--toast-text) / 0.72);
+  color: rgb(var(--toast-text) / 0.86);
 }
 .app-toast [data-button] {
   flex-shrink: 0;
