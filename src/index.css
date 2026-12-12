@@ -249,15 +249,17 @@
   /*
    * The header's name. On a phone it grows into the room the row leaves
    * beside the jar and the two buttons (the row's margins, the jar and the
-   * buttons take about 224 px; the name is about 5.2 times its size wide),
-   * from 18 px, which still fits it at 320 px (Display Zoom), up to 31 px;
-   * only a narrower screen would cut it short. From
+   * buttons take about 222 px; the name is about 5.35 times its size wide),
+   * from 17.5 px, which still fits it at 320 px (Display Zoom), up to 31 px;
+   * only a narrower screen would cut it short. It keeps about 5 px to
+   * spare: the first formula left under 1 px, and CI's Chromium draws the
+   * script a fraction wider than this container's, which cut it at 360. From
    * sm Suggest and Add carry their words, which in German leave 179 px at
    * 640; from md there is room to spare, also beside the tabs from lg
    * (tests/e2e/headerFit.spec.ts).
    */
   .wordmark-header {
-    font-size: clamp(18px, calc((100vw - 224px) / 5.3), 31px);
+    font-size: clamp(17.5px, calc((100vw - 228px) / 5.35), 31px);
   }
   @media (min-width: 640px) {
     .wordmark-header {

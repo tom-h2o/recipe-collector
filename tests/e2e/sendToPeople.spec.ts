@@ -59,9 +59,14 @@ async function openSendForm(page: Page, { width = 390 } = {}) {
   await page.goto('/');
   await page.getByText('Classic Margherita Pizza').click();
   await expect(drawer(page)).toBeVisible();
-  await page.getByTitle('Send recipe to someone').click();
   const form = page.getByRole('dialog', { name: 'Send recipe' });
-  await expect(form).toBeVisible();
+  // The form is loaded lazily, and on a cold CI dev server its first load
+  // once took longer than an assertion waits; click again only if it is
+  // not open yet.
+  await expect(async () => {
+    if (!(await form.isVisible())) await page.getByTitle('Send recipe to someone').click();
+    await expect(form).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 20000 });
   return { form, patches, shares };
 }
 

@@ -105,10 +105,30 @@ async function expectHeaderFits(page: Page, tabs: RegExp[] = []) {
   }
 }
 
+/**
+ * The name is shown in full, with a few pixels to spare: browsers draw the
+ * script a fraction wider or narrower (CI's Chromium cut it at 360 px where
+ * this container's did not, with under 1 px left), so "just fits" here is
+ * not enough.
+ */
 async function expectNameInFull(page: Page) {
   const name = page.locator('header h1');
   await expect(name).toHaveText('Speisekammer');
   expect(await name.evaluate((h) => h.scrollWidth <= h.clientWidth), 'the name is cut short').toBe(true);
+  const spare = await name.evaluate((h) => {
+    // From lg the branding takes the width it needs (lg:min-w-max), so the
+    // name cannot be cut there and there is no room to measure.
+    if (window.innerWidth >= 1024) return Infinity;
+    // The branding row: the jar, a gap, then the column holding the name.
+    const row = h.parentElement!.parentElement!;
+    const jar = row.firstElementChild!.getBoundingClientRect().width;
+    const room = row.getBoundingClientRect().width - jar - parseFloat(getComputedStyle(row).columnGap);
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    const cs = getComputedStyle(h);
+    return room - range.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  });
+  expect(spare, 'the name has too little room to spare').toBeGreaterThanOrEqual(3);
 }
 
 for (const who of WHO) {
