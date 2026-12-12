@@ -8,7 +8,8 @@ import { coverCheckResponseSchema } from './responseSchemas.js';
 import { coverCheckResultSchema } from './schemas.js';
 import { sniffImageType } from './imageBytes.js';
 import { captureException } from './sentry.js';
-import { sketchPrompt } from '../../shared/sketchPrompt.js';
+import { DEFAULT_SKETCH_STYLE, isSketchStyle, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt.js';
+import { onEvenPaper } from './evenPaper.js';
 import { isSketchModel } from '../../shared/sketchModels.js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
 
@@ -47,6 +48,27 @@ export async function readSketchModel(supabase: SupabaseClient): Promise<string 
   }
 }
 
+/**
+ * The style every new picture is made in (settings.sketch_style on the global
+ * row, migration 0092; shared/sketchPrompt.ts). Unset, unknown, or the column
+ * not there yet (the minutes before the migration job): the first style.
+ */
+export async function readSketchStyle(supabase: SupabaseClient): Promise<string> {
+  try {
+    const { data } = await supabase.from('settings').select('sketch_style').eq('id', GLOBAL_SETTINGS_ID).single();
+    const id = (data as { sketch_style?: unknown } | null)?.sketch_style;
+    return isSketchStyle(id) ? id : DEFAULT_SKETCH_STYLE;
+  } catch {
+    return DEFAULT_SKETCH_STYLE;
+  }
+}
+
+/** Sets the style of new pictures. Service key only; the caller checked the id. */
+export async function saveSketchStyle(supabase: SupabaseClient, style: string): Promise<void> {
+  const { error } = await supabase.from('settings').update({ sketch_style: style }).eq('id', GLOBAL_SETTINGS_ID);
+  if (error) throw error;
+}
+
 /** Sets or clears the image model. Service key only, like the other models. */
 export async function saveSketchModel(supabase: SupabaseClient, model: string | null): Promise<void> {
   const { error } = await supabase.from('settings').update({ sketch_model: model }).eq('id', GLOBAL_SETTINGS_ID);
@@ -70,6 +92,19 @@ export function pictureFromAnswer(answer: {
   throw new SketchError(`The image model answered without a picture${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
 }
 
+/**
+ * An ink-on-paper picture laid on the style's one paper colour, or null to
+ * keep it as it came: a picture it cannot read is still a picture.
+ */
+function evenPaperOrNull(picture: { bytes: Uint8Array; mimeType: string }, colours: { paper: string; ink: string }) {
+  try {
+    return onEvenPaper(picture, colours);
+  } catch (err) {
+    captureException(err);
+    return null;
+  }
+}
+
 function extensionFor(mimeType: string): string {
   if (mimeType === 'image/jpeg') return 'jpg';
   if (mimeType === 'image/webp') return 'webp';
@@ -82,9 +117,12 @@ function extensionFor(mimeType: string): string {
  */
 export async function drawDish(
   supabase: SupabaseClient,
-  input: { recipeId: string; dishLook: string; ingredients?: readonly string[] | null; model: string; userId?: string | null; client?: GoogleGenAI },
+  input: { recipeId: string; dishLook: string; ingredients?: readonly string[] | null; style?: string; model: string; userId?: string | null; client?: GoogleGenAI },
 ): Promise<{ url: string; path: string }> {
-  const prompt = sketchPrompt(input.dishLook, input.ingredients);
+  // The setting (for a painted style) is picked by the recipe's id, so the
+  // prompt Admin copies for a recipe is the prompt sent here.
+  const style = sketchStyleFor(input.style);
+  const prompt = sketchPrompt(input.dishLook, input.ingredients, { style: style.id, recipeId: input.recipeId });
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
   const startedAt = Date.now();
   let attempts = 0;
@@ -101,8 +139,10 @@ export async function drawDish(
       { deadlineMs: DRAW_DEADLINE_MS, onAttempt: () => { attempts += 1; } },
     );
     modelVersion = value.modelVersion;
-    const picture = pictureFromAnswer(value);
-    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
+    const drawn = pictureFromAnswer(value);
+    const even = style.onPaper ? evenPaperOrNull(drawn, style.onPaper) : null;
+    const picture = even ?? drawn;
+    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB${even ? ', on even paper' : ''}`;
 
     const path = `sketches/${input.recipeId}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
@@ -261,14 +301,14 @@ async function storeDrawing(supabase: SupabaseClient, row: SketchRow, drawing: {
  * Gives a recipe a drawing if it needs one and drawing is on. Never throws:
  * it runs after a save (in the background) and in the admin's batch, and a
  * failure there must not undo anything; the recipe keeps its picture.
- * `model` skips reading the setting. `force` is the person's own "Create a
- * drawing" / "Draw again": no cover check, an existing drawing
+ * `model` and `style` skip reading those settings. `force` is the person's
+ * own "Create a drawing" / "Draw again": no cover check, an existing drawing
  * is replaced.
  */
 export async function illustrateRecipe(
   supabase: SupabaseClient,
   recipeId: string,
-  options: { model?: string | null; client?: GoogleGenAI; force?: boolean } = {},
+  options: { model?: string | null; style?: string; client?: GoogleGenAI; force?: boolean } = {},
 ): Promise<{ outcome: IllustrateOutcome; error?: string; sketch_url?: string; image_url?: string | null }> {
   try {
     const model = options.model === undefined ? await readSketchModel(supabase) : options.model;
@@ -308,7 +348,8 @@ export async function illustrateRecipe(
       await keepCoverInGallery(supabase, { id: row.id, user_id: row.user_id, image_url: row.image_url });
     }
 
-    const drawing = await drawDish(supabase, { recipeId, dishLook: row.dish_look, ingredients: row.sketch_ingredients, model, userId: row.user_id, client: options.client });
+    const style = options.style ?? await readSketchStyle(supabase);
+    const drawing = await drawDish(supabase, { recipeId, dishLook: row.dish_look, ingredients: row.sketch_ingredients, style, model, userId: row.user_id, client: options.client });
     const { image_url } = await storeDrawing(supabase, row, drawing);
     return { outcome: 'drawn', sketch_url: drawing.url, image_url };
   } catch (err) {

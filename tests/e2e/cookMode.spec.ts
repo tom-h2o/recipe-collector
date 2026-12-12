@@ -33,6 +33,41 @@ async function openCookMode(page: Page, width: number) {
   await expect(page.getByRole('button', { name: 'Exit cook mode' })).toBeVisible();
 }
 
+// Cook mode in the app used to read the stored recipe: whatever the drawer
+// had been scaled to, cook mode showed the original servings, °C and the
+// original title. The public page already handed over what it showed.
+test('cook mode shows the amounts the recipe is scaled to', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installMockBackend(page);
+  await page.route('**/rest/v1/recipes?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([SOUP]) }));
+  await page.goto('/');
+  await page.locator('.recipe-card', { hasText: 'Kürbissuppe' }).getByText('Kürbissuppe').click();
+  const drawer = page.getByRole('dialog');
+  await drawer.getByRole('button', { name: 'Increase servings' }).click(); // 2 → 3
+  await drawer.getByRole('button', { name: 'Cook', exact: true }).click();
+  await page.getByRole('button', { name: 'Go to step 2 of 3' }).click();
+  await expect(page.getByRole('region', { name: 'For this step' }).getByRole('button')).toHaveText(['1200 mlGemüsebrühe']);
+});
+
+test('cook mode shows temperatures in the unit chosen in Settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await installMockBackend(page);
+  await page.route('**/rest/v1/settings*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(route.request().url().includes('id=eq.1') ? { gemini_model: 'claude-sonnet-5-5', task_models: {} } : { temperature_unit: 'F' }),
+  }));
+  const oven = { ...SOUP, instructions: 'Kürbis würfeln.\nIm Ofen bei 200 °C 25 Minuten rösten.' };
+  await page.route('**/rest/v1/recipes?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([oven]) }));
+  await page.goto('/');
+  await page.locator('.recipe-card', { hasText: 'Kürbissuppe' }).getByText('Kürbissuppe').click();
+  await expect(page.getByRole('dialog').getByText('Im Ofen bei 392°F 25 Minuten rösten.')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cook', exact: true }).click();
+  await page.getByRole('button', { name: 'Go to step 2 of 2' }).click();
+  const cook = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Exit cook mode' }) });
+  await expect(cook.getByText('Im Ofen bei 392°F 25 Minuten rösten.', { exact: true })).toBeVisible();
+});
+
 test('each step shows the ingredients it mentions, and ticking one is shared with the list', async ({ page }) => {
   await openCookMode(page, 1280);
   const forStep = page.getByRole('region', { name: 'For this step' });

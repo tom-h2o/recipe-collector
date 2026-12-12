@@ -39,9 +39,75 @@ export function parseIngredients(raw: Ingredient[] | string[]): Ingredient[] {
   });
 }
 
-export function scaleAmount(amount: string, scale: number): string {
-  return amount.replace(/[\d.]+/g, (n) => {
-    const scaled = parseFloat(n) * scale;
-    return scaled % 1 === 0 ? String(scaled) : scaled.toFixed(2).replace(/\.?0+$/, '');
+/** The fractions written as one character, and what each is worth. */
+const FRACTION_GLYPHS: readonly [string, number][] = [
+  ['⅛', 1 / 8], ['¼', 1 / 4], ['⅓', 1 / 3], ['⅜', 3 / 8], ['½', 1 / 2], ['⅝', 5 / 8], ['⅔', 2 / 3], ['¾', 3 / 4], ['⅞', 7 / 8],
+];
+const GLYPH_VALUE = new Map(FRACTION_GLYPHS);
+const GLYPH_CLASS = FRACTION_GLYPHS.map(([glyph]) => glyph).join('');
+
+/**
+ * One quantity in an amount, whole: a mixed number ("1 ½", "1½", "1 1/2"), a
+ * fraction ("1/2", "½") or a number ("2", "1.5", "1,5", ".5"). Read as one,
+ * because the old rule scaled every run of digits on its own: "1/2" doubled
+ * became "2/4", "½" was not scaled at all and "1,5" doubled became "2,10".
+ */
+const QUANTITY_RE = new RegExp(
+  [
+    `(\\d+)\\s*([${GLYPH_CLASS}])`,
+    '(\\d+)\\s+(\\d+)\\/(\\d+)',
+    '(\\d+)\\/(\\d+)',
+    `([${GLYPH_CLASS}])`,
+    '(\\d+(?:[.,]\\d+)?|\\.\\d+)',
+  ].join('|'),
+  'g',
+);
+
+/** A value as a whole number and one of the fractions above, or null when it is neither. */
+function asFraction(value: number): string | null {
+  const whole = Math.floor(value);
+  const rest = value - whole;
+  if (rest < 0.01) return String(whole);
+  if (rest > 0.99) return String(whole + 1);
+  const glyph = FRACTION_GLYPHS.find(([, worth]) => Math.abs(rest - worth) < 0.01)?.[0];
+  if (!glyph) return null;
+  return whole > 0 ? `${whole} ${glyph}` : glyph;
+}
+
+function asDecimal(value: number, comma: boolean): string {
+  const text = value % 1 === 0 ? String(value) : value.toFixed(2).replace(/\.?0+$/, '');
+  return comma ? text.replace('.', ',') : text;
+}
+
+/**
+ * Multiplies every quantity in an amount ("200 g", "1-2 EL", "1½ tbsp",
+ * "1,5 kg") by `scale`. A quantity keeps the way it was written: a fraction
+ * stays a fraction where the result is one, a decimal comma stays a comma.
+ * With `'fractions'` every result that is a common fraction is written as one,
+ * so half of "1 Ei" is "½ Ei" rather than "0.5 Ei". An amount without a number
+ * ("eine Prise") comes back as it was.
+ */
+export function scaleAmount(amount: string, scale: number, style: 'auto' | 'fractions' = 'auto'): string {
+  return amount.replace(QUANTITY_RE, (match, mixedWhole, mixedGlyph, longWhole, longTop, longBottom, top, bottom, glyph, decimal) => {
+    let value: number;
+    let fraction = true;
+    if (mixedGlyph) value = Number(mixedWhole) + (GLYPH_VALUE.get(mixedGlyph) ?? 0);
+    else if (longBottom) {
+      if (Number(longBottom) === 0) return match;
+      value = Number(longWhole) + Number(longTop) / Number(longBottom);
+    } else if (bottom) {
+      if (Number(bottom) === 0) return match;
+      value = Number(top) / Number(bottom);
+    } else if (glyph) value = GLYPH_VALUE.get(glyph) ?? 0;
+    else {
+      value = Number(String(decimal).replace(',', '.'));
+      fraction = false;
+    }
+    const scaled = value * scale;
+    if (fraction || style === 'fractions') {
+      const written = asFraction(scaled);
+      if (written !== null) return written;
+    }
+    return asDecimal(scaled, !fraction && String(decimal).includes(','));
   });
 }

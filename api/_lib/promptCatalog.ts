@@ -41,7 +41,11 @@ const UNIT = 'C' as const;
 
 const INGREDIENT_LINES = [slot('amount name, details'), slot('one line per ingredient')].join('\n');
 
-export function promptCatalog(settings: Settings): PromptEntry[] {
+/**
+ * `sketchStyle`: the style the admin chose for pictures of dishes
+ * (settings.sketch_style, 0092); the drawing prompt is shown in it.
+ */
+export function promptCatalog(settings: Settings, { sketchStyle }: { sketchStyle?: string } = {}): PromptEntry[] {
   const run = (task: AiTask): PromptRun => ({ task, model: modelFor(settings, task), reasoning: thinkingFor(task) ? 'on' : 'lowered' });
 
   return [
@@ -123,8 +127,19 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
       text: yieldPrompt(slot('title'), slot('description'), slot('the number stored, or "no number"'), slot('ingredients, one per line'), slot('the first 1,000 characters of the steps')),
     },
     { id: 'cover-check', endpoints: ['cover-check'], runs: [run('tag')], text: coverCheckPrompt() },
-    // Sent to the image model the admin chose in Admin → System; none by default.
-    { id: 'sketch', endpoints: ['sketch'], runs: [], text: sketchPrompt(slot('how the dish looks, written when the recipe is tagged'), [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')]) },
+    // Sent to the image model the admin chose in Admin → System; none by
+    // default. In the style chosen there; a painted style's setting is picked
+    // per recipe.
+    {
+      id: 'sketch',
+      endpoints: ['sketch'],
+      runs: [],
+      text: sketchPrompt(
+        slot('how the dish looks, written when the recipe is tagged'),
+        [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')],
+        { style: sketchStyle, setting: slot('where the dish stands: a surface, a cloth, a background and a light, each picked by the recipe\'s id') },
+      ),
+    },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },
     { id: 'probe-claude', endpoints: ['health-check'], runs: [], text: CLAUDE_PROBE_PROMPT },

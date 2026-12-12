@@ -5,6 +5,7 @@ import { parseIngredients } from '@/lib/recipeUtils';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
 import type { Recipe } from '@/types';
 import { sketchPrompt } from '../../shared/sketchPrompt';
+import { useSketchStyle } from '@/hooks/useSketchStyle';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { recipePicture } from '../../shared/recipePicture';
@@ -165,7 +166,7 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                   </div>
                 </div>
 
-                <DishLook look={recipe.dish_look} beside={recipe.sketch_ingredients} />
+                <DishLook recipeId={recipe.id} look={recipe.dish_look} beside={recipe.sketch_ingredients} />
               </>
             ) : (
               <div role="status" className="flex items-center justify-center py-16 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
@@ -182,17 +183,19 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
 
 /**
  * How the dish looks (migration 0084), what is drawn beside it (0091) and the
- * drawing prompt made from both, with Copy, to try it in an image model by
- * hand: the very text the server sends.
+ * drawing prompt made from both, in the style the admin chose (0092) and with
+ * the setting the recipe's id picks, with Copy, to try it in an image model
+ * by hand: the very text the server sends.
  */
-function DishLook({ look, beside }: { look: string | null | undefined; beside: string[] | null | undefined }) {
+function DishLook({ recipeId, look, beside }: { recipeId: string; look: string | null | undefined; beside: string[] | null | undefined }) {
   const t = useT();
+  const style = useSketchStyle();
   const [copied, setCopied] = useState(false);
   const text = look?.trim() ?? '';
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(sketchPrompt(text, beside));
+      await navigator.clipboard.writeText(sketchPrompt(text, beside, { style, recipeId }));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

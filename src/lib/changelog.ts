@@ -32,6 +32,25 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-25',
+    date: '2026-12-12',
+    title: msg('Dishes painted as a still life'),
+    items: [
+      msg('New pictures of dishes are painted like an old still life, each dish on a table of its own, in a light of its own.'),
+      msg('Pictures made before stay as they are. ⋯ → New picture paints a new one.'),
+    ],
+  },
+  {
+    id: '2027-01-24',
+    date: '2026-12-12',
+    title: msg('Cook mode cooks what you see'),
+    items: [
+      msg('Cook mode now uses the servings you chose in the recipe. It used to go back to the original amounts.'),
+      msg('Temperatures in cook mode are shown in your unit (°C or °F), and a translated recipe keeps its translated title.'),
+      msg('Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.'),
+    ],
+  },
+  {
     id: '2027-01-23',
     date: '2026-12-12',
     title: msg('Drawings with their ingredients'),

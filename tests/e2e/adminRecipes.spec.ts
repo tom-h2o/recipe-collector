@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBackend';
 import { openAdmin } from './support/nav';
+import { settingFor, sketchStyleFor } from '../../shared/sketchPrompt';
 
 /**
  * Admin → Recipes: the list, and someone's recipe opened from it. The recipe
@@ -135,11 +136,28 @@ test('shows how the dish looks, what is drawn beside it, and copies the drawing 
   await look.getByRole('button', { name: 'Copy drawing prompt' }).click();
   await expect(look.getByRole('button', { name: 'Copied' })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  // The fixed style, then this dish, then what lies beside it.
-  expect(copied).toContain('thick black felt-tip marker');
-  expect(copied).toContain(`The dish: ${PIZZA.dish_look}`);
-  expect(copied).toContain('as in a cookbook photo: a ball of fresh mozzarella and two ripe tomatoes. Laid loosely next to the dish, not on it.');
-  expect(copied.endsWith('Nothing else in the picture.')).toBe(true);
+  // The style (the default, nothing chosen), then this dish, where it stands (picked by its id), then what lies beside it.
+  expect(copied.startsWith("An oil painting in the manner of Paul Cézanne's still lifes.")).toBe(true);
+  expect(copied).toContain(`\n\nThe dish: ${PIZZA.dish_look}\n\n${settingFor(sketchStyleFor('cezanne'), PIZZA.id)}\n\n`);
+  expect(copied).toContain('as in a still life: a ball of fresh mozzarella and two ripe tomatoes. Laid loosely next to the dish, not on it.');
+  expect(copied.endsWith('No other objects.')).toBe(true);
+});
+
+test('copies the drawing prompt in the style the admin chose', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { list } = await openRecipes(page);
+  // Migration 0092: the style of every new picture, read from the global row
+  // when the recipe opens. After the mock backend, whose catch-all would win.
+  await page.route((url) => url.pathname.endsWith('/rest/v1/settings') && (url.searchParams.get('select') ?? '') === 'sketch_style', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_style: 'marker' }) }));
+  await list.getByRole('button', { name: /Classic Margherita Pizza/ }).click();
+  const look = page.getByRole('dialog').getByRole('region', { name: 'How the dish looks' });
+  await look.getByRole('button', { name: 'Copy drawing prompt' }).click();
+  await expect(look.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.startsWith('A very simple drawing, like a quick doodle on a kitchen notepad.')).toBe(true);
+  expect(copied).not.toContain('The dish stands on');
+  expect(copied).toContain('drawn the same way, as in a cookbook photo: a ball of fresh mozzarella and two ripe tomatoes.');
 });
 
 test('the list and the recipe fit a phone without scrolling sideways', async ({ page }) => {

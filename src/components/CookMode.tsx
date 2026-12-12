@@ -9,19 +9,23 @@ import { isPhoneWidth, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { parseDurations } from '@/lib/parseDurations';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientsInStep } from '@/lib/stepIngredients';
-import { groupOf, ingredientSections, sectionHeading, withGroupFrom } from '@/lib/ingredientGroups';
+import { groupOf, ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 import { exitCookModeLabel } from '@/lib/cookLabel';
-import type { Recipe, RecipeTranslation } from '@/types';
+import type { CookShown, Recipe } from '@/types';
 import { useT } from '@/i18n';
 
 interface Props {
   recipe: Recipe | null;
   isOpen: boolean;
   onClose: () => void;
-  translation?: RecipeTranslation | null;
+  /**
+   * What the screen that opened cook mode shows (scaled, translated,
+   * temperatures converted). Without it the recipe is cooked as stored.
+   */
+  shown?: CookShown;
 }
 
-export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
+export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
   const t = useT();
   const [cookStep, setCookStep] = useState(0);
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(new Set());
@@ -36,14 +40,10 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
 
   if (!recipe) return null;
 
-  const rawInstructions = (translation?.instructions ?? recipe.instructions) ?? '';
+  const title = shown?.title ?? recipe.title;
+  const rawInstructions = (shown?.instructions ?? recipe.instructions) ?? '';
   const steps = rawInstructions.split(/\n+/).map((s) => s.trim()).filter(Boolean);
-  const baseIngredients = parseIngredients(recipe.ingredients);
-  const ingredients = baseIngredients.map((ing, i) => {
-    const translated = translation?.ingredients?.[i];
-    if (!translated) return ing;
-    return { amount: translated.amount ?? ing.amount, name: translated.name ?? ing.name, details: translated.details ?? ing.details, group: withGroupFrom(translated, ing) };
-  });
+  const ingredients = shown?.ingredients ?? parseIngredients(recipe.ingredients);
   const sections = ingredientSections(ingredients);
   const currentStep = steps[cookStep] || '';
   // Not memoised: this runs a regex over one step's text, and a useMemo here
@@ -170,7 +170,7 @@ export function CookMode({ recipe, isOpen, onClose, translation }: Props) {
               <div className="flex items-center gap-3 min-w-0">
                 {/* The flame of the Cook button that opened this, not a second symbol. */}
                 <Flame className="w-6 h-6 text-sk-primary shrink-0" aria-hidden="true" />
-                <span className="font-bold text-lg text-white truncate">{recipe.title}</span>
+                <span className="font-bold text-lg text-white truncate">{title}</span>
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 <button

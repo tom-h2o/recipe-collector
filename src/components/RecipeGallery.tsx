@@ -148,7 +148,7 @@ function DrawingTile() {
         />
       </svg>
       <span className="text-[11px] font-semibold leading-tight text-sk-primary dark:text-primary">
-        {t('Drawing the dish…')}
+        {t('Creating the picture…')}
       </span>
     </div>
   );

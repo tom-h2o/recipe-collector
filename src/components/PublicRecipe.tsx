@@ -16,7 +16,7 @@ import { YieldIcon } from '@/components/recipe/YieldIcon';
 import { cookButtonLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
 import { isSignupOpen } from '@/lib/signupOpen';
-import type { Ingredient, Recipe } from '@/types';
+import type { CookShown, Ingredient, Recipe } from '@/types';
 import { recipePicture } from '../../shared/recipePicture';
 
 /**
@@ -116,15 +116,9 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
   // export arrives called "Speisekammer — Your recipes, in one place.pdf".
   usePrintTitle(title);
 
-  // Cook mode reads off the recipe, so hand it the scaled, translated,
-  // unit-converted copy — otherwise stepping into it silently reverts all three.
-  const cookRecipe: Recipe = {
-    ...recipe,
-    title,
-    ingredients: displayIngredients,
-    instructions,
-    servings,
-  };
+  // Cook mode is handed what this page shows, scaled, translated and
+  // unit-converted; otherwise stepping into it silently reverts all three.
+  const cookShown: CookShown = { title, ingredients: displayIngredients, instructions };
 
   // A drawing first when the cover is not the dish (a handwritten card, 0085);
   // the photos follow it.
@@ -267,7 +261,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
         />
       </div>
 
-      <CookMode recipe={cookRecipe} isOpen={isCookMode} onClose={() => setIsCookMode(false)} />
+      <CookMode recipe={recipe} shown={cookShown} isOpen={isCookMode} onClose={() => setIsCookMode(false)} />
     </article>
 
     {/*

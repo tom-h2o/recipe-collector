@@ -484,7 +484,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         void fetchImages();
       } else {
         // Closed in the meantime: the one case worth a notification.
-        toast.success(t('The drawing for “{title}” is ready.', { title: drawn.title }), {
+        toast.success(t('The picture for “{title}” is ready.', { title: drawn.title }), {
           action: onShowRecipe ? { label: t('Show'), onClick: () => onShowRecipe(drawn.id) } : undefined,
         });
       }
@@ -773,7 +773,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                               className={MENU_ITEM}
                             >
                               {isDrawing ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <PenLine className="w-3.5 h-3.5 shrink-0" />}
-                              {isDrawing ? t('Drawing…') : recipe.sketch_url ? t('Draw again') : t('Create a drawing')}
+                              {isDrawing ? t('Creating the picture…') : recipe.sketch_url ? t('New picture') : t('Create a picture')}
                             </button>
                           )}
 
@@ -1213,7 +1213,11 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       recipe={recipe}
       isOpen={isCookMode}
       onClose={() => setIsCookMode(false)}
-      translation={translation}
+      shown={{
+        title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
+        ingredients: displayIngredients,
+        instructions: displayInstructions,
+      }}
     />
     </>
   );
