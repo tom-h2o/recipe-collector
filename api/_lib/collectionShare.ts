@@ -166,6 +166,7 @@ export function copyOfRecipe(original: Row, userId: string, id?: string): Row {
     ...(typeof original.search_keywords === 'string' ? { search_keywords: original.search_keywords } : {}),
     ...(Array.isArray(original.ask_questions) ? { ask_questions: original.ask_questions } : {}),
     ...(typeof original.dish_look === 'string' ? { dish_look: original.dish_look } : {}),
+    ...(Array.isArray(original.sketch_ingredients) ? { sketch_ingredients: original.sketch_ingredients } : {}),
     ...(typeof original.sketch_url === 'string' ? { sketch_url: original.sketch_url } : {}),
     ...(typeof original.cover_shows_dish === 'boolean' ? { cover_shows_dish: original.cover_shows_dish } : {}),
   };

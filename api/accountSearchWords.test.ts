@@ -103,7 +103,7 @@ describe('POST /api/account?action=search-words', () => {
     // Only recipes missing words or questions, oldest first, never more than asked for.
     const filters = h.ops.filter((o) => o.op === 'or');
     expect(filters.length).toBeGreaterThan(0);
-    expect(filters.every((o) => o.args[0] === 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null')).toBe(true);
+    expect(filters.every((o) => o.args[0] === 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null,sketch_ingredients.is.null')).toBe(true);
     expect(h.ops.find((o) => o.op === 'limit')?.args).toEqual([2]);
     // What is missing is stored by addSearchWordsAndQuestions; this endpoint never writes tags.
     expect(h.ops.some((o) => o.op === 'update')).toBe(false);

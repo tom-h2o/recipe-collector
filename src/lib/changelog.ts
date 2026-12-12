@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-23',
+    date: '2026-12-12',
+    title: msg('Drawings with their ingredients'),
+    items: [
+      msg('A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.'),
+      msg('Drawings made before stay as they are. ⋯ → Draw again makes a new one with them.'),
+    ],
+  },
+  {
     id: '2027-01-22',
     date: '2026-12-12',
     title: msg('Send to people you know'),

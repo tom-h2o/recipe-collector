@@ -20,6 +20,7 @@ const PIZZA = {
   instructions: 'Mix the dough and let it rise.\nStretch it thin.\nBake at 250C for 8 minutes.',
   notes: 'Private: grandma says more basil.',
   dish_look: 'A round pizza with melted mozzarella and a few basil leaves.',
+  sketch_ingredients: ['a ball of fresh mozzarella', 'two ripe tomatoes'],
 };
 
 async function openRecipes(page: Page, viewport = { width: 1280, height: 900 }) {
@@ -123,19 +124,22 @@ test('regenerating the tags shows the new ones', async ({ page }) => {
   expect(tagCalls[0]).toMatchObject({ recipeId: PIZZA.id, title: PIZZA.title });
 });
 
-test('shows how the dish looks and copies the drawing prompt made from it', async ({ page, context }) => {
+test('shows how the dish looks, what is drawn beside it, and copies the drawing prompt made from both', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { list } = await openRecipes(page);
   await list.getByRole('button', { name: /Classic Margherita Pizza/ }).click();
   const look = page.getByRole('dialog').getByRole('region', { name: 'How the dish looks' });
   await expect(look).toContainText(PIZZA.dish_look);
+  await expect(look.getByTestId('sketch-ingredients')).toHaveText('Drawn beside it: a ball of fresh mozzarella · two ripe tomatoes');
 
   await look.getByRole('button', { name: 'Copy drawing prompt' }).click();
   await expect(look.getByRole('button', { name: 'Copied' })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  // The fixed style, then this dish.
+  // The fixed style, then this dish, then what lies beside it.
   expect(copied).toContain('thick black felt-tip marker');
-  expect(copied.endsWith(`The dish: ${PIZZA.dish_look}`)).toBe(true);
+  expect(copied).toContain(`The dish: ${PIZZA.dish_look}`);
+  expect(copied).toContain('as in a cookbook photo: a ball of fresh mozzarella and two ripe tomatoes. Laid loosely next to the dish, not on it.');
+  expect(copied.endsWith('Nothing else in the picture.')).toBe(true);
 });
 
 test('the list and the recipe fit a phone without scrolling sideways', async ({ page }) => {

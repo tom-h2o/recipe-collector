@@ -222,6 +222,11 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Drawings with their ingredients': 'Zeichnungen mit Zutaten',
+  'A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.':
+    'Eine Zeichnung zeigt jetzt neben dem Gericht ein, zwei Zutaten, die es ausmachen: eine Tafel Schokolade neben der Mousse, Zimtstangen neben den Zimtplätzchen.',
+  'Drawings made before stay as they are. ⋯ → Draw again makes a new one with them.':
+    'Ältere Zeichnungen bleiben, wie sie sind. Mit ⋯ → Neu zeichnen entsteht eine neue mit Zutaten.',
   'Send to people you know': 'An Bekannte senden',
   'Sending a recipe or a collection now starts with the people you have shared with before, by name. Tap one and send, no address to type.':
     'Beim Senden eines Rezepts oder einer Sammlung siehst du jetzt zuerst die Personen, mit denen du schon geteilt hast, mit Namen. Antippen und senden, ohne Adresse.',
@@ -584,8 +589,8 @@ const admin: Record<string, string> = {
   'Your recipes stay in the language they were written in; translating a recipe works as before.':
     'Deine Rezepte bleiben in der Sprache, in der sie geschrieben wurden; ein Rezept übersetzen kannst du wie bisher.',
   'Search words and questions for existing recipes': 'Suchwörter und Fragen für vorhandene Rezepte',
-  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and a sentence on how the dish looks, for a drawn picture later. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
-    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, drei passende Fragen für „Frag zu diesem Rezept“ und einen Satz dazu, wie das Gericht aussieht, für eine spätere Zeichnung. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
+  'New recipes get German and English search words when they are tagged, so “eggs” finds “Eier”, three questions that fit the dish for “Ask about this recipe”, and, for its drawing, a sentence on how the dish looks and what to draw beside it. Recipes saved before that lack them. This adds what is missing: one small AI call per recipe, outside the daily limit. Tags are not changed.':
+    'Neue Rezepte bekommen beim Taggen deutsche und englische Suchwörter, damit „eggs“ auch „Eier“ findet, drei passende Fragen für „Frag zu diesem Rezept“ und für die Zeichnung einen Satz dazu, wie das Gericht aussieht, und was daneben liegen soll. Ältere Rezepte haben das nicht. Das hier ergänzt, was fehlt: ein kleiner KI-Aufruf pro Rezept, außerhalb des Tageslimits. Tags werden nicht geändert.',
   'Add search words and questions': 'Suchwörter und Fragen ergänzen',
   'Stop': 'Stopp',
   'Working…': 'Läuft…',
@@ -726,6 +731,9 @@ const admin: Record<string, string> = {
   'Only for Admin → System → Check what recipes make: recipes saved before the unit existed.':
     'Nur für Admin → System → Prüfen, was Rezepte ergeben: Rezepte, die gespeichert wurden, bevor es die Einheit gab.',
   'How the dish looks': 'So sieht das Gericht aus',
+  'Drawn beside it:': 'Daneben gezeichnet:',
+  'not chosen yet': 'noch nicht gewählt',
+  'nothing': 'nichts',
   'Copy drawing prompt': 'Zeichen-Prompt kopieren',
   'Not written yet: Admin → System → Add search words and questions adds it.': 'Noch nicht geschrieben: Admin → System → Suchwörter und Fragen ergänzen holt das nach.',
   'The AI gave no description for this recipe.': 'Die KI hat für dieses Rezept keine Beschreibung geliefert.',

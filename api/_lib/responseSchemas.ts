@@ -117,9 +117,11 @@ export const tagResponseSchema: Schema = {
     },
     // How the dish looks, for its drawn picture (migration 0084).
     dish_look: { type: Type.STRING },
+    // Raw ingredients drawn beside the dish (migration 0091).
+    sketch_ingredients: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
-  required: ['tags', 'search_words', 'ask_questions', 'dish_look'],
-  propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look'],
+  required: ['tags', 'search_words', 'ask_questions', 'dish_look', 'sketch_ingredients'],
+  propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look', 'sketch_ingredients'],
 };
 
 /** What a saved recipe makes (the admin's backfill, 0088). */

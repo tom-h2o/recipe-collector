@@ -119,7 +119,14 @@ Also write "dish_look": what the finished dish looks like as it is served, for s
 - Describe, do not just name: the shape, the main things you can see and how it is served (a slice on a plate, a bowl, a tray, a glass). A regional or unusual dish gets its look spelled out, e.g. "Triangular shortbread pastries topped with a thick layer of caramelised hazelnuts, two corners of each dipped in dark chocolate."
 - Only the food and what it is served in or on: no people, hands, table setting, background or text.
 
-Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"], "ask_questions": [{"label_en": "No fresh basil?", "question_en": "What can I use instead of fresh basil?", "label_de": "Kein frisches Basilikum?", "question_de": "Was kann ich statt frischem Basilikum nehmen?"}], "dish_look": "A shallow bowl of spaghetti in a bright tomato sauce, a few torn basil leaves on top."}`;
+Also write "sketch_ingredients": up to three raw ingredients to draw beside the finished dish, smaller, as a cookbook photo lays them next to it, so the drawing says what kind of dish it is.
+- Only what sets this dish apart from its plain version: the chocolate of a chocolate mousse, the cinnamon of cinnamon rolls, the peanuts and chillies of spicy peanut noodles, the lemon of a lemon cake.
+- Never basics found in every kitchen: flour, sugar, salt, pepper, butter, oil, eggs, milk, water, onions, garlic. One of them only when the dish is named after it (garlic bread).
+- Each in a few plain English words, as it would be drawn, with a count where it helps: "a broken bar of dark chocolate", "two cinnamon sticks", "a few peanuts in their shells", "half a lemon".
+- Something with a clear shape that can be drawn with a few lines; not a powder, a liquid, a spice mix or anything in a jar or packet.
+- An empty list when nothing fits, e.g. for plain bread, a simple omelette or a dish already made of a single ingredient.
+
+Return a JSON object, nothing else. Example: {"tags": ["Italian", "Pasta", "Quick (<30min)", "Vegetarian"], "search_words": ["nudeln", "pasta", "tomaten", "tomatoes", "knoblauch", "garlic", "basilikum", "basil"], "ask_questions": [{"label_en": "No fresh basil?", "question_en": "What can I use instead of fresh basil?", "label_de": "Kein frisches Basilikum?", "question_de": "Was kann ich statt frischem Basilikum nehmen?"}], "dish_look": "A shallow bowl of spaghetti in a bright tomato sauce, a few torn basil leaves on top.", "sketch_ingredients": ["two ripe tomatoes on the vine", "a sprig of basil"]}`;
 
 // ─── Nutrition ────────────────────────────────────────────────────────────────
 

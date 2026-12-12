@@ -165,7 +165,7 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                   </div>
                 </div>
 
-                <DishLook look={recipe.dish_look} />
+                <DishLook look={recipe.dish_look} beside={recipe.sketch_ingredients} />
               </>
             ) : (
               <div role="status" className="flex items-center justify-center py-16 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
@@ -181,18 +181,18 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
 }
 
 /**
- * How the dish looks (migration 0084) and the drawing prompt made from it,
- * with Copy: while the drawing style is being chosen, the admin tries the
- * prompt in an image model by hand. Nothing in the app draws yet.
+ * How the dish looks (migration 0084), what is drawn beside it (0091) and the
+ * drawing prompt made from both, with Copy, to try it in an image model by
+ * hand: the very text the server sends.
  */
-function DishLook({ look }: { look: string | null | undefined }) {
+function DishLook({ look, beside }: { look: string | null | undefined; beside: string[] | null | undefined }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const text = look?.trim() ?? '';
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(sketchPrompt(text));
+      await navigator.clipboard.writeText(sketchPrompt(text, beside));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -205,7 +205,15 @@ function DishLook({ look }: { look: string | null | undefined }) {
       <p className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground mb-3">{t('How the dish looks')}</p>
       {text ? (
         <div className="flex flex-col sm:flex-row sm:items-start gap-3">
-          <p className="flex-1 font-serif italic text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{text}</p>
+          <div className="flex-1 min-w-0">
+            <p className="font-serif italic text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{text}</p>
+            <p data-testid="sketch-ingredients" className="mt-2 text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">
+              <span className="font-semibold">{t('Drawn beside it:')}</span>{' '}
+              {beside == null
+                ? t('not chosen yet')
+                : beside.length === 0 ? t('nothing') : beside.join(' · ')}
+            </p>
+          </div>
           <button type="button" onClick={copy} className={`${ACTION} self-start shrink-0`}>
             {copied ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
             {copied ? t('Copied') : t('Copy drawing prompt')}

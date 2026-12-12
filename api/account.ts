@@ -21,7 +21,7 @@ import { isSketchModel } from '../shared/sketchModels.js';
 /** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
 const SKETCH_WAITING = 'image_url.is.null,cover_shows_dish.is.null,cover_shows_dish.is.false';
 
-const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null';
+const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null,sketch_ingredients.is.null';
 /**
  * Recipes the yield backfill (0088) reads: no unit yet, and something that
  * suggests portions may be the wrong count: baked, no number, or more than 8.
@@ -743,7 +743,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const before = await missing();
       if (before.error) {
         // The minutes after a deploy, before the migration job has run.
-        if (before.error.code === '42703' || /search_keywords|ask_questions|dish_look/.test(before.error.message ?? '')) {
+        if (before.error.code === '42703' || /search_keywords|ask_questions|dish_look|sketch_ingredients/.test(before.error.message ?? '')) {
           return res.status(503).json({ error: 'Search words and questions need the latest database migration. Try again in a few minutes.' });
         }
         throw before.error;
@@ -752,7 +752,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({ done: 0, failed: [], remaining: before.count ?? 0 });
       }
 
-      let rows = supabase.from('recipes').select('id, title, description, ingredients, instructions, search_keywords, ask_questions, dish_look').or(MISSING_READING);
+      let rows = supabase.from('recipes').select('id, title, description, ingredients, instructions, search_keywords, ask_questions, dish_look, sketch_ingredients').or(MISSING_READING);
       if (parsed.data.skip.length) rows = rows.not('id', 'in', `(${parsed.data.skip.join(',')})`);
       const { data: batch, error: batchError } = await rows.order('created_at', { ascending: true }).limit(parsed.data.limit);
       if (batchError) throw batchError;
