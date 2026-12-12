@@ -53,11 +53,14 @@ const MARKER: SketchStyle = {
   label: 'Black marker on paper',
   style: `A very simple drawing, like a quick doodle on a kitchen notepad.
 - Drawn with a thick black felt-tip marker: bold, confident, slightly wobbly lines of one weight.
-- On plain cream-coloured paper.
+- On plain, light cream paper of one even colour: evenly lit, no shadows, no paper texture, no darker edges.
 - Simple shapes, almost an icon, no shading, no hatching, no colour fills.
 - No text, no letters, no numbers, no labels or printing on packaging, no people, no hands, no table or background.
 - The dish centred, seen from slightly above, with plenty of empty paper around it. Landscape, 4:3.`,
   // A light cream, and the app's own dark text colour (--sk-on-surface).
+  // The prompt asks for that paper in words, not as a colour code: image
+  // models keep to neither, and a code in a prompt can come back written in
+  // the picture. So the colour is set afterwards, on the server.
   onPaper: { paper: '#F2EBDC', ink: '#1B1C1A' },
   beside: 'drawn the same way, as in a cookbook photo',
   last: 'Nothing else in the picture.',

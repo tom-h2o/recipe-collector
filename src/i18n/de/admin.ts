@@ -230,7 +230,7 @@ const admin: Record<string, string> = {
   'Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.':
     'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
   'Dishes painted as a still life': 'Gerichte als Stillleben gemalt',
-  'New pictures of dishes are painted like a still life after Cézanne, each dish on a table of its own, in a light of its own.': 'Neue Bilder von Gerichten werden wie ein Stillleben nach Cézanne gemalt, jedes Gericht auf seinem eigenen Tisch, in seinem eigenen Licht.',
+  'New pictures of dishes are painted like an old still life, each dish on a table of its own, in a light of its own.': 'Neue Bilder von Gerichten werden wie ein altes Stillleben gemalt, jedes Gericht auf seinem eigenen Tisch, in seinem eigenen Licht.',
   'Pictures made before stay as they are. ⋯ → Draw again paints a new one.': 'Fertige Bilder bleiben, wie sie sind. ⋯ → Neu zeichnen malt ein neues.',
   'Drawings with their ingredients': 'Zeichnungen mit Zutaten',
   'A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.':
