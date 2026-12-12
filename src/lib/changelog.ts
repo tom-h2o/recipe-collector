@@ -37,7 +37,7 @@ export const RELEASES: ReleaseNote[] = [
     title: msg('Dishes painted as a still life'),
     items: [
       msg('New pictures of dishes are painted like an old still life, each dish on a table of its own, in a light of its own.'),
-      msg('Pictures made before stay as they are. ⋯ → Draw again paints a new one.'),
+      msg('Pictures made before stay as they are. ⋯ → New picture paints a new one.'),
     ],
   },
   {

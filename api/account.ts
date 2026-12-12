@@ -849,7 +849,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const supabase = getServerSupabase();
       if (!await canEditRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
       const model = await readSketchModel(supabase);
-      if (!model) return res.status(409).json({ error: 'Drawing is not switched on.' });
+      if (!model) return res.status(409).json({ error: 'Pictures are not switched on.' });
       const rl = await checkRateLimit(supabase, userId);
       if (!rl.allowed) return res.status(429).json({ error: new DailyLimitError(rl.limit).message });
       const result = await illustrateRecipe(supabase, parsed.data.recipeId, { model, force: true });
@@ -857,7 +857,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(422).json({ error: 'This recipe has no description of the dish yet. Regenerate its tags first.' });
       }
       if (result.outcome !== 'drawn') {
-        return res.status(502).json({ error: 'The drawing could not be created. The recipe keeps its picture.' });
+        return res.status(502).json({ error: 'The picture could not be created. The recipe stays as it was.' });
       }
       return res.status(200).json({ sketch_url: result.sketch_url, image_url: result.image_url });
     }

@@ -231,7 +231,7 @@ const admin: Record<string, string> = {
     'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
   'Dishes painted as a still life': 'Gerichte als Stillleben gemalt',
   'New pictures of dishes are painted like an old still life, each dish on a table of its own, in a light of its own.': 'Neue Bilder von Gerichten werden wie ein altes Stillleben gemalt, jedes Gericht auf seinem eigenen Tisch, in seinem eigenen Licht.',
-  'Pictures made before stay as they are. ⋯ → Draw again paints a new one.': 'Fertige Bilder bleiben, wie sie sind. ⋯ → Neu zeichnen malt ein neues.',
+  'Pictures made before stay as they are. ⋯ → New picture paints a new one.': 'Fertige Bilder bleiben, wie sie sind. ⋯ → Neues Bild malt ein neues.',
   'Drawings with their ingredients': 'Zeichnungen mit Zutaten',
   'A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.':
     'Eine Zeichnung zeigt jetzt neben dem Gericht ein, zwei Zutaten, die es ausmachen: eine Tafel Schokolade neben der Mousse, Zimtstangen neben den Zimtplätzchen.',

@@ -76,7 +76,7 @@ describe('POST /api/account?action=draw', () => {
     h.model.mockResolvedValueOnce(null);
     const res = await draw();
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'Drawing is not switched on.' });
+    expect(res.body).toEqual({ error: 'Pictures are not switched on.' });
     expect(h.allowed).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe('POST /api/account?action=draw', () => {
     h.illustrate.mockResolvedValueOnce({ outcome: 'failed', error: '{"error":{"code":403}}' });
     const failed = await draw();
     expect(failed.statusCode).toBe(502);
-    expect(failed.body).toEqual({ error: 'The drawing could not be created. The recipe keeps its picture.' });
+    expect(failed.body).toEqual({ error: 'The picture could not be created. The recipe stays as it was.' });
     h.illustrate.mockResolvedValueOnce({ outcome: 'no-look' });
     expect((await draw()).statusCode).toBe(422);
   });
