@@ -144,7 +144,9 @@ export async function drawDish(
     const picture = even ?? drawn;
     output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB${even ? ', on even paper' : ''}`;
 
-    const path = `sketches/${input.recipeId}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
+    // The style is in the file's name (`<recipe>-<style>-<8 hex>`), so any
+    // picture's address says how it was made.
+    const path = `sketches/${input.recipeId}-${style.id}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
     if (error) throw new SketchError(`The drawing could not be stored: ${error.message}`);
     return { url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, path };

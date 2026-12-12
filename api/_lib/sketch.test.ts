@@ -151,7 +151,8 @@ describe('illustrateRecipe', () => {
     const db = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
     const { client } = imageClient(drawing);
     expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
-    expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
+    // The file name says the style it was made in: the still life by default.
+    expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-cezanne-[0-9a-f]{8}\.png$/)]);
     expect(db.tables.recipes[0].sketch_url).toBe(OWN(db.uploads[0]));
     expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'success', recipe_id: 'r1', user_id: 'u1' })]);
     // In the gallery, so it can be chosen as the cover like any photo.
@@ -289,7 +290,7 @@ describe('illustrateRecipe', () => {
 
     const marker = fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }], recipes: [recipe()], recipe_images: [] });
     await illustrateRecipe(marker.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(answer).client });
-    expect(marker.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
+    expect(marker.uploads).toEqual([expect.stringMatching(/^sketches\/r1-marker-[0-9a-f]{8}\.png$/)]);
     const png = PNG.sync.read(Buffer.from(marker.uploaded[0]));
     const paper = rgbOf(sketchStyleFor('marker').onPaper!.paper);
     for (const [x, y] of [[0, 0], [63, 47], [10, 40]]) {
@@ -299,7 +300,7 @@ describe('illustrateRecipe', () => {
 
     const painted = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
     await illustrateRecipe(painted.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(answer).client });
-    expect(painted.uploads).toEqual([expect.stringMatching(/\.jpg$/)]);
+    expect(painted.uploads).toEqual([expect.stringMatching(/^sketches\/r1-cezanne-[0-9a-f]{8}\.jpg$/)]);
     expect(Buffer.from(painted.uploaded[0]).toString('base64')).toBe(beige);
   });
 
