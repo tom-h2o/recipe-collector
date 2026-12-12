@@ -12,7 +12,7 @@ create extension if not exists pgtap with schema extensions;
 create schema if not exists tests;
 
 begin;
-select plan(60);
+select plan(62);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 -- Three accounts: two that will be linked, and a third that must stay isolated.
@@ -583,6 +583,22 @@ select is(
   (select link_shortcut_url from public.settings where id = 1),
   'https://www.icloud.com/shortcuts/ghi789',
   'and no user can change the link Shortcut link'
+);
+
+-- ── The style of pictures of dishes (migration 0092) ────────────────────────
+update public.settings set sketch_style = 'marker' where id = 1;
+select tests.as_user('33333333-3333-3333-3333-333333333333');
+select is(
+  (select sketch_style from public.settings where id = 1),
+  'marker',
+  'every user can read the style of pictures'
+);
+update public.settings set sketch_style = 'cezanne' where id = 1;
+reset role;
+select is(
+  (select sketch_style from public.settings where id = 1),
+  'marker',
+  'and no user can change it: only the admin, through the server'
 );
 
 select * from finish();

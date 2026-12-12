@@ -13,7 +13,8 @@ vi.mock('./supabase.js', async (importOriginal) => ({
 }));
 
 import { generateFromParts } from './gemini.js';
-import { illustrateRecipe, pictureFromAnswer, readSketchModel, SketchError } from './sketch';
+import { illustrateRecipe, pictureFromAnswer, readSketchModel, readSketchStyle, SketchError } from './sketch';
+import { settingFor, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt';
 
 const PROJECT = 'https://proj.supabase.co';
 const OWN = (path: string) => `${PROJECT}/storage/v1/object/public/recipe-images/${path}`;
@@ -111,6 +112,17 @@ describe('readSketchModel', () => {
     expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: null }] }).supabase)).toBeNull();
     expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: 'gemini-made-up' }] }).supabase)).toBeNull();
     expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: 'gemini-nano-banana-3' }] }).supabase)).toBe('gemini-nano-banana-3');
+  });
+});
+
+// Migration 0092: the admin chooses the style every new picture is made in.
+describe('readSketchStyle', () => {
+  it('is the painted default until one the app offers is set, and before the migration', async () => {
+    expect(await readSketchStyle(fakeDatabase({ settings: [{ id: 1, sketch_style: null }] }).supabase)).toBe('cezanne');
+    expect(await readSketchStyle(fakeDatabase({ settings: [{ id: 1, sketch_style: 'watercolour' }] }).supabase)).toBe('cezanne');
+    expect(await readSketchStyle(fakeDatabase({ settings: [{ id: 1 }] }).supabase)).toBe('cezanne');
+    expect(await readSketchStyle(fakeDatabase({ settings: [] }).supabase)).toBe('cezanne');
+    expect(await readSketchStyle(fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }] }).supabase)).toBe('marker');
   });
 });
 
@@ -223,7 +235,39 @@ describe('illustrateRecipe', () => {
     expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
     const prompt = promptSent(generateContent);
     expect(prompt).toContain('The dish: A glass of chocolate mousse.');
-    expect(prompt).toContain('as in a cookbook photo: a broken bar of dark chocolate and a few raspberries. Laid loosely next to the dish, not on it.');
+    expect(prompt).toContain('as in a still life: a broken bar of dark chocolate and a few raspberries. Laid loosely next to the dish, not on it.');
+  });
+
+  it('paints a still life after Cézanne by default, the recipe in a setting of its own', async () => {
+    const db = fakeDatabase({
+      recipes: [recipe({ dish_look: 'A glass of chocolate mousse.', sketch_ingredients: ['a broken bar of dark chocolate'] })],
+      recipe_images: [],
+    });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
+    const prompt = promptSent(generateContent);
+    expect(prompt).toBe(sketchPrompt('A glass of chocolate mousse.', ['a broken bar of dark chocolate'], { style: 'cezanne', recipeId: 'r1' }));
+    expect(prompt.startsWith("An oil painting in the manner of Paul Cézanne's still lifes.")).toBe(true);
+    expect(prompt).toContain(`\n\n${settingFor(sketchStyleFor('cezanne'), 'r1')}\n\n`);
+    expect(prompt).toContain('painted the same way, as in a still life: a broken bar of dark chocolate.');
+    expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', input: prompt })]);
+  });
+
+  it('draws in the style the admin chose', async () => {
+    const db = fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }], recipes: [recipe({ sketch_ingredients: ['a sprig of basil'] })], recipe_images: [] });
+    const { client, generateContent } = imageClient(drawing);
+    await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client });
+    const prompt = promptSent(generateContent);
+    expect(prompt.startsWith('A very simple drawing, like a quick doodle on a kitchen notepad.')).toBe(true);
+    expect(prompt).not.toContain('The dish stands on');
+    expect(prompt).toContain('drawn the same way, as in a cookbook photo: a sprig of basil.');
+  });
+
+  it('takes a style it is given without reading the setting', async () => {
+    const db = fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }], recipes: [recipe()], recipe_images: [] });
+    const { client, generateContent } = imageClient(drawing);
+    await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', style: 'cezanne', client });
+    expect(promptSent(generateContent)).toContain('Paul Cézanne');
   });
 
   it('draws the dish alone when nothing was chosen, and before migration 0091 has run', async () => {
@@ -235,7 +279,7 @@ describe('illustrateRecipe', () => {
       expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
       const prompt = promptSent(generateContent);
       expect(prompt).not.toContain('Beside the dish');
-      expect(prompt.endsWith('The dish: A round pizza with basil.\n\nNothing else in the picture.')).toBe(true);
+      expect(prompt.endsWith(`The dish: A round pizza with basil.\n\n${settingFor(sketchStyleFor('cezanne'), 'r1')}\n\nNo other objects.`)).toBe(true);
     }
   });
 });

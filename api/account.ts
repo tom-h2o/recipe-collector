@@ -15,7 +15,8 @@ import { addSearchWordsAndQuestions, addYieldUnit, DailyLimitError } from './_li
 import { checkRateLimit } from './_lib/rateLimit.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
-import { illustrateRecipe, readSketchModel, saveSketchModel } from './_lib/sketch.js';
+import { illustrateRecipe, readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
+import { isSketchStyle } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
 
 /** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
@@ -63,6 +64,11 @@ const searchWordsSchema = z.object({
 /** The drawings card (migration 0085): the image model, or null to stop drawing. */
 const sketchModelSchema = z.object({
   model: z.string().nullable().refine((id) => id === null || isSketchModel(id), { message: 'Not an image model this app offers' }),
+}).strict();
+
+/** The style of new pictures of dishes (0092). */
+const sketchStyleSchema = z.object({
+  style: z.string().refine(isSketchStyle, { message: 'Not a picture style this app offers' }),
 }).strict();
 
 /** A person's own "Create a drawing". */
@@ -489,7 +495,7 @@ async function getLogsPage(supabase: SupabaseClient, page: number, pageSize: num
  * none yet, a description of the dish, and a cover that is missing, not looked
  * at, or not the dish. Each request takes a few (illustrateRecipe: the cover
  * check where needed, then the drawing; neither from anyone's allowance) and
- * says how many are left. `limit: 0` only counts, and says which model is set.
+ * says how many are left. `limit: 0` only counts, and says which model and style are set.
  */
 async function sketchesRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
   await assertAdmin(auth);
@@ -502,8 +508,9 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
       .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
     return skip ? q.not('id', 'in', skip) : q;
   };
-  const [model, before, drawn] = await Promise.all([
+  const [model, style, before, drawn] = await Promise.all([
     readSketchModel(supabase),
+    readSketchStyle(supabase),
     count(),
     supabase.from('recipes').select('id', { count: 'exact', head: true }).not('sketch_url', 'is', null),
   ]);
@@ -513,7 +520,7 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
     }
     throw before.error;
   }
-  const summary = { model, drawn: drawn.count ?? 0 };
+  const summary = { model, style, drawn: drawn.count ?? 0 };
   if (parsed.data.limit === 0 || (before.count ?? 0) === 0) {
     return res.status(200).json({ ...summary, results: [], remaining: before.count ?? 0 });
   }
@@ -527,7 +534,7 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
   const results = await Promise.all((batch ?? []).map(async (r) => ({
     id: r.id as string,
     title: r.title as string,
-    ...await illustrateRecipe(supabase, r.id as string, { model }),
+    ...await illustrateRecipe(supabase, r.id as string, { model, style }),
   })));
   const after = await count();
   if (after.error) throw after.error;
@@ -665,8 +672,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Every prompt the app sends, made by the functions the endpoints call
       // (promptCatalog.ts), with the model each task runs on. Read-only.
       if (tab === 'prompts') {
-        const settings = await getSettings(supabase, adminId);
-        return res.status(200).json({ prompts: promptCatalog(settings) });
+        const [settings, sketchStyle] = await Promise.all([getSettings(supabase, adminId), readSketchStyle(supabase)]);
+        return res.status(200).json({ prompts: promptCatalog(settings, { sketchStyle }) });
       }
 
       if (tab === 'health') {
@@ -865,6 +872,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
       await saveSketchModel(getServerSupabase(), parsed.data.model);
       return res.status(200).json({ model: parsed.data.model });
+    }
+
+    // ── POST /api/account?action=sketch-style — admin: the style of pictures ──
+    // settings.sketch_style (0092) on the global row: every picture made from
+    // now on is in it. Pictures already made keep theirs until drawn again.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'sketch-style') {
+      await assertAdmin(auth);
+      const parsed = sketchStyleSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
+      await saveSketchStyle(getServerSupabase(), parsed.data.style);
+      return res.status(200).json({ style: parsed.data.style });
     }
 
     // ── POST /api/account?action=sketches — admin: drawings backfill ──────────

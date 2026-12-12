@@ -4,7 +4,7 @@
 
 **Goal:** When a recipe splits an ingredient across steps ("die Hälfte der Butter … die restliche Butter"), cook mode's "For this step" shows what *this* step uses ("50 g Butter · ½ of 100 g"), and a split ingredient counts as done only when every part of it is ticked.
 
-**Architecture:** A per-step mapping `{ ingredient index, how much }` is stored on the recipe (`recipes.step_uses`, migration 0092) together with a fingerprint of the text it was made from. It is made by one AI call **the first time cook mode is opened** for that version of the recipe (a branch of `/api/scale`, like "Ask about this recipe"), and is used only while the fingerprint still matches; otherwise cook mode falls back to today's word matching (`src/lib/stepIngredients.ts`). Two existing faults that the feature would inherit are fixed first: `scaleAmount()` mishandles fractions and decimal commas, and the app's cook mode ignores the servings the recipe is scaled to.
+**Architecture:** A per-step mapping `{ ingredient index, how much }` is stored on the recipe (`recipes.step_uses`, migration 0093) together with a fingerprint of the text it was made from. It is made by one AI call **the first time cook mode is opened** for that version of the recipe (a branch of `/api/scale`, like "Ask about this recipe"), and is used only while the fingerprint still matches; otherwise cook mode falls back to today's word matching (`src/lib/stepIngredients.ts`). Two existing faults that the feature would inherit are fixed first: `scaleAmount()` mishandles fractions and decimal commas, and the app's cook mode ignores the servings the recipe is scaled to.
 
 **Tech Stack:** React 19 + Vite SPA, Zustand store, Supabase (Postgres, RLS, pgTAP), Vercel functions, `generateJson()` (Claude first, Gemini as backup), Vitest, Playwright.
 
@@ -45,7 +45,7 @@ These are the points where this plan departs from or settles the November note. 
 - A prompt is built by a builder in `api/_lib/prompts.ts`, listed in `promptCatalog()`, and labelled in `src/lib/promptLabels.ts` (`tests/unit/promptCatalog.test.ts`).
 - The server reads the recipe from the table, never from the request.
 - English is the i18n key. Every new text needs German in `src/i18n/de/` (`src/i18n/i18n.test.ts`); "du", never "Sie".
-- New migration ⇒ bump `EXPECTED_SCHEMA` in `api/_lib/systemCheck.ts` to `'0092'` (`api/_lib/systemCheck.test.ts`).
+- New migration ⇒ bump `EXPECTED_SCHEMA` in `api/_lib/systemCheck.ts` to `'0093'` (`api/_lib/systemCheck.test.ts`).
 - Before the migration job runs, every read and write that names `step_uses` tolerates the column's absence (PGRST204/42703 naming `step_uses`), the way `yield_unit` and `sketch_ingredients` do.
 - A failure of the mapping is never shown to the cook: no toast, no error text. Cook mode works as today.
 - One release note in `src/lib/changelog.ts` (cook mode is user-visible); nothing for the admin side.
@@ -71,7 +71,7 @@ These are the points where this plan departs from or settles the November note. 
 | `src/components/RecipeDetail.tsx`, `src/components/PublicRecipe.tsx` (modify) | Pass `shown` to cook mode |
 | `shared/steps.ts` (create) | `splitSteps()` moved here from `api/_lib/translationGuard.ts` (re-exported there) |
 | `shared/stepUses.ts` (create) | The stored shape, the fingerprint, validation of the model's answer, reading the jsonb |
-| `supabase/migrations/0092_step_uses.sql` (create) | `recipes.step_uses jsonb`; `get_shared_recipe` returns it |
+| `supabase/migrations/0093_step_uses.sql` (create) | `recipes.step_uses jsonb`; `get_shared_recipe` returns it |
 | `api/_lib/stepUses.ts` (create) | `mapStepUses()`: read, decide, call, validate, store |
 | `api/scale.ts` (modify) | `action: 'steps'` branch → `handleSteps()` |
 | `api/_lib/prompts.ts`, `responseSchemas.ts`, `schemas.ts`, `promptCatalog.ts` (modify) | Prompt builder, answer schema, request/result Zod, catalog entry |
@@ -334,9 +334,9 @@ git commit -m "Shared model for each step's use of an ingredient"
 ### Task 4: The column, the public page's copy, and copies on share
 
 **Files:**
-- Create: `supabase/migrations/0092_step_uses.sql`
+- Create: `supabase/migrations/0093_step_uses.sql`
 - Create: `supabase/tests/step_uses.test.sql`
-- Modify: `api/_lib/systemCheck.ts` (`EXPECTED_SCHEMA = '0092'`), `src/types.ts` (`Recipe.step_uses?: StoredStepUses | null`, imported from `shared/stepUses`), `api/_lib/collectionShare.ts` (`copyOfRecipe`)
+- Modify: `api/_lib/systemCheck.ts` (`EXPECTED_SCHEMA = '0093'`), `src/types.ts` (`Recipe.step_uses?: StoredStepUses | null`, imported from `shared/stepUses`), `api/_lib/collectionShare.ts` (`copyOfRecipe`)
 - Test: `api/_lib/collectionShare.test.ts`
 
 **Interfaces:**
@@ -373,8 +373,8 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add supabase/migrations/0092_step_uses.sql supabase/tests/step_uses.test.sql api/_lib/systemCheck.ts src/types.ts api/_lib/collectionShare.ts api/_lib/collectionShare.test.ts
-git commit -m "recipes.step_uses, on the public page and on shared copies (0092)"
+git add supabase/migrations/0093_step_uses.sql supabase/tests/step_uses.test.sql api/_lib/systemCheck.ts src/types.ts api/_lib/collectionShare.ts api/_lib/collectionShare.test.ts
+git commit -m "recipes.step_uses, on the public page and on shared copies (0093)"
 ```
 
 ---
@@ -696,7 +696,7 @@ Title: "Cook mode knows what each step uses" / "Der Kochmodus weiß, was jeder S
 - Cook mode now shows the servings you chose, and converted temperatures.
 
 - [ ] **Step 2: CLAUDE.md**
-  - A new bullet under Key Patterns, "Each step's share of an ingredient (migration 0092)", covering:
+  - A new bullet under Key Patterns, "Each step's share of an ingredient (migration 0093)", covering:
     - the shape and the fingerprint;
     - made when cook mode opens, on the tag model, logged as `step-uses`, one unit of the cook's allowance;
     - `steps: null` means no mapping;
@@ -727,7 +727,7 @@ git commit -m "Release note and documentation for each step's share of an ingred
 
 ## After merging
 
-- The migration job applies 0092. Until then, `/api/scale` `action: 'steps'` answers 503 and cook mode uses word matching.
+- The migration job applies 0093. Until then, `/api/scale` `action: 'steps'` answers 503 and cook mode uses word matching.
 - No backfill. Each recipe is mapped the first time someone opens cook mode on it. The recipes with splits listed above are the ones to try first:
   - Marmorkuchen ("restlichen Teig" must show nothing);
   - Auberginen in Chili-Knoblauch-Soße ("das restliche Öl");

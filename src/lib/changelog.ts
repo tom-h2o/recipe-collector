@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-25',
+    date: '2026-12-12',
+    title: msg('Dishes painted as a still life'),
+    items: [
+      msg('New pictures of dishes are painted like a still life after Cézanne, each dish on a table of its own, in a light of its own.'),
+      msg('Pictures made before stay as they are. ⋯ → Draw again paints a new one.'),
+    ],
+  },
+  {
     id: '2027-01-24',
     date: '2026-12-12',
     title: msg('Cook mode cooks what you see'),

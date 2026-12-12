@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
 import { dateLocale, translateMessage, useT } from '@/i18n';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
+import { DEFAULT_SKETCH_STYLE, SKETCH_STYLES } from '../../shared/sketchPrompt';
 
 interface Result { id: string; title: string; outcome: string; error?: string }
-interface Answer { model: string | null; drawn: number; remaining: number; results: Result[] }
+interface Answer { model: string | null; style?: string; drawn: number; remaining: number; results: Result[] }
 
 /**
  * Admin → System: drawings of dishes (migration 0085).
@@ -17,6 +18,9 @@ interface Answer { model: string | null; drawn: number; remaining: number; resul
  * this card draws the ones already there. Opening the card only counts (a GET,
  * no AI call). A drawing that fails leaves the recipe as it was, with its
  * photo; the next run tries again.
+ *
+ * The style (migration 0092) is what every new picture is made in, for
+ * everyone; pictures already made keep theirs until they are drawn again.
  */
 export function SketchBackfill() {
   const t = useT();
@@ -25,6 +29,8 @@ export function SketchBackfill() {
   const [remaining, setRemaining] = useState<number | null>(null);
   const [running, setRunning] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
+  const [style, setStyle] = useState<string | null>(null);
+  const [savingStyle, setSavingStyle] = useState(false);
   const [madeNow, setMadeNow] = useState(0);
   const [failures, setFailures] = useState<Result[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +45,7 @@ export function SketchBackfill() {
         if (cancelled) return;
         const answer = body as Answer;
         setModel(answer.model);
+        setStyle(answer.style ?? DEFAULT_SKETCH_STYLE);
         setDrawn(answer.drawn);
         setRemaining(answer.remaining);
       })
@@ -62,6 +69,25 @@ export function SketchBackfill() {
       setError(err instanceof Error ? err.message : t('Request failed.'));
     } finally {
       setSavingModel(false);
+    }
+  }
+
+  async function chooseStyle(next: string) {
+    setSavingStyle(true);
+    setError(null);
+    try {
+      const res = await apiFetch('/api/account?action=sketch-style', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ style: next }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
+      setStyle(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Request failed.'));
+    } finally {
+      setSavingStyle(false);
     }
   }
 
@@ -106,7 +132,7 @@ export function SketchBackfill() {
         {t('Drawings of dishes')}
       </h3>
       <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl">
-        {t('A recipe without a photo of the dish, or whose photo is a cookbook page or a handwritten card, can get a simple drawing in its place. The photo stays in the recipe\'s gallery. Image models have no free allowance: the Gemini key needs billing, or every drawing fails and the recipe keeps its photo. Off until a model is chosen.')}
+        {t('A recipe without a photo of the dish, or whose photo is a cookbook page or a handwritten card, can get a painted or drawn picture of the dish in its place. The photo stays in the recipe\'s gallery. Image models have no free allowance: the Gemini key needs billing, or every drawing fails and the recipe keeps its photo. Off until a model is chosen.')}
       </p>
       <label className="flex flex-wrap items-center gap-3 text-sm text-zinc-700 dark:text-zinc-200">
         <span>{t('Image model')}</span>
@@ -125,6 +151,26 @@ export function SketchBackfill() {
         </select>
         {savingModel && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
       </label>
+      <div className="space-y-1">
+        <label className="flex flex-wrap items-center gap-3 text-sm text-zinc-700 dark:text-zinc-200">
+          <span>{t('Picture style')}</span>
+          <select
+            value={style ?? ''}
+            disabled={style === null || savingStyle || running}
+            onChange={(e) => chooseStyle(e.target.value)}
+            className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5"
+          >
+            {style === null && <option value="" />}
+            {SKETCH_STYLES.map((s) => (
+              <option key={s.id} value={s.id}>{t(s.label)}</option>
+            ))}
+          </select>
+          {savingStyle && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+        </label>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-2xl">
+          {t('New pictures are made in this style, each dish in a setting of its own. Pictures already made keep theirs until they are drawn again.')}
+        </p>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         {running ? (
           <Button variant="outline" onClick={() => { stop.current = true; }} className="gap-1.5">

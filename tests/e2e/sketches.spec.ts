@@ -38,7 +38,7 @@ test('without a drawing yet, the card is still shown, and a photo of the dish al
   await expect(card.locator('[data-card-picture="photo"] img')).toHaveAttribute('src', CARD);
 });
 
-async function openSystem(page: Page, sketches: { model: string | null; drawn: number; remaining: number }) {
+async function openSystem(page: Page, sketches: { model: string | null; style?: string; drawn: number; remaining: number }) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installMockBackend(page);
   const calls: string[] = [];
@@ -75,6 +75,41 @@ test('the drawings card opens off, by counting only, and cannot draw until a mod
   await card.getByLabel('Image model').selectOption('gemini-nano-banana-3');
   await expect(card.getByRole('button', { name: 'Draw missing pictures' })).toBeEnabled();
   expect(posted).toEqual([{ model: 'gemini-nano-banana-3' }]);
+});
+
+// Migration 0092: the style every new picture is made in, chosen beside the model.
+test('the style of new pictures is chosen in the same card, and a refusal is said', async ({ page }) => {
+  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 3, remaining: 0 });
+  // Both styles are offered, the painted one first.
+  await expect(card.getByLabel('Picture style').locator('option')).toHaveText(['Still life after Cézanne', 'Black marker on paper']);
+  const style = card.getByLabel('Picture style');
+  await expect(style).toHaveValue('cezanne');
+  await expect(style.locator('option:checked')).toHaveText('Still life after Cézanne');
+  await expect(card.getByText('New pictures are made in this style, each dish in a setting of its own.', { exact: false })).toBeVisible();
+
+  const posted: unknown[] = [];
+  let refuse = false;
+  await page.route((url) => url.searchParams.get('action') === 'sketch-style', (route) => {
+    posted.push(route.request().postDataJSON());
+    return refuse
+      ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Forbidden' }) })
+      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ style: 'marker' }) });
+  });
+  await style.selectOption({ label: 'Black marker on paper' });
+  await expect(style).toHaveValue('marker');
+  await expect(style).toBeEnabled();
+  expect(posted).toEqual([{ style: 'marker' }]);
+
+  refuse = true;
+  await style.selectOption('cezanne');
+  await expect(card.getByRole('alert')).toBeVisible();
+  // Not saved: the menu goes back to what is stored.
+  await expect(style).toHaveValue('marker');
+});
+
+test('a card answered before migration 0092 shows the default, the still life', async ({ page }) => {
+  const { card } = await openSystem(page, { model: null, drawn: 0, remaining: 0 });
+  await expect(card.getByLabel('Picture style')).toHaveValue('cezanne');
 });
 
 test('drawing runs until none are left, and a refused drawing is said, the recipe keeping its photo', async ({ page }) => {

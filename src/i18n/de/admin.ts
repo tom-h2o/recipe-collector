@@ -229,6 +229,9 @@ const admin: Record<string, string> = {
     'Temperaturen stehen im Kochmodus in deiner Einheit (°C oder °F), und ein übersetztes Rezept behält seinen übersetzten Titel.',
   'Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.':
     'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
+  'Dishes painted as a still life': 'Gerichte als Stillleben gemalt',
+  'New pictures of dishes are painted like a still life after Cézanne, each dish on a table of its own, in a light of its own.': 'Neue Bilder von Gerichten werden wie ein Stillleben nach Cézanne gemalt, jedes Gericht auf seinem eigenen Tisch, in seinem eigenen Licht.',
+  'Pictures made before stay as they are. ⋯ → Draw again paints a new one.': 'Fertige Bilder bleiben, wie sie sind. ⋯ → Neu zeichnen malt ein neues.',
   'Drawings with their ingredients': 'Zeichnungen mit Zutaten',
   'A drawing of a dish now shows one or two of the ingredients that make it, beside it: a bar of chocolate next to a chocolate mousse, cinnamon sticks next to cinnamon biscuits.':
     'Eine Zeichnung zeigt jetzt neben dem Gericht ein, zwei Zutaten, die es ausmachen: eine Tafel Schokolade neben der Mousse, Zimtstangen neben den Zimtplätzchen.',
@@ -749,8 +752,12 @@ const admin: Record<string, string> = {
   'Before a drawing is made: sent with a recipe\'s own photo, which may be a cookbook page or a handwritten card.': 'Bevor gezeichnet wird: mit dem eigenen Foto eines Rezepts gesendet, das eine Kochbuchseite oder ein handgeschriebener Zettel sein kann.',
   // Drawings of dishes (SketchBackfill, migration 0085)
   'Drawings of dishes': 'Zeichnungen von Gerichten',
-  'A recipe without a photo of the dish, or whose photo is a cookbook page or a handwritten card, can get a simple drawing in its place. The photo stays in the recipe\'s gallery. Image models have no free allowance: the Gemini key needs billing, or every drawing fails and the recipe keeps its photo. Off until a model is chosen.': 'Ein Rezept ohne Foto des Gerichts, oder dessen Foto eine Kochbuchseite oder ein handgeschriebener Zettel ist, kann an dessen Stelle eine einfache Zeichnung bekommen. Das Foto bleibt in der Galerie des Rezepts. Bildmodelle haben kein kostenloses Kontingent: Der Gemini-Schlüssel braucht eine Abrechnung, sonst schlägt jede Zeichnung fehl und das Rezept behält sein Foto. Aus, bis ein Modell gewählt ist.',
+  'A recipe without a photo of the dish, or whose photo is a cookbook page or a handwritten card, can get a painted or drawn picture of the dish in its place. The photo stays in the recipe\'s gallery. Image models have no free allowance: the Gemini key needs billing, or every drawing fails and the recipe keeps its photo. Off until a model is chosen.': 'Ein Rezept ohne Foto des Gerichts, oder dessen Foto eine Kochbuchseite oder ein handgeschriebener Zettel ist, kann an dessen Stelle ein gemaltes oder gezeichnetes Bild des Gerichts bekommen. Das Foto bleibt in der Galerie des Rezepts. Bildmodelle haben kein kostenloses Kontingent: Der Gemini-Schlüssel braucht eine Abrechnung, sonst schlägt jede Zeichnung fehl und das Rezept behält sein Foto. Aus, bis ein Modell gewählt ist.',
   'Image model': 'Bildmodell',
+  'Picture style': 'Bildstil',
+  'Black marker on paper': 'Schwarzer Filzstift auf Papier',
+  'Still life after Cézanne': 'Stillleben nach Cézanne',
+  'New pictures are made in this style, each dish in a setting of its own. Pictures already made keep theirs until they are drawn again.': 'Neue Bilder entstehen in diesem Stil, jedes Gericht in einer eigenen Umgebung. Fertige Bilder bleiben, wie sie sind, bis sie neu gezeichnet werden.',
   'Off': 'Aus',
   '{model}, about {cents} ct a picture': '{model}, etwa {cents} ct pro Bild',
   'Draw missing pictures': 'Fehlende Bilder zeichnen',
