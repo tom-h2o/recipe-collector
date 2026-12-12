@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-22',
+    date: '2026-12-12',
+    title: msg('Send to people you know'),
+    items: [
+      msg('Sending a recipe or a collection now starts with the people you have shared with before, by name. Tap one and send, no address to type.'),
+      msg('Someone appears there once they have accepted something from you, or you from them.'),
+      msg('Give a person a name of your own, or stop suggesting them, right in the send window.'),
+    ],
+  },
+  {
     id: '2027-01-21',
     date: '2026-12-12',
     title: msg('Notices at the bottom'),

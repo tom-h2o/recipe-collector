@@ -349,9 +349,21 @@ export interface RecipeShare {
   created_at: string;
 }
 
+/**
+ * Someone this person has sent something to (migration 0090). Only a
+ * `confirmed` contact (a share between the two was accepted) is offered in
+ * the send form, by `nickname`, else `name` (the other person's own, from
+ * their account), else the start of the address. The server writes all but
+ * `nickname` and `hidden`.
+ */
 export interface Contact {
   id: string;
   user_id: string;
   contact_email: string;
   created_at: string;
+  name?: string | null;
+  nickname?: string | null;
+  confirmed?: boolean;
+  hidden?: boolean;
+  last_shared_at?: string | null;
 }

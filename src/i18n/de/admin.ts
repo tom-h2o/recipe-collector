@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Send to people you know': 'An Bekannte senden',
+  'Sending a recipe or a collection now starts with the people you have shared with before, by name. Tap one and send, no address to type.':
+    'Beim Senden eines Rezepts oder einer Sammlung siehst du jetzt zuerst die Personen, mit denen du schon geteilt hast, mit Namen. Antippen und senden, ohne Adresse.',
+  'Someone appears there once they have accepted something from you, or you from them.':
+    'Eine Person erscheint dort, sobald sie etwas von dir angenommen hat oder du etwas von ihr.',
+  'Give a person a name of your own, or stop suggesting them, right in the send window.':
+    'Du kannst einer Person direkt beim Senden einen eigenen Namen geben oder sie nicht mehr vorschlagen lassen.',
   'Notices at the bottom': 'Meldungen unten',
   'Notices now appear at the bottom of the screen, above the tab bar, instead of over the top corner, where they could hide a close button.':
     'Meldungen erscheinen jetzt unten über der Leiste statt oben in der Ecke, wo sie einen Schließen-Knopf verdecken konnten.',

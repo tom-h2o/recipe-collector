@@ -243,6 +243,15 @@ const recipe: Record<string, string> = {
   // ── Sending a recipe, and the inbox ────────────────────────────────────────
   'Send recipe': 'Rezept senden',
   'Recipient email': 'E-Mail der Empfängerin oder des Empfängers',
+  'Send to': 'Senden an',
+  'To {email}': 'An {email}',
+  'Rename': 'Umbenennen',
+  'Stop suggesting': 'Nicht mehr vorschlagen',
+  '{name} is no longer suggested.': '{name} wird nicht mehr vorgeschlagen.',
+  'Your name for {email}': 'Dein Name für {email}',
+  'Only you see this name. Leave it empty for the name from their account.':
+    'Nur du siehst diesen Namen. Ohne ihn steht hier der Name, den die Person selbst angegeben hat.',
+  'Or another email address': 'Oder eine andere E-Mail-Adresse',
   'The recipient will see this recipe in their inbox and can choose to add it to their recipes.':
     'Das Rezept erscheint in der Inbox der Person, die es dann zu ihren Rezepten hinzufügen kann.',
   'Failed to send recipe.': 'Das Rezept konnte nicht gesendet werden.',

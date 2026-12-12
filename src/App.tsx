@@ -65,7 +65,7 @@ export default function App() {
     connected: connectedPeople, pendingIncoming: linkInvites,
     fetchLinks, accept: acceptLink, disconnect: declineLink,
   } = useAccountLinks(user?.id, user?.email);
-  const { inboxShares, inboxCount, contacts, fetchInbox, fetchContacts, sendShare, sendCollection, acceptShare, rejectShare } = useRecipeShares(user?.id, user?.email);
+  const { inboxShares, inboxCount, contacts, fetchInbox, fetchContacts, renameContact, hideContact, sendShare, sendCollection, acceptShare, rejectShare } = useRecipeShares(user?.id, user?.email);
   const { translationsCache, translationsLoading, cacheTranslation, forgetTranslation } = useTranslationCache(recipes);
   const { collections, memberships, knownRecipes, fetchCollections, createCollection, deleteCollection, renameCollection, addToCollection, removeFromCollection, forgetRecipe } = useCollections(user?.id);
 
@@ -553,6 +553,9 @@ export default function App() {
                     isOpen={true}
                     onClose={() => setSendTarget(null)}
                     onSend={(email) => sendShare(sendTarget, email)}
+                    nested
+                    onRenameContact={renameContact}
+                    onHideContact={hideContact}
                   />
                 )}
                 {editingOpenRecipe && (
@@ -594,6 +597,8 @@ export default function App() {
             isOpen={true}
             onClose={() => setSendCollectionTarget(null)}
             onSend={(email) => sendCollection(sendCollectionTarget, email)}
+            onRenameContact={renameContact}
+            onHideContact={hideContact}
           />
         )}
 

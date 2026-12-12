@@ -259,6 +259,9 @@ export async function deleteUserData(supabase: SupabaseClient, userId: string): 
   if (email) {
     failIf('recipes waiting for this address', await supabase.from('recipe_shares').delete().eq('recipient_email', email).eq('status', 'pending'));
     failIf('invitations to this address', await supabase.from('account_links').delete().eq('addressee_email', email).eq('status', 'pending'));
+    // The send forms of everyone they shared with offer them by name (0090):
+    // the account is gone, and so is its name from those suggestions.
+    failIf('suggestions of this person', await supabase.from('contacts').delete().eq('contact_email', email));
   }
   failIf('recipes', await supabase.from('recipes').delete().eq('user_id', userId));
   for (const group of chunks(photos)) {

@@ -46,9 +46,17 @@ function fakeSupabase(answer: (call: Call) => Result) {
       };
       return { select: start('select'), insert: start('insert'), update: start('update'), upsert: start('upsert'), delete: start('delete') };
     }),
+    // Whose name the send form shows after an accepted share (0090).
+    auth: {
+      admin: {
+        getUserById: async (id: string) => ({ data: { user: { id, user_metadata: NAMES[id] ?? {} } }, error: null }),
+      },
+    },
   };
   return { supabase, calls };
 }
+
+const NAMES: Record<string, Record<string, string>> = { 'sender-1': { full_name: 'Sina Sender' }, 'me-1': { full_name: 'Mo Me' } };
 
 const has = (call: Call, method: string, ...args: unknown[]) =>
   call.steps.some(([m, a]) => m === method && args.every((arg, i) => a[i] === arg));
@@ -170,6 +178,24 @@ describe('/api/share — accept', () => {
     expect(has(claim, 'eq', 'status', 'pending')).toBe(true);
     // The claim comes first: nothing is copied before it.
     expect(calls.indexOf(claim)).toBeLessThan(calls.findIndex((c) => c.table === 'recipes'));
+  });
+
+  it('from then on offers each of the two to the other, by the name from their account (0090)', async () => {
+    const { handler, calls } = await loadHandler(ME, (call) => {
+      if (call.table === 'recipe_shares' && call.verb === 'update') return { data: SHARE };
+      if (call.table === 'recipes' && call.verb === 'select') return { data: ORIGINAL };
+      if (call.table === 'recipes' && call.verb === 'insert') return { data: { id: 'copy-1' } };
+      return { data: [] };
+    });
+    const res = createResponse();
+    await handler(post(accept), res);
+
+    expect(res.statusCode).toBe(200);
+    const rows = calls.filter((c) => c.table === 'contacts' && c.verb === 'upsert').flatMap((c) => c.payload as Record<string, unknown>[]);
+    expect(rows).toEqual([
+      expect.objectContaining({ user_id: ME.id, contact_email: SHARE.sender_email, name: 'Sina Sender', confirmed: true }),
+      expect.objectContaining({ user_id: SHARE.sender_id, contact_email: ME.email, name: 'Mo Me', confirmed: true }),
+    ]);
   });
 
   it('copies only a recipe the sender owns, whatever the share row points at', async () => {
@@ -327,6 +353,9 @@ describe('/api/share — accept a collection', () => {
     expect(acceptCollection).toHaveBeenCalledWith(expect.anything(), COLLECTION_SHARE, ME.id, 'de');
     // Nothing of the single-recipe path.
     expect(calls.some((c) => c.table === 'recipes')).toBe(false);
+    // Both know each other by name now, as after a recipe.
+    const rows = calls.filter((c) => c.table === 'contacts' && c.verb === 'upsert').flatMap((c) => c.payload as Record<string, unknown>[]);
+    expect(rows.map((r) => [r.user_id, r.contact_email, r.confirmed])).toEqual([[ME.id, SHARE.sender_email, true], [SHARE.sender_id, ME.email, true]]);
   });
 
   it('answers 404 when the collection is gone', async () => {

@@ -6,6 +6,7 @@ import { captureException } from './_lib/sentry.js';
 import { shareSchema } from './_lib/schemas.js';
 import { isOwnPhotoUrl } from '../shared/photoUrl.js';
 import { acceptCollectionShare, copyOfRecipe, MAX_COLLECTION_SHARE, prepareCollectionShare } from './_lib/collectionShare.js';
+import { recordExchange, recordSent } from './_lib/contacts.js';
 
 /** Recipes and collections one account may send in a UTC day. */
 export const DAILY_SHARE_LIMIT = 30;
@@ -58,7 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const previewImage = isOwnPhotoUrl(recipe.image_url, process.env.VITE_SUPABASE_URL) ? recipe.image_url : null;
       const { error: insertErr } = await supabase.from('recipe_shares').insert({ recipe_id: recipeId, recipe_title: recipe.title, recipe_description: recipe.description ?? null, recipe_image_url: previewImage, sender_id: user.id, sender_email: senderEmail, recipient_email: normalizedRecipient });
       if (insertErr) throw insertErr;
-      await supabase.from('contacts').upsert({ user_id: user.id, contact_email: normalizedRecipient }, { onConflict: 'user_id,contact_email' });
+      await recordSent(supabase, user.id, normalizedRecipient);
       return res.status(200).json({ ok: true });
     }
 
@@ -90,7 +91,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         recipient_email: normalizedRecipient,
       });
       if (insertErr) throw insertErr;
-      await supabase.from('contacts').upsert({ user_id: user.id, contact_email: normalizedRecipient }, { onConflict: 'user_id,contact_email' });
+      await recordSent(supabase, user.id, normalizedRecipient);
       return res.status(200).json({ ok: true, count: prepared.count });
     }
 
@@ -109,6 +110,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Nothing is kept unless everything worked: give the share back, so it
       // can be accepted again.
       const giveBack = () => supabase.from('recipe_shares').update({ status: 'pending' }).eq('id', shareId);
+      // Once accepted, the two know each other by name in the send form.
+      const exchangeOf = (s: { sender_id: string; sender_email: string }) => ({
+        senderId: s.sender_id, senderEmail: s.sender_email, recipientId: user.id, recipientEmail,
+      });
 
       if (share.collection_id) {
         let accepted;
@@ -119,7 +124,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           throw err;
         }
         if (accepted.kind === 'gone') return res.status(404).json({ error: 'The collection no longer exists.' });
-        await supabase.from('contacts').upsert({ user_id: user.id, contact_email: share.sender_email }, { onConflict: 'user_id,contact_email' });
+        await recordExchange(supabase, exchangeOf(share));
         const { kind: _kind, ...result } = accepted;
         void _kind;
         return res.status(200).json({ ok: true, ...result });
@@ -141,7 +146,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (translations && translations.length > 0) {
         await supabase.from('recipe_translations').insert(translations.map((t) => ({ recipe_id: newRecipe.id, language_code: t.language_code, title: t.title, description: t.description, instructions: t.instructions, ingredients: t.ingredients })));
       }
-      await supabase.from('contacts').upsert({ user_id: user.id, contact_email: share.sender_email }, { onConflict: 'user_id,contact_email' });
+      await recordExchange(supabase, exchangeOf(share));
       return res.status(200).json({ ok: true, newRecipeId: newRecipe.id });
     }
 

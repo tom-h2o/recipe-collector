@@ -96,6 +96,31 @@ test('send recipe form, over the open recipe', async ({ page }) => {
   expect(await auditSerious(page, 'send recipe')).toEqual([]);
 });
 
+test('send recipe form with people to choose from, one chosen, light and dark', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    await installMockBackend(page, { theme });
+    const person = (id: string, email: string, name: string | null, at: string) => ({
+      id, user_id: 'u', contact_email: email, created_at: at, name, nickname: null, confirmed: true, hidden: false, last_shared_at: at,
+    });
+    // Three people, so each avatar tone is drawn.
+    const contacts = [
+      person('c1', 'anna@example.com', 'Anna Müller', '2026-12-10'),
+      person('c2', 'ben@example.com', null, '2026-12-09'),
+      person('c3', 'cleo@example.org', 'Cleo', '2026-12-08'),
+      person('c4', 'dora@example.net', 'Dora', '2026-12-07'),
+    ];
+    await page.route('**/rest/v1/contacts**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(contacts) }));
+    await page.goto('/');
+    await page.getByText('Classic Margherita Pizza').click();
+    await page.getByTitle('Send recipe to someone').click();
+    const form = page.getByRole('dialog', { name: 'Send recipe' });
+    await form.getByRole('button', { name: 'Anna Müller, anna@example.com' }).click();
+    await expect(form.getByRole('button', { name: 'Rename' })).toBeVisible();
+    expect(await auditSerious(page, `send recipe, people, ${theme}`)).toEqual([]);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
+
 test('settings dialog', async ({ page }) => {
   await installMockBackend(page);
   await page.goto('/');
