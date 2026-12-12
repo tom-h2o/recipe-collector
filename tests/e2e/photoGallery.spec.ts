@@ -31,14 +31,17 @@ interface Backend {
   deleted: string[];
 }
 
-async function openRecipe(page: Page, { owner = MOCK_USER.id } = {}): Promise<Backend> {
+async function openRecipe(
+  page: Page,
+  { owner = MOCK_USER.id, gallery = PHOTOS, fields = {} }: { owner?: string; gallery?: typeof PHOTOS; fields?: Record<string, unknown> } = {},
+): Promise<Backend> {
   await installMockBackend(page);
   const backend: Backend = { patches: [], deleted: [] };
-  let photos = PHOTOS.map((p) => ({ ...p, picture: undefined }));
-  const recipe = { ...MOCK_RECIPES[0], user_id: owner, image_url: PHOTOS[0].url };
+  let photos = gallery.map((p) => ({ ...p, picture: undefined }));
+  const recipe = { ...MOCK_RECIPES[0], user_id: owner, image_url: gallery[0].url, ...fields };
 
   await page.route('https://photos.test/**', (route) => {
-    const photo = PHOTOS.find((p) => p.url === route.request().url());
+    const photo = gallery.find((p) => p.url === route.request().url());
     return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: photo?.picture ?? '' });
   });
   await page.route('**/storage/v1/**', (route) => route.fulfill({ status: 200, json: [] }));
@@ -65,7 +68,7 @@ async function openRecipe(page: Page, { owner = MOCK_USER.id } = {}): Promise<Ba
 
   await page.goto('/');
   await page.getByText('Classic Margherita Pizza').first().click();
-  await expect(page.getByRole('button', { name: 'View photo 1 of 3' })).toBeAttached();
+  await expect(page.getByRole('button', { name: `View photo 1 of ${gallery.length}` })).toBeAttached();
   return backend;
 }
 
@@ -133,6 +136,36 @@ test('deleting the cover says so', async ({ page }) => {
   await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
   await expect(viewer(page).getByText('It is currently the recipe image')).toBeVisible();
   await expect(viewer(page).getByText('cannot be recovered')).toBeVisible();
+});
+
+test('deleting the newest made picture puts the one before it back, as the cover too', async ({ page }) => {
+  // "New picture" keeps the old one in the gallery; the new one took its
+  // place as the cover.
+  const newer = { ...PHOTOS[2], id: 'img-4', url: 'https://photos.test/4.svg', storage_path: 'sketches/four.png', picture: svg('4', '#7a2a5d', 800, 600), sort_order: 3 };
+  const backend = await openRecipe(page, { gallery: [...PHOTOS, newer], fields: { image_url: newer.url, sketch_url: newer.url } });
+  await page.getByRole('button', { name: 'View photo 4 of 4' }).click();
+  await expect(viewer(page).getByText('This is the cover')).toBeVisible();
+
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await expect(viewer(page).getByText('the previous picture takes its place')).toBeVisible();
+  await expect(viewer(page).getByText('pick another one afterwards')).toHaveCount(0);
+  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect.poll(() => backend.deleted).toEqual(['img-4']);
+  await expect.poll(() => backend.patches).toEqual([{ sketch_url: PHOTOS[2].url, image_url: PHOTOS[2].url }]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog').locator('[data-hero="photo"] img')).toHaveAttribute('src', PHOTOS[2].url);
+});
+
+test('deleting an older made picture changes nothing on the recipe', async ({ page }) => {
+  const newer = { ...PHOTOS[2], id: 'img-4', url: 'https://photos.test/4.svg', storage_path: 'sketches/four.png', picture: svg('4', '#7a2a5d', 800, 600), sort_order: 3 };
+  const backend = await openRecipe(page, { gallery: [...PHOTOS, newer], fields: { sketch_url: newer.url } });
+  await page.getByRole('button', { name: 'View photo 3 of 4' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => backend.deleted).toEqual(['img-3']);
+  await expect(counter(page)).toHaveText('3 / 3');
+  expect(backend.patches).toEqual([]);
 });
 
 /** A finger dragged sideways across the photo, through the browser's own touch input. */

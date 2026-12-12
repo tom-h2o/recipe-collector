@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, PenLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
-import { dateLocale, translateMessage, useT } from '@/i18n';
+import { dateLocale, tn, translateMessage, useT } from '@/i18n';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
 import { DEFAULT_SKETCH_STYLE, SKETCH_STYLES } from '../../shared/sketchPrompt';
 
 interface Result { id: string; title: string; outcome: string; error?: string }
-interface Answer { model: string | null; style?: string; drawn: number; remaining: number; results: Result[] }
+interface Answer { model: string | null; style?: string; drawn: number; restyle?: number; remaining: number; results: Result[] }
+interface RestyleAnswer { results: Result[]; remaining: number }
 
 /**
  * Admin → System: drawings of dishes (migration 0085).
@@ -21,6 +22,10 @@ interface Answer { model: string | null; style?: string; drawn: number; remainin
  *
  * The style (migration 0092) is what every new picture is made in, for
  * everyone; pictures already made keep theirs until they are drawn again.
+ * **Paint again in this style** does that for the recipes whose shown picture
+ * is a drawing in another style (restyleCandidates in api/_lib/sketch.ts):
+ * each gets one in the chosen style as its picture, and the old one stays
+ * among its photos.
  */
 export function SketchBackfill() {
   const t = useT();
@@ -33,21 +38,31 @@ export function SketchBackfill() {
   const [savingStyle, setSavingStyle] = useState(false);
   const [madeNow, setMadeNow] = useState(0);
   const [failures, setFailures] = useState<Result[]>([]);
+  const [otherStyle, setOtherStyle] = useState<number | null>(null);
+  const [restyling, setRestyling] = useState(false);
+  const [repaintedNow, setRepaintedNow] = useState(0);
+  const [restyleFailures, setRestyleFailures] = useState<Result[]>([]);
   const [error, setError] = useState<string | null>(null);
   const stop = useRef(false);
+  const busy = running || restyling;
+
+  async function readCounts(): Promise<Answer> {
+    const res = await apiFetch('/api/account?tab=sketches');
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
+    return body as Answer;
+  }
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch('/api/account?tab=sketches')
-      .then(async (res) => {
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
+    readCounts()
+      .then((answer) => {
         if (cancelled) return;
-        const answer = body as Answer;
         setModel(answer.model);
         setStyle(answer.style ?? DEFAULT_SKETCH_STYLE);
         setDrawn(answer.drawn);
         setRemaining(answer.remaining);
+        setOtherStyle(answer.restyle ?? 0);
       })
       .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)); });
     return () => { cancelled = true; };
@@ -84,6 +99,10 @@ export function SketchBackfill() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
       setStyle(next);
+      // Which pictures are in another style depends on the style just chosen.
+      setRepaintedNow(0);
+      setRestyleFailures([]);
+      setOtherStyle((await readCounts()).restyle ?? 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Request failed.'));
     } finally {
@@ -123,6 +142,37 @@ export function SketchBackfill() {
     }
   }
 
+  async function restyle() {
+    stop.current = false;
+    setRestyling(true);
+    setError(null);
+    setRepaintedNow(0);
+    setRestyleFailures([]);
+    const skip: string[] = [];
+    try {
+      for (;;) {
+        const res = await apiFetch('/api/account?action=restyle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit: 2, skip }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
+        const answer = body as RestyleAnswer;
+        const failed = answer.results.filter((r) => r.outcome === 'failed');
+        skip.push(...failed.map((r) => r.id));
+        setRestyleFailures((list) => [...list, ...failed]);
+        setRepaintedNow((n) => n + answer.results.filter((r) => r.outcome === 'drawn').length);
+        setOtherStyle(answer.remaining);
+        if (answer.remaining === 0 || answer.results.length === 0 || skip.length >= 200 || stop.current) break;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Request failed.'));
+    } finally {
+      setRestyling(false);
+    }
+  }
+
   const cents = (value: number) => value.toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
 
   return (
@@ -138,7 +188,7 @@ export function SketchBackfill() {
         <span>{t('Image model')}</span>
         <select
           value={model ?? ''}
-          disabled={savingModel || running}
+          disabled={savingModel || busy}
           onChange={(e) => chooseModel(e.target.value || null)}
           className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5"
         >
@@ -156,7 +206,7 @@ export function SketchBackfill() {
           <span>{t('Picture style')}</span>
           <select
             value={style ?? ''}
-            disabled={style === null || savingStyle || running}
+            disabled={style === null || savingStyle || busy}
             onChange={(e) => chooseStyle(e.target.value)}
             className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5"
           >
@@ -171,6 +221,42 @@ export function SketchBackfill() {
           {t('New pictures are made in this style, each dish in a setting of its own. Pictures already made keep theirs until they are drawn again.')}
         </p>
       </div>
+      {(otherStyle !== null && (otherStyle > 0 || repaintedNow > 0 || restyleFailures.length > 0)) && (
+        <div className="space-y-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 px-4 py-3">
+          {otherStyle > 0 && (
+            <p className="text-sm text-zinc-700 dark:text-zinc-200 max-w-2xl">
+              {tn(
+                otherStyle,
+                '{n} recipe shows a picture in another style. Painted again, the new picture becomes its cover; the old one stays among its photos.',
+                '{n} recipes show a picture in another style. Painted again, each new picture becomes the cover; the old ones stay among the photos.',
+              )}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {restyling ? (
+              <Button variant="outline" onClick={() => { stop.current = true; }} className="gap-1.5">
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                {t('Stop')}
+              </Button>
+            ) : otherStyle > 0 && (
+              <Button variant="outline" onClick={restyle} disabled={!model || running}>
+                {t('Paint again in this style')}
+              </Button>
+            )}
+            {repaintedNow > 0 && (
+              <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
+                {t('{made} new in this run.', { made: repaintedNow })}
+              </p>
+            )}
+          </div>
+          {restyleFailures.length > 0 && (
+            <div role="alert" className="text-sm text-red-700 dark:text-red-400 space-y-1">
+              <p>{t('{failed} could not be painted again; they keep their picture.', { failed: restyleFailures.length })}</p>
+              <p className="text-xs break-words">{restyleFailures[0].title}: {restyleFailures[0].error}</p>
+            </div>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         {running ? (
           <Button variant="outline" onClick={() => { stop.current = true; }} className="gap-1.5">
@@ -178,7 +264,7 @@ export function SketchBackfill() {
             {t('Stop')}
           </Button>
         ) : (
-          <Button variant="outline" onClick={run} disabled={!model || !remaining}>{t('Draw missing pictures')}</Button>
+          <Button variant="outline" onClick={run} disabled={!model || !remaining || restyling}>{t('Draw missing pictures')}</Button>
         )}
         <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
           {remaining === null

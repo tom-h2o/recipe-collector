@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-26',
+    date: '2026-12-12',
+    title: msg('Earlier pictures are kept'),
+    items: [
+      msg('⋯ → New picture keeps the picture made before among the photos. Tap it there to make it the cover again.'),
+      msg('Delete the newest picture, and the one before it comes back.'),
+    ],
+  },
+  {
     id: '2027-01-25',
     date: '2026-12-12',
     title: msg('Dishes painted as a still life'),

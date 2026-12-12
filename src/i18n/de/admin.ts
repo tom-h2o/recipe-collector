@@ -229,6 +229,10 @@ const admin: Record<string, string> = {
     'Temperaturen stehen im Kochmodus in deiner Einheit (°C oder °F), und ein übersetztes Rezept behält seinen übersetzten Titel.',
   'Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.':
     'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
+  'Earlier pictures are kept': 'Frühere Bilder bleiben',
+  '⋯ → New picture keeps the picture made before among the photos. Tap it there to make it the cover again.':
+    '⋯ → Neues Bild behält das bisherige Bild bei den Fotos. Dort kannst du es wieder zum Titelbild machen.',
+  'Delete the newest picture, and the one before it comes back.': 'Löschst du das neueste Bild, kommt das vorige zurück.',
   'Dishes painted as a still life': 'Gerichte als Stillleben gemalt',
   'New pictures of dishes are painted like an old still life, each dish on a table of its own, in a light of its own.': 'Neue Bilder von Gerichten werden wie ein altes Stillleben gemalt, jedes Gericht auf seinem eigenen Tisch, in seinem eigenen Licht.',
   'Pictures made before stay as they are. ⋯ → New picture paints a new one.': 'Fertige Bilder bleiben, wie sie sind. ⋯ → Neues Bild malt ein neues.',
@@ -764,6 +768,10 @@ const admin: Record<string, string> = {
   '{drawn} drawn so far, {remaining} recipes to look at.': '{drawn} bisher gezeichnet, {remaining} Rezepte anzusehen.',
   '{made} new in this run.': '{made} neu in diesem Durchlauf.',
   '{failed} could not be drawn; they keep their photo.': '{failed} konnten nicht gezeichnet werden; sie behalten ihr Foto.',
+  '{n} recipe shows a picture in another style. Painted again, the new picture becomes its cover; the old one stays among its photos.': '{n} Rezept zeigt ein Bild in einem anderen Stil. Neu gemalt wird das neue Bild sein Titelbild; das alte bleibt bei seinen Fotos.',
+  '{n} recipes show a picture in another style. Painted again, each new picture becomes the cover; the old ones stay among the photos.': '{n} Rezepte zeigen ein Bild in einem anderen Stil. Neu gemalt wird jedes neue Bild das Titelbild; die alten bleiben bei den Fotos.',
+  'Paint again in this style': 'In diesem Stil neu malen',
+  '{failed} could not be painted again; they keep their picture.': '{failed} konnten nicht neu gemalt werden; sie behalten ihr Bild.',
   'JSON repair': 'JSON-Reparatur',
   'Only when an answer is not valid JSON: sent once more, to the model that gave it.': 'Nur wenn eine Antwort kein gültiges JSON ist: noch einmal geschickt, an das Modell, das sie gab.',
   'System check (Gemini)': 'Systemprüfung (Gemini)',

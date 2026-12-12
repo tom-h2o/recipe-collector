@@ -38,7 +38,7 @@ test('without a drawing yet, the card is still shown, and a photo of the dish al
   await expect(card.locator('[data-card-picture="photo"] img')).toHaveAttribute('src', CARD);
 });
 
-async function openSystem(page: Page, sketches: { model: string | null; style?: string; drawn: number; remaining: number }) {
+async function openSystem(page: Page, sketches: { model: string | null; style?: string; drawn: number; restyle?: number; remaining: number }) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installMockBackend(page);
   const calls: string[] = [];
@@ -134,6 +134,41 @@ test('drawing runs until none are left, and a refused drawing is said, the recip
   await expect(card.getByRole('alert')).toContainText('Omas Kuchen: Billing required');
   // The failed recipe is left out of the rest of the run.
   expect(bodies).toEqual([{ limit: 2, skip: [] }, { limit: 2, skip: ['00000000-0000-4000-8000-000000000002'] }]);
+});
+
+// Recipes whose picture is a drawing in another style are painted again in the
+// chosen one, the old picture staying among their photos.
+test('recipes shown with a picture in another style can be painted again, until none are left', async ({ page }) => {
+  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 11, restyle: 3, remaining: 0 });
+  await expect(card.getByText('3 recipes show a picture in another style.', { exact: false })).toBeVisible();
+  const answers = [
+    { results: [
+      { id: '00000000-0000-4000-8000-000000000001', title: 'Nussecken', outcome: 'drawn' },
+      { id: '00000000-0000-4000-8000-000000000002', title: 'Mousse', outcome: 'failed', error: 'IMAGE_SAFETY' },
+    ], remaining: 2 },
+    // The server counts without the recipes this run skips.
+    { results: [{ id: '00000000-0000-4000-8000-000000000003', title: 'Zimtsterne', outcome: 'drawn' }], remaining: 0 },
+  ];
+  const bodies: unknown[] = [];
+  await page.route((url) => url.searchParams.get('action') === 'restyle', (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers.shift()) });
+  });
+  await card.getByRole('button', { name: 'Paint again in this style' }).click();
+  await expect(card.getByRole('status').filter({ hasText: '2 new in this run.' })).toBeVisible();
+  await expect(card.getByText('in another style', { exact: false })).toHaveCount(0);
+  await expect(card.getByRole('alert')).toContainText('1 could not be painted again; they keep their picture.');
+  await expect(card.getByRole('alert')).toContainText('Mousse: IMAGE_SAFETY');
+  // The failed recipe is left out of the rest of the run.
+  expect(bodies).toEqual([{ limit: 2, skip: [] }, { limit: 2, skip: ['00000000-0000-4000-8000-000000000002'] }]);
+  await expect(card.getByRole('button', { name: 'Paint again in this style' })).toHaveCount(0);
+});
+
+test('with every picture in the chosen style, nothing is offered to paint again', async ({ page }) => {
+  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 11, restyle: 0, remaining: 0 });
+  await expect(card.getByLabel('Picture style')).toHaveValue('cezanne');
+  await expect(card.getByRole('button', { name: 'Paint again in this style' })).toHaveCount(0);
+  await expect(card.getByText('in another style', { exact: false })).toHaveCount(0);
 });
 
 async function drawingSwitchedOn(page: Page, on: boolean) {

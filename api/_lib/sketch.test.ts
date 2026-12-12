@@ -13,7 +13,7 @@ vi.mock('./supabase.js', async (importOriginal) => ({
 }));
 
 import { generateFromParts } from './gemini.js';
-import { illustrateRecipe, pictureFromAnswer, readSketchModel, readSketchStyle, SketchError } from './sketch';
+import { illustrateRecipe, pictureFromAnswer, readSketchModel, readSketchStyle, restyleCandidates, SketchError } from './sketch';
 import { settingFor, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt';
 import jpeg from 'jpeg-js';
 import { PNG } from 'pngjs';
@@ -40,12 +40,27 @@ function fakeDatabase(tables: Record<string, Row[]>, { missingColumn }: { missin
     let update: Row | null = null;
     let remove = false;
     let columns = '';
-    const rows = () => (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+    let sort: { col: string; ascending: boolean } | null = null;
+    let max = Infinity;
+    const rows = () => {
+      const hit = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+      if (sort) {
+        const { col, ascending } = sort;
+        hit.sort((a, b) => (Number(a[col] ?? 0) - Number(b[col] ?? 0)) * (ascending ? 1 : -1));
+      }
+      return hit.slice(0, max);
+    };
     const chain = {
       select: (c?: string) => { columns = c ?? ''; return chain; },
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
-      limit: () => chain,
-      order: () => chain,
+      not: (col: string, op: string, v: unknown) => {
+        if (op !== 'is' || v !== null) throw new Error(`fake: not.${op} is not supported`);
+        filters.push((r) => r[col] !== null && r[col] !== undefined);
+        return chain;
+      },
+      in: (col: string, values: unknown[]) => { filters.push((r) => values.includes(r[col])); return chain; },
+      limit: (n: number) => { max = n; return chain; },
+      order: (col: string, o?: { ascending?: boolean }) => { sort = { col, ascending: o?.ascending ?? true }; return chain; },
       update: (values: Row) => { update = values; return chain; },
       delete: () => { remove = true; return chain; },
       insert: async (row: Row) => {
@@ -111,6 +126,38 @@ describe('pictureFromAnswer', () => {
   });
 });
 
+// A picture's file name carries its style (sketches/<recipe>-<style>-<hex>).
+describe('restyleCandidates', () => {
+  const pic = (id: string, style: string) => OWN(`sketches/${id}-${style}-1a2b3c4d.png`);
+  const db = () => fakeDatabase({
+    recipes: [
+      // Shown with its drawing: no cover, or a handwritten card.
+      recipe({ id: 'a', title: 'A', sketch_url: pic('a', 'marker') }),
+      recipe({ id: 'b', title: 'B', sketch_url: pic('b', 'cezanne'), image_url: OWN('card.jpg'), cover_shows_dish: false }),
+      // Shown with a photo of the dish (or a cover nobody looked at): left alone.
+      recipe({ id: 'g', title: 'G', sketch_url: pic('g', 'marker'), image_url: OWN('dish.jpg'), cover_shows_dish: true }),
+      recipe({ id: 'h', title: 'H', sketch_url: pic('h', 'marker'), image_url: OWN('dish.jpg'), cover_shows_dish: null }),
+      // The drawing is the cover itself.
+      recipe({ id: 'i', title: 'I', sketch_url: pic('i', 'marker'), image_url: pic('i', 'marker'), cover_shows_dish: true }),
+      // Shows a marker drawing, but a painting is already among its photos.
+      recipe({ id: 'c', title: 'C', sketch_url: pic('c', 'marker') }),
+      recipe({ id: 'd', title: 'D', sketch_url: null }),
+      recipe({ id: 'e', title: 'E', sketch_url: pic('e', 'marker'), dish_look: '' }),
+      // Made before the style was in the name: its style is not known.
+      recipe({ id: 'f', title: 'F', sketch_url: OWN('sketches/f-1a2b3c4d.jpg') }),
+    ],
+    recipe_images: [
+      { recipe_id: 'c', url: pic('c', 'cezanne'), source: 'sketch' },
+      { recipe_id: 'a', url: OWN('sketches/a-cezanne-but-an-upload.jpg'), source: 'upload' },
+    ],
+  });
+
+  it('is every recipe shown with a picture in another style, none in the chosen one, and a description to paint from', async () => {
+    expect((await restyleCandidates(db().supabase, 'cezanne')).sort((x, y) => x.id.localeCompare(y.id))).toEqual([{ id: 'a', title: 'A' }, { id: 'f', title: 'F' }, { id: 'i', title: 'I' }]);
+    expect((await restyleCandidates(db().supabase, 'marker')).map((r) => r.id).sort()).toEqual(['b', 'f']);
+  });
+});
+
 describe('readSketchModel', () => {
   it('is off without a model, or with an id the app does not offer', async () => {
     expect(await readSketchModel(fakeDatabase({ settings: [{ id: 1, sketch_model: null }] }).supabase)).toBeNull();
@@ -142,14 +189,15 @@ describe('illustrateRecipe', () => {
     const db = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
     const { client } = imageClient(drawing);
     expect(await illustrateRecipe(db.supabase, 'r1', { model: 'gemini-nano-banana-3', client })).toMatchObject({ outcome: 'drawn' });
-    expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
+    // The file name says the style it was made in: the still life by default.
+    expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-cezanne-[0-9a-f]{8}\.png$/)]);
     expect(db.tables.recipes[0].sketch_url).toBe(OWN(db.uploads[0]));
     expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'success', recipe_id: 'r1', user_id: 'u1' })]);
     // In the gallery, so it can be chosen as the cover like any photo.
     expect(db.tables.recipe_images).toEqual([expect.objectContaining({ recipe_id: 'r1', url: OWN(db.uploads[0]), source: 'sketch' })]);
   });
 
-  it('draws again on request: the new drawing replaces the old, in the gallery and as the chosen cover', async () => {
+  it('draws again on request: the new picture is shown and takes the cover, the old one stays in the gallery', async () => {
     const old = OWN('sketches/r1-old.png');
     const db = fakeDatabase({
       recipes: [recipe({ image_url: old, cover_shows_dish: true, sketch_url: old })],
@@ -160,8 +208,10 @@ describe('illustrateRecipe', () => {
     const fresh = OWN(db.uploads[0]);
     expect(result).toMatchObject({ outcome: 'drawn', sketch_url: fresh, image_url: fresh });
     expect(db.tables.recipes[0]).toMatchObject({ sketch_url: fresh, image_url: fresh });
-    expect(db.tables.recipe_images.map((i) => i.url)).toEqual([OWN('card.jpg'), fresh]);
-    expect(db.removedFiles).toEqual(['sketches/r1-old.png']);
+    // The old picture may be in another style and cannot be made again.
+    expect(db.tables.recipe_images.map((i) => i.url)).toEqual([OWN('card.jpg'), old, fresh]);
+    expect(db.tables.recipe_images[2]).toMatchObject({ source: 'sketch', sort_order: 2 });
+    expect(db.removedFiles).toEqual([]);
   });
 
   it('draws again without touching a cover the person chose that is not the drawing', async () => {
@@ -278,7 +328,7 @@ describe('illustrateRecipe', () => {
 
     const marker = fakeDatabase({ settings: [{ id: 1, sketch_style: 'marker' }], recipes: [recipe()], recipe_images: [] });
     await illustrateRecipe(marker.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(answer).client });
-    expect(marker.uploads).toEqual([expect.stringMatching(/^sketches\/r1-[0-9a-f]{8}\.png$/)]);
+    expect(marker.uploads).toEqual([expect.stringMatching(/^sketches\/r1-marker-[0-9a-f]{8}\.png$/)]);
     const png = PNG.sync.read(Buffer.from(marker.uploaded[0]));
     const paper = rgbOf(sketchStyleFor('marker').onPaper!.paper);
     for (const [x, y] of [[0, 0], [63, 47], [10, 40]]) {
@@ -288,7 +338,7 @@ describe('illustrateRecipe', () => {
 
     const painted = fakeDatabase({ recipes: [recipe()], recipe_images: [] });
     await illustrateRecipe(painted.supabase, 'r1', { model: 'gemini-nano-banana-3', client: imageClient(answer).client });
-    expect(painted.uploads).toEqual([expect.stringMatching(/\.jpg$/)]);
+    expect(painted.uploads).toEqual([expect.stringMatching(/^sketches\/r1-cezanne-[0-9a-f]{8}\.jpg$/)]);
     expect(Buffer.from(painted.uploaded[0]).toString('base64')).toBe(beige);
   });
 

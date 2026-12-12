@@ -10,7 +10,8 @@ import { apiFetch } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
 import { MEAL_TYPES, DEFAULT_MEAL_TYPE, LANGUAGES, TAG_GROUPS } from '@/lib/constants';
-import type { Recipe, RecipeTranslation, Collection, LinkedPerson } from '@/types';
+import type { Recipe, RecipeImage, RecipeTranslation, Collection, LinkedPerson } from '@/types';
+import { afterDeletingPicture } from '@/lib/pictureAfterDelete';
 import { CookMode } from '@/components/CookMode';
 import { AskRecipeSheet } from '@/components/AskRecipeSheet';
 import { CollectionsSheet } from '@/components/CollectionsSheet';
@@ -182,6 +183,20 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     } finally {
       setAdopting(false);
     }
+  }
+
+  /**
+   * Deletes a picture from the gallery. Deleting the picture the app made
+   * that the recipe shows puts the one before it in its place (new pictures
+   * keep the old ones, so that is the way back).
+   */
+  async function handleDeleteImage(image: RecipeImage) {
+    if (!recipe) return;
+    const shownBefore = recipe;
+    const imagesBefore = images;
+    if (!(await deleteImage(image))) return;
+    const change = afterDeletingPicture(shownBefore, imagesBefore, image);
+    if (change) onUpdateRecipe(shownBefore.id, change);
   }
 
   /** Points the recipe at a different picture. The previous one stays in the gallery. */
@@ -1099,11 +1114,12 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 <RecipeGallery
                   images={images}
                   coverUrl={recipe.image_url || null}
+                  sketchUrl={recipe.sketch_url ?? null}
                   busy={galleryBusy}
                   drawing={isDrawing}
                   readOnly={isLinked}
                   onAdd={addImages}
-                  onDelete={deleteImage}
+                  onDelete={handleDeleteImage}
                   onSetCover={setCoverImage}
                 />
               </div>
