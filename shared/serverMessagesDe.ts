@@ -144,8 +144,8 @@ const server: Record<string, string> = {
     'Dein Konto braucht eine E-Mail-Adresse, um Rezepte zu senden.',
   'You cannot send a recipe to yourself.': 'Du kannst dir nicht selbst ein Rezept senden.',
   'You do not own this recipe.': 'Dieses Rezept gehört dir nicht.',
-  'You can send up to {limit} recipes a day. Try again tomorrow.':
-    'Du kannst bis zu {limit} Rezepte am Tag senden. Versuche es morgen wieder.',
+  'You can send up to {limit} recipes or collections a day. Try again tomorrow.':
+    'Du kannst bis zu {limit} Rezepte oder Sammlungen am Tag senden. Versuche es morgen wieder.',
   'You already sent this recipe to that address — it is still pending.':
     'Du hast dieses Rezept schon an diese Adresse gesendet – es wartet dort noch.',
   'Confirm your email address before accepting recipes sent to it.':
@@ -154,6 +154,18 @@ const server: Record<string, string> = {
     'Dieses gesendete Rezept wurde nicht gefunden oder ist schon erledigt.',
   'The original recipe no longer exists.': 'Das ursprüngliche Rezept gibt es nicht mehr.',
   'Failed to process share request.': 'Die Anfrage konnte nicht verarbeitet werden.',
+
+  // Sending a collection (api/share.ts, api/_lib/collectionShare.ts)
+  'You cannot send a collection to yourself.': 'Du kannst dir nicht selbst eine Sammlung senden.',
+  'Collection not found.': 'Sammlung nicht gefunden.',
+  'You do not own this collection.': 'Diese Sammlung gehört dir nicht.',
+  'This collection has none of your own recipes to send.':
+    'In dieser Sammlung ist keines deiner eigenen Rezepte, das du senden könntest.',
+  'A collection can be sent with up to {max} recipes. This one has {count}.':
+    'Eine Sammlung kann mit bis zu {max} Rezepten gesendet werden. Diese hat {count}.',
+  'You already sent this collection to that address — it is still pending.':
+    'Du hast diese Sammlung schon an diese Adresse gesendet – sie wartet dort noch.',
+  'The collection no longer exists.': 'Die Sammlung gibt es nicht mehr.',
 
   // Imports from the iPhone, as stored in recipe_imports
   'No recipe could be read from this picture.': 'Aus diesem Bild ließ sich kein Rezept lesen.',

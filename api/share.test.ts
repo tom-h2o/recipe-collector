@@ -65,7 +65,11 @@ const ORIGINAL = { id: SHARE.recipe_id, user_id: 'sender-1', title: 'Soup', ingr
 
 const ME = { id: 'me-1', email: 'me@example.com', emailConfirmed: true };
 
-async function loadHandler(user: { id: string; email: string | null; emailConfirmed?: boolean } | null, answer: (call: Call) => Result) {
+async function loadHandler(
+  user: { id: string; email: string | null; emailConfirmed?: boolean } | null,
+  answer: (call: Call) => Result,
+  acceptCollection?: (...args: unknown[]) => Promise<unknown>,
+) {
   vi.resetModules();
   const fake = fakeSupabase(answer);
   vi.doMock('./_lib/supabase.js', () => ({
@@ -73,6 +77,12 @@ async function loadHandler(user: { id: string; email: string | null; emailConfir
     getAuthenticatedUser: vi.fn().mockResolvedValue(user),
   }));
   vi.doMock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
+  if (acceptCollection) {
+    const real = await vi.importActual<typeof import('./_lib/collectionShare')>('./_lib/collectionShare');
+    vi.doMock('./_lib/collectionShare.js', () => ({ ...real, acceptCollectionShare: acceptCollection }));
+  } else {
+    vi.doUnmock('./_lib/collectionShare.js');
+  }
   const mod = await import('./share');
   return { handler: mod.default, calls: fake.calls, DAILY_SHARE_LIMIT: mod.DAILY_SHARE_LIMIT };
 }
@@ -211,5 +221,136 @@ describe('/api/share — accept', () => {
     await handler(post(accept), res);
     expect(res.statusCode).toBe(403);
     expect(calls).toEqual([]);
+  });
+});
+
+const COLLECTION_ID = '33333333-3333-4333-8333-333333333333';
+const OWN_PHOTO = 'https://proj.supabase.co/storage/v1/object/public/recipe-images/a.jpg';
+
+describe('/api/share — send a collection', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://proj.supabase.co');
+  });
+
+  const send = { action: 'send-collection', collectionId: COLLECTION_ID, recipientEmail: 'Friend@example.com' };
+
+  /** A collection of ME's with two of their recipes and one of a connected account's. */
+  const shelf = (owner = ME.id, pending: unknown = null, sentToday = 0) => (call: Call): Result => {
+    if (call.table === 'collections') return { data: { id: COLLECTION_ID, name: 'Soups', user_id: owner } };
+    if (call.table === 'recipe_collections') {
+      return { data: [{ recipe_id: 'r1', added_at: '2026-12-02' }, { recipe_id: 'r2', added_at: '2026-12-01' }, { recipe_id: 'linked', added_at: '2026-12-03' }] };
+    }
+    // The owner filter is what leaves the connected account's recipe out.
+    if (call.table === 'recipes') return { data: has(call, 'eq', 'user_id', ME.id) ? [{ id: 'r1', image_url: OWN_PHOTO }, { id: 'r2', image_url: 'https://tracker.example/p.gif' }] : [] };
+    if (call.table === 'recipe_shares' && call.verb === 'select') return { count: sentToday, data: pending };
+    return {};
+  };
+
+  it('puts the collection in the recipient\'s inbox: its name, its size and only our own pictures', async () => {
+    const { handler, calls } = await loadHandler(ME, shelf());
+    const res = createResponse();
+    await handler(post(send), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ ok: true, count: 2 });
+    const inserted = calls.find((c) => c.table === 'recipe_shares' && c.verb === 'insert')!;
+    expect(inserted.payload).toEqual({
+      collection_id: COLLECTION_ID,
+      recipe_title: 'Soups',
+      recipe_count: 2,
+      recipe_image_url: OWN_PHOTO,
+      preview_images: [OWN_PHOTO],
+      sender_id: ME.id,
+      sender_email: ME.email,
+      recipient_email: 'friend@example.com',
+    });
+    expect(calls.some((c) => c.table === 'contacts' && c.verb === 'upsert')).toBe(true);
+  });
+
+  it('refuses someone else\'s collection', async () => {
+    const { handler, calls } = await loadHandler(ME, shelf('someone-else'));
+    const res = createResponse();
+    await handler(post(send), res);
+    expect(res.statusCode).toBe(403);
+    expect(res.body).toEqual({ error: 'You do not own this collection.' });
+    expect(calls.some((c) => c.verb === 'insert')).toBe(false);
+  });
+
+  it('refuses sending it to oneself', async () => {
+    const { handler, calls } = await loadHandler(ME, shelf());
+    const res = createResponse();
+    await handler(post({ ...send, recipientEmail: 'ME@example.com' }), res);
+    expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  it('counts as one send in the day\'s allowance', async () => {
+    const { handler, calls, DAILY_SHARE_LIMIT } = await loadHandler(ME, shelf(ME.id, null, 30));
+    expect(DAILY_SHARE_LIMIT).toBe(30);
+    const res = createResponse();
+    await handler(post(send), res);
+    expect(res.statusCode).toBe(429);
+    expect(res.body).toEqual({ error: 'You can send up to 30 recipes or collections a day. Try again tomorrow.' });
+    expect(calls.some((c) => c.verb === 'insert')).toBe(false);
+  });
+
+  it('does not send the same collection twice while the first is still pending', async () => {
+    const { handler, calls } = await loadHandler(ME, shelf(ME.id, { id: 'pending-1' }));
+    const res = createResponse();
+    await handler(post(send), res);
+    expect(res.statusCode).toBe(409);
+    const lookup = calls.filter((c) => c.table === 'recipe_shares' && c.verb === 'select').at(-1)!;
+    expect(has(lookup, 'eq', 'collection_id', COLLECTION_ID)).toBe(true);
+    expect(has(lookup, 'eq', 'recipient_email', 'friend@example.com')).toBe(true);
+    expect(has(lookup, 'eq', 'status', 'pending')).toBe(true);
+  });
+});
+
+describe('/api/share — accept a collection', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const COLLECTION_SHARE = { ...SHARE, recipe_id: null, collection_id: COLLECTION_ID };
+  const accept = { action: 'accept', shareId: SHARE.id, language: 'de' };
+  const claimed = (call: Call): Result => (call.table === 'recipe_shares' && call.verb === 'update' ? { data: COLLECTION_SHARE } : {});
+
+  it('copies it in the recipient\'s language and answers with the new collection', async () => {
+    const acceptCollection = vi.fn().mockResolvedValue({ kind: 'ok', collectionId: 'new-col', collectionName: 'Suppen (von Anna)', copied: 2, alreadyHad: 1, skipped: 0 });
+    const { handler, calls } = await loadHandler(ME, claimed, acceptCollection);
+    const res = createResponse();
+    await handler(post(accept), res);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ ok: true, collectionId: 'new-col', collectionName: 'Suppen (von Anna)', copied: 2, alreadyHad: 1, skipped: 0 });
+    expect(acceptCollection).toHaveBeenCalledWith(expect.anything(), COLLECTION_SHARE, ME.id, 'de');
+    // Nothing of the single-recipe path.
+    expect(calls.some((c) => c.table === 'recipes')).toBe(false);
+  });
+
+  it('answers 404 when the collection is gone', async () => {
+    const { handler } = await loadHandler(ME, claimed, vi.fn().mockResolvedValue({ kind: 'gone' }));
+    const res = createResponse();
+    await handler(post(accept), res);
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toEqual({ error: 'The collection no longer exists.' });
+  });
+
+  it('gives the share back when copying fails', async () => {
+    const { handler, calls } = await loadHandler(ME, claimed, vi.fn().mockRejectedValue(new Error('insert refused')));
+    const res = createResponse();
+    await handler(post(accept), res);
+    expect(res.statusCode).toBe(500);
+    expect(res.body).toEqual({ error: 'Failed to process share request.' });
+    const updates = calls.filter((c) => c.table === 'recipe_shares' && c.verb === 'update');
+    expect(updates.map((u) => u.payload)).toEqual([{ status: 'accepted' }, { status: 'pending' }]);
+  });
+
+  it('defaults to English for a client that sends no language', async () => {
+    const acceptCollection = vi.fn().mockResolvedValue({ kind: 'gone' });
+    const { handler } = await loadHandler(ME, claimed, acceptCollection);
+    await handler(post({ action: 'accept', shareId: SHARE.id }), createResponse());
+    expect(acceptCollection).toHaveBeenCalledWith(expect.anything(), COLLECTION_SHARE, ME.id, 'en');
   });
 });

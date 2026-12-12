@@ -104,7 +104,7 @@ test.describe('the Inbox', () => {
     await expect(page.getByText('anna@example.com')).toBeVisible();
     await page.getByRole('button', { name: 'Add to my recipes' }).click();
 
-    await expect.poll(() => sent.share).toEqual([{ action: 'accept', shareId: SHARE.id }]);
+    await expect.poll(() => sent.share).toEqual([{ action: 'accept', shareId: SHARE.id, language: 'en' }]);
     await expect(page.getByText('"Omas Apfelkuchen" added to your recipes!')).toBeVisible();
     await expect(page.getByText('Your inbox is empty')).toBeVisible();
     // The tab's badge follows.

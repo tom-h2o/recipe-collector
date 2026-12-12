@@ -4,19 +4,30 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
-import type { Recipe, Contact } from '@/types';
-import { useT } from '@/i18n';
+import type { Contact } from '@/types';
+import { tn, useT } from '@/i18n';
+
+/** What is being sent: one recipe, or a whole collection (migration 0089). */
+export type SendSubject =
+  | { kind: 'recipe'; title: string }
+  | { kind: 'collection'; title: string; count: number };
 
 interface Props {
-  recipe: Recipe;
+  subject: SendSubject;
   contacts: Contact[];
   isOpen: boolean;
   onClose: () => void;
-  onSend: (recipe: Recipe, recipientEmail: string) => Promise<boolean>;
+  onSend: (recipientEmail: string) => Promise<boolean>;
 }
 
-export function SendRecipeModal({ recipe, contacts, isOpen, onClose, onSend }: Props) {
+/**
+ * Sending to someone by email address, with the addresses sent to before as
+ * suggestions. The same form for a recipe and a collection, so the two read
+ * as one feature.
+ */
+export function SendRecipeModal({ subject, contacts, isOpen, onClose, onSend }: Props) {
   const t = useT();
+  const isCollection = subject.kind === 'collection';
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +52,7 @@ export function SendRecipeModal({ recipe, contacts, isOpen, onClose, onSend }: P
     setError(null);
     setIsSubmitting(true);
     try {
-      const ok = await onSend(recipe, email.trim());
+      const ok = await onSend(email.trim());
       if (ok) onClose();
     } finally {
       setIsSubmitting(false);
@@ -67,8 +78,14 @@ export function SendRecipeModal({ recipe, contacts, isOpen, onClose, onSend }: P
       >
         <div className="flex items-center justify-between">
           <div className="min-w-0">
-            <DialogTitle className="text-lg font-bold text-zinc-900 dark:text-zinc-50">{t('Send recipe')}</DialogTitle>
-            <DialogDescription className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5 truncate max-w-[220px]">{recipe.title}</DialogDescription>
+            <DialogTitle className="text-lg font-bold text-zinc-900 dark:text-zinc-50">{isCollection ? t('Send collection') : t('Send recipe')}</DialogTitle>
+            {/* A long name gives way; a collection's size stays in view. */}
+            <DialogDescription className="flex text-sm text-zinc-500 dark:text-zinc-400 mt-0.5 max-w-[240px]">
+              <span className="truncate">{subject.title}</span>
+              {subject.kind === 'collection' && (
+                <span className="shrink-0 whitespace-pre">{` · ${tn(subject.count, '{n} recipe', '{n} recipes')}`}</span>
+              )}
+            </DialogDescription>
           </div>
           <button
             type="button"
@@ -120,7 +137,9 @@ export function SendRecipeModal({ recipe, contacts, isOpen, onClose, onSend }: P
           )}
 
           <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">
-            {t('The recipient will see this recipe in their inbox and can choose to add it to their recipes.')}
+            {isCollection
+              ? t('The recipient will see this collection in their inbox and can add it to their own, with copies of your recipes in it. Recipes from connected accounts stay behind.')
+              : t('The recipient will see this recipe in their inbox and can choose to add it to their recipes.')}
           </p>
 
           <div className="flex gap-2">

@@ -289,9 +289,18 @@ export const shareSchema = z.discriminatedUnion('action', [
     recipeId: z.string().uuid(),
     recipientEmail: z.string().email(),
   }),
+  // A whole collection (migration 0089).
+  z.object({
+    action: z.literal('send-collection'),
+    collectionId: z.string().uuid(),
+    recipientEmail: z.string().email(),
+  }),
   z.object({
     action: z.literal('accept'),
     shareId: z.string().uuid(),
+    // The app's language, for the name of a collection that arrives beside
+    // one of the same name: "(von Anna)" or "(from Anna)".
+    language: z.enum(['en', 'de', 'fr', 'es']).optional().default('en'),
   }),
   z.object({
     action: z.literal('reject'),

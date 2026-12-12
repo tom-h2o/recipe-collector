@@ -326,9 +326,19 @@ export interface RecipeCollection {
   recipe_id: string;
 }
 
+/**
+ * Something sent to the signed-in person: a recipe, or since migration 0089 a
+ * whole collection (exactly one of `recipe_id` and `collection_id` is set).
+ * For a collection, `recipe_title` is its name, `recipe_count` how many of
+ * the sender's recipes it held when sent and `preview_images` up to four of
+ * their photos for the cover.
+ */
 export interface RecipeShare {
   id: string;
-  recipe_id: string;
+  recipe_id: string | null;
+  collection_id?: string | null;
+  recipe_count?: number | null;
+  preview_images?: string[] | null;
   recipe_title: string;
   recipe_description: string | null;
   recipe_image_url: string | null;

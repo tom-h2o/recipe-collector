@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, MoreHorizontal, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { CollectionCover } from '@/components/CollectionCover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,8 @@ interface Props {
   onDelete: (id: string) => Promise<void>;
   /** A collection's count and the pictures for its cover. */
   summaryOf: (id: string) => CollectionSummary;
+  /** Send the open collection to someone; no button without it. */
+  onSend?: (collection: Collection) => void;
 }
 
 const MAX_COLLECTION_NAME = 40;
@@ -51,13 +53,14 @@ function writeFolded(folded: boolean) {
  * the shelf away (on a phone it moves the first recipe down by about 190 px),
  * and it stays folded on this device until opened again. An open collection
  * replaces the shelf with its own head: back to all recipes, its cover, name
- * and size, and ⋯ for renaming and deleting. With no collections nothing is
+ * and size, a paper plane to send it to someone (as copies, migration 0089),
+ * and ⋯ for renaming and deleting. With no collections nothing is
  * shown; the first one is made from a recipe ("Add to a collection").
  *
  * They used to be a row of chips with a pencil and a bin that appeared only on
  * mouse hover. Editing is its own sheet, and deleting asks first.
  */
-export function CollectionBar({ collections, activeCollectionId, onChange, onCreate, onRename, onDelete, summaryOf }: Props) {
+export function CollectionBar({ collections, activeCollectionId, onChange, onCreate, onRename, onDelete, summaryOf, onSend }: Props) {
   const t = useT();
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
@@ -147,14 +150,27 @@ export function CollectionBar({ collections, activeCollectionId, onChange, onCre
           </button>
           <CollectionCover pictures={summaryOf(active.id).pictures} className="w-12 h-12 shrink-0 rounded-xl" />
           <div className="flex-1 min-w-0">
-            <h2 className="font-serif text-xl leading-tight text-sk-on-surface dark:text-foreground truncate">{active.name}</h2>
+            {/* Two lines before it is cut: the send and ⋯ buttons leave a phone little room. */}
+            <h2 className="font-serif text-xl leading-tight text-sk-on-surface dark:text-foreground line-clamp-2 hyphens-auto break-words">{active.name}</h2>
             <p className="text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">{tn(countOf(active.id), '{n} recipe', '{n} recipes')}</p>
           </div>
+          {/* An empty collection has nothing to send. */}
+          {onSend && countOf(active.id) > 0 && (
+            <button
+              type="button"
+              onClick={() => onSend(active)}
+              aria-label={t('Send collection')}
+              title={t('Send collection')}
+              className="h-10 w-10 shrink-0 rounded-full text-sk-primary dark:text-primary flex items-center justify-center hover:bg-sk-surface-low dark:hover:bg-muted"
+            >
+              <Send className="w-5 h-5" aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => { setError(null); setManaging(true); }}
             aria-label={t('Edit collections')}
-            className="h-10 w-10 shrink-0 rounded-full text-sk-on-surface-variant dark:text-muted-foreground flex items-center justify-center hover:bg-sk-surface-low dark:hover:bg-muted"
+            className={cn('h-10 w-10 shrink-0 rounded-full text-sk-on-surface-variant dark:text-muted-foreground flex items-center justify-center hover:bg-sk-surface-low dark:hover:bg-muted', onSend && countOf(active.id) > 0 && '-ml-2')}
           >
             <MoreHorizontal className="w-5 h-5" aria-hidden="true" />
           </button>

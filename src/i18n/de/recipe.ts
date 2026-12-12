@@ -252,8 +252,8 @@ const recipe: Record<string, string> = {
   'Failed to accept recipe. Check your connection.': 'Das Rezept konnte nicht übernommen werden. Prüfe deine Verbindung.',
   'Failed to reject recipe.': 'Das Rezept konnte nicht abgelehnt werden.',
   'Your inbox is empty': 'Deine Inbox ist leer',
-  'Recipes people send you, and requests to connect accounts, appear here.':
-    'Hier erscheinen Rezepte, die dir jemand sendet, und Anfragen, Konten zu verknüpfen.',
+  'Recipes and collections people send you, and requests to connect accounts, appear here.':
+    'Hier erscheinen Rezepte und Sammlungen, die dir jemand sendet, und Anfragen, Konten zu verknüpfen.',
   'Recipe Inbox': 'Rezept-Inbox',
   'Connection request': 'Verknüpfungsanfrage',
   '<b>{email}</b> wants to connect. You would each be able to browse the other’s recipes and save copies — your whole collection, not selected recipes. Neither of you can edit the other’s.':
@@ -261,6 +261,21 @@ const recipe: Record<string, string> = {
   'Connect': 'Verknüpfen',
   'From <b>{email}</b>': 'Von <b>{email}</b>',
   'Add to my recipes': 'Zu meinen Rezepten',
+
+  // ── Sending a collection, and accepting one (migration 0089) ───────────────
+  'Send collection': 'Sammlung senden',
+  'The recipient will see this collection in their inbox and can add it to their own, with copies of your recipes in it. Recipes from connected accounts stay behind.':
+    'Die Sammlung erscheint in der Inbox der Person. Nimmt sie sie an, bekommt sie die Sammlung mit Kopien deiner Rezepte darin. Rezepte aus verknüpften Konten bleiben hier.',
+  '"{name}" sent to {email}!': '„{name}“ an {email} gesendet!',
+  'Failed to send the collection.': 'Die Sammlung konnte nicht gesendet werden.',
+  'Failed to send the collection. Check your connection.': 'Die Sammlung konnte nicht gesendet werden. Prüfe deine Verbindung.',
+  'Failed to accept the collection.': 'Die Sammlung konnte nicht übernommen werden.',
+  'Failed to accept the collection. Check your connection.': 'Die Sammlung konnte nicht übernommen werden. Prüfe deine Verbindung.',
+  'Add to my collections': 'Zu meinen Sammlungen',
+  '"{name}" is now one of your collections.': '„{name}“ ist jetzt eine deiner Sammlungen.',
+  '{n} new recipe': '{n} neues Rezept',
+  '{n} new recipes': '{n} neue Rezepte',
+  '{n} you had already': '{n} hattest du schon',
 
   // ── Ask about this recipe (AskRecipeSheet) ─────────────────────────────────
   'Ask about this recipe': 'Frag zu diesem Rezept',

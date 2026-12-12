@@ -32,6 +32,16 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-20',
+    date: '2026-12-12',
+    title: msg('Send a whole collection'),
+    items: [
+      msg('Open a collection and tap the paper plane to send it to someone by email, like a single recipe.'),
+      msg('It arrives in their inbox with its cover. Accepting it gives them the collection with copies of your recipes in it; recipes they already have are not copied twice.'),
+      msg('Cards in the inbox now have their buttons underneath, so nothing runs off a narrow screen.'),
+    ],
+  },
+  {
     id: '2027-01-19',
     date: '2026-12-12',
     title: msg('Speisekammer in handwriting'),

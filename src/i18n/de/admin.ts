@@ -222,6 +222,13 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Send a whole collection': 'Ganze Sammlungen senden',
+  'Open a collection and tap the paper plane to send it to someone by email, like a single recipe.':
+    'Öffne eine Sammlung und tippe auf den Papierflieger, um sie per E-Mail an jemanden zu senden, wie ein einzelnes Rezept.',
+  'It arrives in their inbox with its cover. Accepting it gives them the collection with copies of your recipes in it; recipes they already have are not copied twice.':
+    'Die Sammlung kommt mit Titelbild in der Inbox an. Wer sie annimmt, bekommt die Sammlung mit Kopien deiner Rezepte darin; Rezepte, die schon da sind, werden nicht doppelt angelegt.',
+  'Cards in the inbox now have their buttons underneath, so nothing runs off a narrow screen.':
+    'Die Karten in der Inbox haben ihre Knöpfe jetzt darunter, damit auf schmalen Bildschirmen nichts über den Rand ragt.',
   'Speisekammer in handwriting': 'Speisekammer in Schreibschrift',
   'The name at the top is now written in a flowing script, like a label on a preserving jar, and set larger on the phone.':
     'Der Name oben steht jetzt in geschwungener Schreibschrift, wie ein Etikett auf einem Einmachglas, und ist auf dem Handy größer.',

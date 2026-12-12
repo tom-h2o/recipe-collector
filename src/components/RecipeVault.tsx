@@ -43,6 +43,8 @@ interface Props {
   onRenameCollection: (id: string, name: string) => Promise<void>;
   /** Count and cover of a collection. */
   summaryOf: (id: string) => CollectionSummary;
+  /** Send the open collection to someone (migration 0089). */
+  onSendCollection?: (collection: Collection) => void;
   onLoadMore: () => void;
   onOpenRecipe: (r: Recipe) => void;
   onToggleFavourite: (r: Recipe, e: React.MouseEvent) => void;
@@ -62,7 +64,7 @@ export function RecipeVault({
   collections, activeCollectionId,
   linkedPeople = [], activeOwnerId = null, currentUserId = null, onOwnerChange,
   sortBy, onSortChange,
-  onSearchChange, onFiltersChange, onCollectionChange, onCreateCollection, onDeleteCollection, onRenameCollection, summaryOf,
+  onSearchChange, onFiltersChange, onCollectionChange, onCreateCollection, onDeleteCollection, onRenameCollection, summaryOf, onSendCollection,
   onLoadMore, onOpenRecipe, onToggleFavourite,
   banner, newRecipeIds, onRefresh,
 }: Props) {
@@ -156,6 +158,7 @@ export function RecipeVault({
           onRename={onRenameCollection}
           onDelete={onDeleteCollection}
           summaryOf={summaryOf}
+          onSend={onSendCollection}
         />
 
         <FilterBar
