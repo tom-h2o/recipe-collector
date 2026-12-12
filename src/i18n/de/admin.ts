@@ -229,6 +229,10 @@ const admin: Record<string, string> = {
     'Temperaturen stehen im Kochmodus in deiner Einheit (°C oder °F), und ein übersetztes Rezept behält seinen übersetzten Titel.',
   'Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.':
     'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
+  'Earlier pictures are kept': 'Frühere Bilder bleiben',
+  '⋯ → New picture keeps the picture made before among the photos. Tap it there to make it the cover again.':
+    '⋯ → Neues Bild behält das bisherige Bild bei den Fotos. Dort kannst du es wieder zum Titelbild machen.',
+  'Delete the newest picture, and the one before it comes back.': 'Löschst du das neueste Bild, kommt das vorige zurück.',
   'Dishes painted as a still life': 'Gerichte als Stillleben gemalt',
   'New pictures of dishes are painted like an old still life, each dish on a table of its own, in a light of its own.': 'Neue Bilder von Gerichten werden wie ein altes Stillleben gemalt, jedes Gericht auf seinem eigenen Tisch, in seinem eigenen Licht.',
   'Pictures made before stay as they are. ⋯ → New picture paints a new one.': 'Fertige Bilder bleiben, wie sie sind. ⋯ → Neues Bild malt ein neues.',

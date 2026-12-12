@@ -40,12 +40,21 @@ function fakeDatabase(tables: Record<string, Row[]>, { missingColumn }: { missin
     let update: Row | null = null;
     let remove = false;
     let columns = '';
-    const rows = () => (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+    let sort: { col: string; ascending: boolean } | null = null;
+    let max = Infinity;
+    const rows = () => {
+      const hit = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+      if (sort) {
+        const { col, ascending } = sort;
+        hit.sort((a, b) => (Number(a[col] ?? 0) - Number(b[col] ?? 0)) * (ascending ? 1 : -1));
+      }
+      return hit.slice(0, max);
+    };
     const chain = {
       select: (c?: string) => { columns = c ?? ''; return chain; },
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
-      limit: () => chain,
-      order: () => chain,
+      limit: (n: number) => { max = n; return chain; },
+      order: (col: string, o?: { ascending?: boolean }) => { sort = { col, ascending: o?.ascending ?? true }; return chain; },
       update: (values: Row) => { update = values; return chain; },
       delete: () => { remove = true; return chain; },
       insert: async (row: Row) => {
@@ -149,7 +158,7 @@ describe('illustrateRecipe', () => {
     expect(db.tables.recipe_images).toEqual([expect.objectContaining({ recipe_id: 'r1', url: OWN(db.uploads[0]), source: 'sketch' })]);
   });
 
-  it('draws again on request: the new drawing replaces the old, in the gallery and as the chosen cover', async () => {
+  it('draws again on request: the new picture is shown and takes the cover, the old one stays in the gallery', async () => {
     const old = OWN('sketches/r1-old.png');
     const db = fakeDatabase({
       recipes: [recipe({ image_url: old, cover_shows_dish: true, sketch_url: old })],
@@ -160,8 +169,10 @@ describe('illustrateRecipe', () => {
     const fresh = OWN(db.uploads[0]);
     expect(result).toMatchObject({ outcome: 'drawn', sketch_url: fresh, image_url: fresh });
     expect(db.tables.recipes[0]).toMatchObject({ sketch_url: fresh, image_url: fresh });
-    expect(db.tables.recipe_images.map((i) => i.url)).toEqual([OWN('card.jpg'), fresh]);
-    expect(db.removedFiles).toEqual(['sketches/r1-old.png']);
+    // The old picture may be in another style and cannot be made again.
+    expect(db.tables.recipe_images.map((i) => i.url)).toEqual([OWN('card.jpg'), old, fresh]);
+    expect(db.tables.recipe_images[2]).toMatchObject({ source: 'sketch', sort_order: 2 });
+    expect(db.removedFiles).toEqual([]);
   });
 
   it('draws again without touching a cover the person chose that is not the drawing', async () => {

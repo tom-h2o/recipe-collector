@@ -9,6 +9,8 @@ import { useT } from '@/i18n';
 interface Props {
   images: RecipeImage[];
   coverUrl: string | null;
+  /** The picture the app made that the recipe shows (recipes.sketch_url). */
+  sketchUrl?: string | null;
   busy?: boolean;
   /** A drawing of the dish is being made: it will join the photos. */
   drawing?: boolean;
@@ -28,7 +30,7 @@ interface Props {
  * A thumbnail only opens the photo; making it the cover and deleting it are
  * buttons in the full-size view (PhotoViewer), large enough for a thumb.
  */
-export function RecipeGallery({ images, coverUrl, busy, drawing, readOnly, onAdd, onDelete, onSetCover }: Props) {
+export function RecipeGallery({ images, coverUrl, sketchUrl = null, busy, drawing, readOnly, onAdd, onDelete, onSetCover }: Props) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -112,6 +114,7 @@ export function RecipeGallery({ images, coverUrl, busy, drawing, readOnly, onAdd
         images={images}
         index={viewing}
         coverUrl={coverUrl}
+        sketchUrl={sketchUrl}
         busy={busy}
         readOnly={readOnly}
         onIndexChange={setViewing}

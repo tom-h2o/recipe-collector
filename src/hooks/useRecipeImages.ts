@@ -88,10 +88,10 @@ export function useRecipeImages(recipeId: string | null, userId: string | null) 
 
   /**
    * Removes an image from the gallery, and the underlying file when we hold one.
-   * External URLs have nothing to delete.
+   * External URLs have nothing to delete. True when the gallery row is gone.
    */
   const deleteImage = useCallback(
-    async (image: RecipeImage) => {
+    async (image: RecipeImage): Promise<boolean> => {
       setBusy(true);
       try {
         const { error } = await supabase.from('recipe_images').delete().eq('id', image.id);
@@ -103,8 +103,10 @@ export function useRecipeImages(recipeId: string | null, userId: string | null) 
         }
         setImages((prev) => prev.filter((i) => i.id !== image.id));
         toast.success(t('Photo removed'));
+        return true;
       } catch (err) {
         toast.error(err instanceof Error ? translateMessage(err.message) : t('Could not remove the photo.'));
+        return false;
       } finally {
         setBusy(false);
       }

@@ -266,8 +266,9 @@ type SketchRow = { id: string; user_id: string | null; image_url: string | null;
 /**
  * Puts a new drawing on the recipe: sketch_url, a gallery entry (source
  * `sketch`, so it can be chosen as the cover like any photo), and, when the
- * old drawing was the chosen cover, the cover too. The old drawing's entry
- * goes, and its file unless a shared copy of the recipe still shows it.
+ * old drawing was the chosen cover, the cover too. The old drawing stays in
+ * the gallery: it may be in another style (0092) and cannot be made again,
+ * so only the person removes it.
  */
 async function storeDrawing(supabase: SupabaseClient, row: SketchRow, drawing: { url: string; path: string }): Promise<{ image_url: string | null }> {
   const old = row.sketch_url;
@@ -281,19 +282,6 @@ async function storeDrawing(supabase: SupabaseClient, row: SketchRow, drawing: {
     recipe_id: row.id, user_id: row.user_id, url: drawing.url, storage_path: drawing.path, source: 'sketch', sort_order: next,
   });
   if (galleryError) throw galleryError;
-
-  if (old) {
-    await supabase.from('recipe_images').delete().eq('recipe_id', row.id).eq('url', old);
-    const oldPath = old.split(PHOTO_PATH_MARKER)[1]?.split('?')[0];
-    if (oldPath) {
-      const [bySketch, byCover] = await Promise.all([
-        supabase.from('recipes').select('id').eq('sketch_url', old).limit(1),
-        supabase.from('recipes').select('id').eq('image_url', old).limit(1),
-      ]);
-      const stillShown = (bySketch.data?.length ?? 0) + (byCover.data?.length ?? 0) > 0;
-      if (!bySketch.error && !byCover.error && !stillShown) await supabase.storage.from(BUCKET).remove([decodeURIComponent(oldPath)]);
-    }
-  }
   return { image_url };
 }
 
