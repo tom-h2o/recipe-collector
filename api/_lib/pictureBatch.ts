@@ -25,6 +25,15 @@ const MAX_RETRIED = 50;
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 /** A batch that cannot be read at all is given up after this (Batch mode promises 24 hours). */
 const UNREADABLE_AFTER_MS = 72 * 60 * 60 * 1000;
+/**
+ * How long one collection may go on starting batches and jobs. A function
+ * stops at 300 s (Vercel's default; vercel.json sets no maxDuration), and a
+ * job is claimed before its picture is stored, so one cut off there would be
+ * done without a picture and cost a repaint. What is left stays waiting for
+ * the next collection: the first one after the admin's backfill is about 190
+ * pictures.
+ */
+export const COLLECT_BUDGET_MS = 200_000;
 
 type JobRow = {
   id: string; scene_id: string; style: string; variant: string | null; prompt: string;
@@ -166,12 +175,20 @@ type BatchAnswer = {
   error?: { message?: string };
 };
 
-/** Reads the batches of waiting jobs (only one recipe's when given) and stores what finished. */
+/**
+ * Reads the batches of waiting jobs (only one recipe's when given) and stores
+ * what finished, until `budgetMs` (COLLECT_BUDGET_MS) has passed: after that
+ * no batch is read and no job claimed, and what is left counts as waiting.
+ * `now` is injectable for the tests.
+ */
 export async function collectBatches(
   supabase: SupabaseClient,
-  input: { recipeId?: string; client?: GoogleGenAI },
+  input: { recipeId?: string; client?: GoogleGenAI; budgetMs?: number; now?: () => number },
 ): Promise<{ done: number; failed: number; waiting: number }> {
   const totals = { done: 0, failed: 0, waiting: 0 };
+  const clock = input.now ?? Date.now;
+  const started = clock();
+  const outOfTime = () => clock() - started >= (input.budgetMs ?? COLLECT_BUDGET_MS);
 
   const { data: waitingRows, error } = await supabase.from('picture_jobs').select().eq('status', 'waiting');
   if (error) throw error;
@@ -185,7 +202,7 @@ export async function collectBatches(
   if (input.recipeId) jobs = jobs.filter((j) => scenes.get(j.scene_id)?.recipe_id === input.recipeId);
 
   // A waiting job with no batch never got one.
-  const now = Date.now();
+  const now = started;
   const orphans = jobs.filter((j) => !j.batch_name && now - new Date(j.requested_at).getTime() > ORPHAN_AFTER_MS);
   await markFailed(supabase, orphans.map((j) => j.id), 'It was never sent to a batch.');
   totals.failed += orphans.length;
@@ -200,7 +217,13 @@ export async function collectBatches(
 
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
 
-  for (const [name, batchJobs] of byBatch) {
+  const batches = [...byBatch];
+  for (const [index, [name, batchJobs]] of batches.entries()) {
+    if (outOfTime()) {
+      // Left for the next collection, still waiting.
+      totals.waiting += batches.slice(index).reduce((sum, [, jobs]) => sum + jobs.length, 0);
+      break;
+    }
     try {
       const batch = await client.batches.get({ name });
       const state = String(batch.state ?? '');
@@ -208,7 +231,11 @@ export async function collectBatches(
         const answers = (batch.dest?.inlinedResponses ?? []) as BatchAnswer[];
         const byJob = new Map<string, BatchAnswer>();
         for (const answer of answers) { const id = answer.metadata?.job_id; if (id) byJob.set(id, answer); }
-        for (const job of batchJobs) {
+        for (const [at, job] of batchJobs.entries()) {
+          if (outOfTime()) {
+            totals.waiting += batchJobs.length - at;
+            break;
+          }
           const outcome = await collectOne(supabase, job, scenes.get(job.scene_id), byJob.get(job.id), modelName(batch.model));
           if (outcome !== 'lost') totals[outcome] += 1;
         }

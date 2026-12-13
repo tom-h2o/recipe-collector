@@ -340,6 +340,41 @@ describe('collectBatches', () => {
     expect(old.logs[0]).toMatchObject({ endpoint: 'sketch-batch', status: 'error', user_id: null });
   });
 
+  it('stops claiming jobs once its time is spent, and leaves the rest waiting for the next collection', async () => {
+    const db = fakeDatabase({
+      recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }], scene_pictures: [],
+      picture_jobs: [
+        job({ id: 'j1', style: 'baroque' }), job({ id: 'j2', style: 'pop' }), job({ id: 'j3', style: 'cubism' }),
+        job({ id: 'j4', style: 'modern', batch_name: 'batches/b' }),
+      ],
+    });
+    // Storing a picture takes 60 of the 100 ms allowed: two are stored, then nothing more is started.
+    let time = 0;
+    const bucket = db.supabase.storage.from('recipe-images');
+    const timed = {
+      ...db.supabase,
+      storage: { from: () => ({ ...bucket, upload: async () => { time += 60; return { error: null }; } }) },
+    } as unknown as SupabaseClient;
+    const { client, get } = batchClient({
+      getBatches: {
+        'batches/a': { state: 'JOB_STATE_SUCCEEDED', responses: [picture('j1'), picture('j2'), picture('j3')] },
+        'batches/b': { state: 'JOB_STATE_SUCCEEDED', responses: [picture('j4')] },
+      },
+    });
+
+    const out = await collectBatches(timed, { client, budgetMs: 100, now: () => time });
+    expect(out).toEqual({ done: 2, failed: 0, waiting: 2 });
+    expect(db.tables.scene_pictures).toHaveLength(2);
+    expect(get.mock.calls.map((c) => (c[0] as { name: string }).name)).toEqual(['batches/a']);
+    const status = Object.fromEntries(db.tables.picture_jobs.map((j) => [j.id, j.status]));
+    expect(status).toEqual({ j1: 'done', j2: 'done', j3: 'waiting', j4: 'waiting' });
+    expect(db.logs).toHaveLength(2);
+
+    // The next collection takes them in.
+    expect(await collectBatches(timed, { client, budgetMs: 1000, now: () => time })).toEqual({ done: 2, failed: 0, waiting: 0 });
+    expect(db.tables.picture_jobs.every((j) => j.status === 'done')).toBe(true);
+  });
+
   it('fails a waiting job that never got a batch once it is old', async () => {
     const old = new Date(Date.now() - 3 * 3600_000).toISOString();
     const db = fakeDatabase({
