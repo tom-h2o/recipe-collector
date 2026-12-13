@@ -215,6 +215,25 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
   for (const row of covers.data ?? []) pathOf(row.image_url);
   // Missing in the minutes before the migration job: no drawings yet then.
   if (!sketches.error) for (const row of sketches.data ?? []) pathOf(row.sketch_url);
+  // Pictures of the scenes of their recipes (0093). Missing in the minutes
+  // before the migration job: no scenes yet then.
+  const mine = await supabase.from('recipes').select('id').eq('user_id', userId);
+  if (!mine.error) {
+    const sceneIds: string[] = [];
+    for (const group of chunks((mine.data ?? []).map((r) => r.id as string))) {
+      const scenes = await supabase.from('recipe_scenes').select('id').in('recipe_id', group);
+      if (scenes.error) break;
+      sceneIds.push(...(scenes.data ?? []).map((s) => s.id as string));
+    }
+    for (const group of chunks(sceneIds)) {
+      const pictures = await supabase.from('scene_pictures').select('url, storage_path').in('scene_id', group);
+      if (pictures.error) break;
+      for (const row of pictures.data ?? []) {
+        if (row.storage_path) paths.add(row.storage_path as string);
+        else pathOf(row.url);
+      }
+    }
+  }
   if (paths.size === 0) return [];
 
   const shared = new Set<string>();
@@ -239,6 +258,38 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
         const path = byUrl.get(row.sketch_url as string);
         if (path) shared.add(path);
       }
+    }
+  }
+  // A scene of another user's recipe that names the same file, by path or by
+  // address (a legacy picture has no path): a copy shows it.
+  const sceneUrls = new Map([...paths].map((path) => [supabase.storage.from('recipe-images').getPublicUrl(path).data.publicUrl, path]));
+  const named = async (column: 'storage_path' | 'url', values: string[]) => {
+    const found: { path: string; sceneId: string }[] = [];
+    for (const group of chunks(values)) {
+      const { data, error } = await supabase.from('scene_pictures').select('storage_path, url, scene_id').in(column, group);
+      if (error) return found; // before the migration job there are no scenes
+      for (const row of data ?? []) {
+        const path = column === 'storage_path' ? (row.storage_path as string) : sceneUrls.get(row.url as string);
+        if (path) found.push({ path, sceneId: row.scene_id as string });
+      }
+    }
+    return found;
+  };
+  const namedBy = [...(await named('storage_path', [...paths])), ...(await named('url', [...sceneUrls.keys()]))];
+  if (namedBy.length > 0) {
+    const sceneRecipe = new Map<string, string>();
+    for (const group of chunks([...new Set(namedBy.map((n) => n.sceneId))])) {
+      const { data } = await supabase.from('recipe_scenes').select('id, recipe_id').in('id', group);
+      for (const row of data ?? []) sceneRecipe.set(row.id as string, row.recipe_id as string);
+    }
+    const theirs = new Set<string>();
+    for (const group of chunks([...new Set(sceneRecipe.values())])) {
+      const { data } = await supabase.from('recipes').select('id').in('id', group).neq('user_id', userId);
+      for (const row of data ?? []) theirs.add(row.id as string);
+    }
+    for (const n of namedBy) {
+      const recipeId = sceneRecipe.get(n.sceneId);
+      if (recipeId && theirs.has(recipeId)) shared.add(n.path);
     }
   }
   return [...paths].filter((p) => !shared.has(p));

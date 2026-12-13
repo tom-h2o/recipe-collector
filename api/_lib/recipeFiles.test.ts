@@ -48,6 +48,10 @@ function memoryDb(tables: Record<string, Row[]>, files: string[], options: { fai
         if (table === 'recipes') {
           const gone = new Set(matching.map((r) => r.id));
           tables.recipe_images = rowsOf('recipe_images').filter((r) => !gone.has(r.recipe_id));
+          // Scenes cascade from the recipe, and their pictures from the scenes.
+          const goneScenes = new Set(rowsOf('recipe_scenes').filter((s) => gone.has(s.recipe_id)).map((s) => s.id));
+          tables.recipe_scenes = rowsOf('recipe_scenes').filter((s) => !gone.has(s.recipe_id));
+          tables.scene_pictures = rowsOf('scene_pictures').filter((p) => !goneScenes.has(p.scene_id));
         }
         return { data: null, error: null };
       }
@@ -114,6 +118,23 @@ describe('filesOfRecipe', () => {
   });
 });
 
+describe('filesOfRecipe: scenes', () => {
+  it('adds the files of every picture of the recipe\'s scenes, by path or by our address', async () => {
+    const { supabase } = memoryDb({
+      recipes: [{ id: 'r1', image_url: null, sketch_url: null }],
+      recipe_images: [],
+      recipe_scenes: [{ id: 's1', recipe_id: 'r1' }, { id: 's2', recipe_id: 'r1' }, { id: 'sx', recipe_id: 'r2' }],
+      scene_pictures: [
+        { scene_id: 's1', url: OWN('scenes/a.png'), storage_path: 'scenes/a.png' },
+        { scene_id: 's2', url: OWN('scenes/old.png'), storage_path: null },
+        { scene_id: 's2', url: 'https://cdn.example.com/legacy.jpg', storage_path: null },
+        { scene_id: 'sx', url: OWN('scenes/not-this.png'), storage_path: 'scenes/not-this.png' },
+      ],
+    }, []);
+    expect((await filesOfRecipe(supabase, 'r1')).sort()).toEqual(['scenes/a.png', 'scenes/old.png']);
+  });
+});
+
 describe('removeUnusedFiles', () => {
   it('keeps every file something still names, and removes the rest', async () => {
     const { supabase, bucket } = memoryDb({
@@ -146,6 +167,19 @@ describe('removeUnusedFiles', () => {
       'cached.jpg', 'collection-preview.jpg', 'cover-of-a-copy.jpg', 'gallery-of-a-copy.jpg',
       'named-by-address.jpg', 'sketches/drawing-of-a-copy.png', 'waiting-share.jpg',
     ]);
+  });
+
+  it('keeps a file any scene picture still names, by path or by address', async () => {
+    const { supabase, bucket } = memoryDb({
+      recipe_scenes: [{ id: 's1', recipe_id: 'copy' }],
+      scene_pictures: [
+        { scene_id: 's1', url: OWN('scenes/by-path.png'), storage_path: 'scenes/by-path.png' },
+        { scene_id: 's1', url: OWN('scenes/by-url.png'), storage_path: null },
+      ],
+    }, []);
+    const paths = ['scenes/by-path.png', 'scenes/by-url.png', 'scenes/nobody.png'];
+    for (const p of paths) bucket.add(p);
+    expect(await removeUnusedFiles(supabase, paths)).toEqual(['scenes/nobody.png']);
   });
 
   it('removes nothing when it cannot tell what is still used, and does not throw', async () => {
@@ -190,5 +224,23 @@ describe('deleteRecipeAndFiles', () => {
     const { supabase, removeCalls } = memoryDb({ recipe_images: [] }, ['x.jpg'], { fail: 'recipes' });
     await expect(deleteRecipeAndFiles(supabase, 'r1')).rejects.toThrow('recipes unavailable');
     expect(removeCalls).toEqual([]);
+  });
+});
+
+describe('deleteRecipeAndFiles: scenes', () => {
+  it('removes the scene picture files of the deleted recipe, but not one a copy\'s scene names too', async () => {
+    const { supabase, tables, bucket } = memoryDb({
+      recipes: [{ id: 'r1', image_url: null, sketch_url: null }, { id: 'copy', image_url: null, sketch_url: null }],
+      recipe_images: [],
+      recipe_scenes: [{ id: 's1', recipe_id: 'r1' }, { id: 's-copy', recipe_id: 'copy' }],
+      scene_pictures: [
+        { scene_id: 's1', url: OWN('scenes/mine.png'), storage_path: 'scenes/mine.png' },
+        { scene_id: 's1', url: OWN('scenes/shared.png'), storage_path: 'scenes/shared.png' },
+        { scene_id: 's-copy', url: OWN('scenes/shared.png'), storage_path: 'scenes/shared.png' },
+      ],
+    }, ['scenes/mine.png', 'scenes/shared.png']);
+    expect(await deleteRecipeAndFiles(supabase, 'r1')).toEqual({ removedFiles: 1 });
+    expect([...bucket]).toEqual(['scenes/shared.png']);
+    expect(tables.scene_pictures).toHaveLength(1);
   });
 });

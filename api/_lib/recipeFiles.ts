@@ -41,17 +41,26 @@ export function ourFilePath(url: unknown): string | null {
 
 /** Every file of ours the recipe shows or keeps among its photos. */
 export async function filesOfRecipe(supabase: SupabaseClient, recipeId: string): Promise<string[]> {
-  const [recipe, gallery] = await Promise.all([
+  const [recipe, gallery, scenes] = await Promise.all([
     supabase.from('recipes').select('image_url, sketch_url').eq('id', recipeId).maybeSingle(),
     supabase.from('recipe_images').select('url, storage_path').eq('recipe_id', recipeId),
+    supabase.from('recipe_scenes').select('id').eq('recipe_id', recipeId),
   ]);
   if (recipe.error) throw recipe.error;
   if (gallery.error) throw gallery.error;
+  if (scenes.error) throw scenes.error;
   const paths = new Set<string>();
   const add = (path: string | null) => { if (path) paths.add(path); };
   add(ourFilePath(recipe.data?.image_url));
   add(ourFilePath(recipe.data?.sketch_url));
   for (const row of gallery.data ?? []) add((row.storage_path as string | null) || ourFilePath(row.url));
+  // The pictures of its scenes (0093); a legacy picture may have no path.
+  const sceneIds = (scenes.data ?? []).map((s) => s.id as string);
+  for (const group of chunks(sceneIds)) {
+    const pictures = await supabase.from('scene_pictures').select('url, storage_path').in('scene_id', group);
+    if (pictures.error) throw pictures.error;
+    for (const row of pictures.data ?? []) add((row.storage_path as string | null) || ourFilePath(row.url));
+  }
   return [...paths];
 }
 
@@ -68,7 +77,7 @@ export async function filesStillUsed(supabase: SupabaseClient, paths: string[]):
     // address finds every row that shows it.
     const byUrl = new Map(group.map((path) => [supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, path]));
     const urls = [...byUrl.keys()];
-    const [galleryByPath, galleryByUrl, covers, drawings, shares, previews, cached] = await Promise.all([
+    const [galleryByPath, galleryByUrl, covers, drawings, shares, previews, cached, scenesByPath, scenesByUrl] = await Promise.all([
       supabase.from('recipe_images').select('storage_path').in('storage_path', group),
       supabase.from('recipe_images').select('url').in('url', urls),
       supabase.from('recipes').select('image_url').in('image_url', urls),
@@ -76,8 +85,12 @@ export async function filesStillUsed(supabase: SupabaseClient, paths: string[]):
       supabase.from('recipe_shares').select('recipe_image_url').eq('status', 'pending').in('recipe_image_url', urls),
       supabase.from('recipe_shares').select('preview_images').eq('status', 'pending').overlaps('preview_images', urls),
       supabase.from('ai_cache').select('image_url:result->>image_url').gt('expires_at', now).in('result->>image_url', urls),
+      // A scene's picture (0093); copies of a recipe name the same files. The
+      // rows of a recipe being deleted are already gone (cascade) by now.
+      supabase.from('scene_pictures').select('storage_path').in('storage_path', group),
+      supabase.from('scene_pictures').select('url').in('url', urls),
     ]);
-    for (const result of [galleryByPath, galleryByUrl, covers, drawings, shares, previews, cached]) {
+    for (const result of [galleryByPath, galleryByUrl, covers, drawings, shares, previews, cached, scenesByPath, scenesByUrl]) {
       if (result.error) throw result.error;
     }
     for (const row of galleryByPath.data ?? []) used.add(row.storage_path as string);
@@ -85,6 +98,8 @@ export async function filesStillUsed(supabase: SupabaseClient, paths: string[]):
       const path = typeof url === 'string' ? byUrl.get(url) : undefined;
       if (path) used.add(path);
     };
+    for (const row of scenesByPath.data ?? []) used.add(row.storage_path as string);
+    for (const row of scenesByUrl.data ?? []) named(row.url);
     for (const row of galleryByUrl.data ?? []) named(row.url);
     for (const row of covers.data ?? []) named(row.image_url);
     for (const row of drawings.data ?? []) named(row.sketch_url);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
+import { copyPictures } from './pictureCopies.js';
 import { recipePicture } from '../../shared/recipePicture.js';
 
 /**
@@ -286,6 +287,10 @@ export async function acceptCollectionShare(
     const rows = copiesOfTranslations(translations, (id) => recipeIdFor.get(id));
     // A translation that fails to copy can be made again; the recipe is there.
     if (rows.length > 0) await supabase.from('recipe_translations').insert(rows);
+    // Scenes and pictures for the recipes copied, none for one only linked.
+    for (const fromRecipeId of copiedFrom) {
+      await copyPictures(supabase, { fromRecipeId, toRecipeId: recipeIdFor.get(fromRecipeId)!, ownerOfCopy: recipientId, originalOwner: share.sender_id });
+    }
   }
 
   const { data: taken, error: takenErr } = await supabase.from('collections').select('name').eq('user_id', recipientId);

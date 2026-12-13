@@ -82,6 +82,23 @@ function world() {
       { id: 'i5', user_id: OTHER, recipe_id: 'r3', storage_path: 'adopted.jpg' },
       { id: 'i6', user_id: ME, recipe_id: 'r1', storage_path: null, url: 'https://example.com/x.jpg' },
     ],
+    // Pictures of scenes (0093): a file only mine, one a copy's scene names
+    // too, and a legacy picture known only by its address.
+    recipe_scenes: [
+      { id: 's1', recipe_id: 'r1' },
+      { id: 's2', recipe_id: 'r2' },
+      { id: 's3', recipe_id: 'r3' },
+      { id: 's4', recipe_id: 'r1' },
+      { id: 's5', recipe_id: 'r6' },
+    ],
+    scene_pictures: [
+      { scene_id: 's1', storage_path: 'scenes/mine-only.png', url: URL_OF('scenes/mine-only.png') },
+      { scene_id: 's2', storage_path: 'scenes/shown-by-copy.png', url: URL_OF('scenes/shown-by-copy.png') },
+      { scene_id: 's3', storage_path: 'scenes/shown-by-copy.png', url: URL_OF('scenes/shown-by-copy.png') },
+      { scene_id: 's4', storage_path: null, url: URL_OF('scenes/legacy-mine.png') },
+      { scene_id: 's2', storage_path: null, url: URL_OF('scenes/legacy-shown.png') },
+      { scene_id: 's5', storage_path: null, url: URL_OF('scenes/legacy-shown.png') },
+    ],
     meal_plan: [{ user_id: ME }, { user_id: OTHER }],
     shopping_list: [{ user_id: ME }],
     settings: [{ user_id: ME }, { id: 1, user_id: null }],
@@ -106,7 +123,7 @@ describe('deleting an account', () => {
   it('removes the photo files only this account used, and keeps those others still show', async () => {
     const db = fakeDatabase(world());
     await deleteUserData(db.supabase, ME);
-    expect(db.removed.sort()).toEqual(['gallery-only.jpg', 'mine-only.jpg', 'sketches/r4-a.png']);
+    expect(db.removed.filter((p) => !p.startsWith('scenes/')).sort()).toEqual(['gallery-only.jpg', 'mine-only.jpg', 'sketches/r4-a.png']);
   });
 
   it('removes a drawing only this account shows, and keeps one a shared copy still shows', async () => {
@@ -114,6 +131,15 @@ describe('deleting an account', () => {
     await deleteUserData(db.supabase, ME);
     expect(db.removed).toContain('sketches/r4-a.png');
     expect(db.removed).not.toContain('sketches/r5-b.png');
+  });
+
+  it('removes the scene pictures only this account shows, and keeps one a copy\'s scene still shows', async () => {
+    const db = fakeDatabase(world());
+    await deleteUserData(db.supabase, ME);
+    expect(db.removed).toContain('scenes/mine-only.png');
+    expect(db.removed).toContain('scenes/legacy-mine.png');
+    expect(db.removed).not.toContain('scenes/shown-by-copy.png');
+    expect(db.removed).not.toContain('scenes/legacy-shown.png');
   });
 
   it('deletes the AI log, which holds the full text of what was sent', async () => {
