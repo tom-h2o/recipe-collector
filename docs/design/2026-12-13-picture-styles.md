@@ -33,7 +33,7 @@ Success, for the owner: each person sees the recipes in the style they like and 
 
 ## Constraints
 
-- **Cost** (image model Nano Banana 3, 3.4 US cents a picture, `shared/sketchModels.ts`). On 2026-12-13: 58 recipes, 27 showing a painted picture (20 with no photo of the dish, 7 with the drawing chosen as cover), 31 showing a photo. Painting the 27 in seven styles with new scenes is about 190 pictures, about 6.50 dollars once. **Only the person's own style is painted at once; every other style goes through Gemini's Batch mode** (decided by the owner, 2026-12-13: half price, results within 24 hours; Nano Banana 3 at 1K about 1.7 cents). A new recipe without a photo then costs one picture at full price and six at half (about 14 cents) instead of one; at the last 30 days' rate (35 new recipes, roughly half without a photo) about 2.30 dollars a month instead of 60 cents. Every style is still painted for every scene, so switching style never calls an AI. The scene and Surprise texts are short text calls on top, each cheaper than a picture.
+- **Cost** (image model Nano Banana 3, 3.4 US cents a picture, `shared/sketchModels.ts`). On 2026-12-13: 58 recipes, 27 showing a painted picture (20 with no photo of the dish, 7 with the drawing chosen as cover), 31 showing a photo. Painting the 27 in six styles with new scenes is about 160 pictures, about 5.50 dollars once at full price. **Only the person's own style is painted at once; every other style goes through Gemini's Batch mode** (decided by the owner, 2026-12-13: half price, results within 24 hours; Nano Banana 3 at 1K about 1.7 cents). A new recipe without a photo then costs one picture at full price and five at half (about 12 cents) instead of one; at the last 30 days' rate (35 new recipes, roughly half without a photo) about 2 dollars a month instead of 60 cents. Every style is still painted for every scene, so switching style never calls an AI. The scene and Surprise texts are short text calls on top, each cheaper than a picture.
 - **Storage**: a painted picture averages 694 KB; this adds roughly 130–250 MB to a bucket of 51 MB; the free tier holds 1 GB.
 - **Functions**: 11 of 12 Vercel functions are used; no new file in `api/`. New actions are branches of `api/account.ts`, like `draw` today.
 - **Time**: one image call runs at once, under `waitUntil` as today; the other styles are handed to a batch job, whose results are collected later (on opening the admin card and by a scheduled check that is a branch of an existing function, not a new one). A picture that fails in a batch is sent again with the next one.
@@ -44,13 +44,13 @@ Success, for the owner: each person sees the recipes in the style they like and 
 
 1. **One style for everyone, more styles to choose from** (today's mechanism). Cheapest, but Charlotte gets no choice.
 2. **Each person's style for new pictures only**, plus a choice when drawing again. Costs what today costs; a picture belongs to the recipe, so a style change shows only on pictures made afterwards, and a recipe received from someone else shows their style.
-3. **Every style painted ahead** (chosen). Each person sees every recipe in their own style at once, with no AI call when switching. About 6.50 dollars once and a few dollars a month; more to build.
+3. **Every style painted ahead** (chosen). Each person sees every recipe in their own style at once, with no AI call when switching. About 5.50 dollars once (half through Batch mode) and a few dollars a month; more to build.
 
 The owner chose 3, because the cost is small and paid once. A shared pool of pictures across copies of a shared recipe was considered and dropped: a copy already brings every style, and only six recipes had been shared.
 
 ## How it behaves (decided with the owner)
 
-**Styles.** Pending the trial pictures (Rollout, step 1): Baroque (after Heda's breakfast still lifes), Impressionism (after Manet's still lifes), Post-Impressionism (the existing Cézanne style), Cubism (after Juan Gris), Pop Art (one of two variants, described without an artist's name: thick paint like frosting, or a screen print in loud colours), the existing black marker, and Surprise me. In the app a style is named by its epoch, never by a painter. Three modern candidates are being tried as well (abstract, object art as a soft sculpture in a gallery, contemporary editorial illustration); the owner decides after seeing them.
+**Styles.** Pending the trial pictures (Rollout, step 1): Baroque (after Heda's breakfast still lifes), Impressionism (after Manet's still lifes), Post-Impressionism (the existing Cézanne style), Cubism (after Juan Gris), Pop Art (one of two variants, described without an artist's name: thick paint like frosting, or a screen print in loud colours), and Surprise me. **The black marker goes** (the owner, 2026-12-13: it does not look good); marker drawings made before stay as earlier scenes, and the even-paper step (`api/_lib/evenPaper.ts`) has nothing left to do for new pictures. In the app a style is named by its epoch, never by a painter. Three modern candidates are being tried as well (abstract, object art as a soft sculpture in a gallery, contemporary editorial illustration); the owner decides after seeing them.
 
 **Your style.** Settings → General → "Style of your pictures": a choice of the styles. Until a person chooses, the admin's style is theirs (Admin → System keeps its choice, now as the default). Switching changes every painted picture that person sees, at once.
 
@@ -59,7 +59,7 @@ The owner chose 3, because the cost is small and paid once. A shared pool of pic
 ```
 Banana bread in every style
 [Baroque] [Impressionism] [Post-Imp. ✓]
-[Cubism]  [Pop Art]       [Marker] [Surprise me]
+[Cubism]  [Pop Art]       [Surprise me]
 Scene: Fresh from the oven on the windowsill
 
    [ Use for this recipe ]      ← this style, for me only
@@ -75,11 +75,11 @@ Earlier scenes  ▸
 - **In the overview**, under the styles: "Differs from your style (Post-Impressionism)" with **Back to my style**.
 - **In Settings**, under "Style of your pictures": "3 recipes show another style" with **Show** (the recipe list filtered to them) and **Use my style everywhere**.
 
-Recipe cards in the list carry no marker: a card has no room to spare, and the label in the recipe and the count in Settings say it. (My call.)
+Recipe cards in the list carry no sign of it: a card has no room to spare, and the label in the recipe and the count in Settings say it. (My call.)
 
 **Create a picture** (a recipe that shows a photo): paints the scene in the person's own style at once and hands the other styles to a batch (within 24 hours); the gallery shows the existing "Creating the picture…" tile until the first is ready. The photo stays the cover until someone chooses the collage as cover; from then on everyone sees the painted picture, each in their own style.
 
-**New scene** (owner of the recipe; on a copy, its owner): a new scene is written, with a different direction from the last, and painted in the owner's style at once, the other styles through a batch (about 14 cents). The earlier scene moves to "Earlier scenes" and can be chosen again. **Repaint only this picture**: the same scene in the one style looked at, for a failed picture (text in it, the wrong dish), 3.4 cents. On Surprise me, New scene also brings a new idea.
+**New scene** (owner of the recipe; on a copy, its owner): a new scene is written, with a different direction from the last, and painted in the owner's style at once, the other styles through a batch (about 12 cents). The earlier scene moves to "Earlier scenes" and can be chosen again. **Repaint only this picture**: the same scene in the one style looked at, for a failed picture (text in it, the wrong dish), 3.4 cents. On Surprise me, New scene also brings a new idea.
 
 **The scene's title** is shown under the collage, under the full view of a picture and in the list of earlier scenes. The full scene text is long, English and written for the image model, so only Admin shows it (with the prompt, as Admin → Recipes does today).
 
@@ -90,7 +90,7 @@ Recipe cards in the list carry no marker: a card has no room to spare, and the l
 ## My calls (the builder may revisit them)
 
 - **The scene is written by a call of its own** (task `scene`, model chosen by the admin like every task, in Admin → Prompts), not inside the tagging call as first floated: New scene needs it without tagging again. Input: title, `dish_look`, `sketch_ingredients`, and a **direction** the app picks at random from lists (viewpoint × moment × place, e.g. "from directly above", "just cut, a knife beside it", "on a windowsill"), because a language model left alone favours the same few. Output: `scene` (two to four English sentences: what is seen, from where, where, what lies beside it) and a short title in English and German. The scene must fit the dish (chili in a pot on a stove, not on a picnic blanket) and keep it recognisable.
-- **A style says only how a picture is painted.** The setting lists of the painted styles go; the scene replaces them. Styles drawn on empty paper or a flat ground (marker, screen print) keep the scene's viewpoint and moment and leave out the place.
+- **A style says only how a picture is painted.** The setting lists of the painted styles go; the scene replaces them. A style on a flat ground (the screen print, if chosen) keeps the scene's viewpoint and moment and leave out the place.
 - **Surprise me** gets its own call (the model the admin chooses for it, Opus to start with), which invents scene **and** look in one, also given a random direction; its text is stored with its picture.
 - **Repaint only this picture replaces** that one picture (a failed picture is not worth keeping); New scene keeps everything.
 - **The public page and the link preview** show what the recipe's owner sees (their style, their choice for this recipe).
@@ -112,7 +112,7 @@ Recipe cards in the list carry no marker: a card has no room to spare, and the l
 
 ## Open, for the owner after the trial pictures
 
-- The final list of styles; which Pop Art; whether a modern style joins. **Building starts after this is settled**: the plan does not include writing or trying style prompts, and the number of styles (seven to about ten) sets the image calls per scene. The trial prompts are in `2026-12-13-picture-styles-trial-prompts.md` beside this file.
+- The final list of styles; which Pop Art; whether a modern style joins. **Building starts after this is settled**: the plan does not include writing or trying style prompts, and the number of styles (six, or seven with a modern one) sets the image calls per scene. The trial prompts are in `2026-12-13-picture-styles-trial-prompts.md` beside this file.
 
 ## Left to the builder
 
@@ -122,5 +122,5 @@ The final prompt texts (from the trial versions), the direction lists, the overv
 
 1. Trial pictures: the owner tries the prompts by hand in Gemini (banana bread, every candidate style); the style texts are settled from what works.
 2. Build.
-3. Admin → System backfill: scenes and every style for the recipes that show a painted picture, **through Gemini's Batch mode** (decided by the owner, 2026-12-13): half price (Nano Banana 3 at 1K about 1.7 instead of 3.4 cents), results within 24 hours, so about 3.20 dollars instead of 6.50. The admin starts it; the results are collected later (on opening the card, and by a scheduled check that is a branch of an existing function, not a new one); a picture that fails in the batch is left for the next run.
+3. Admin → System backfill: scenes and every style for the recipes that show a painted picture, **through Gemini's Batch mode** (decided by the owner, 2026-12-13): half price (Nano Banana 3 at 1K about 1.7 instead of 3.4 cents), results within 24 hours, so about 2.75 dollars instead of 5.50. The admin starts it; the results are collected later (on opening the card, and by a scheduled check that is a branch of an existing function, not a new one); a picture that fails in the batch is left for the next run.
 4. A release note naming epochs, never painters; nothing in What's new about the admin's parts.
