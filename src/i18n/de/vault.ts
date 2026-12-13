@@ -3,6 +3,7 @@ const vault: Record<string, string> = {
   // ── App shell (App.tsx, Layout) ────────────────────────────────────────────
   'Loading...': 'Lädt…',
   'Could not save that change.': 'Die Änderung konnte nicht gespeichert werden.',
+  'Could not delete the recipe.': 'Das Rezept konnte nicht gelöscht werden.',
   "This link isn't available": 'Dieser Link ist nicht verfügbar',
   'The recipe may have been unshared by its owner, or the link may be incomplete. Ask whoever sent it for a fresh link.':
     'Vielleicht wurde die Freigabe des Rezepts aufgehoben, oder der Link ist unvollständig. Bitte die Person, die ihn geschickt hat, um einen neuen Link.',

@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { setCorsHeaders } from './_lib/cors.js';
 import {
-  getServerSupabase, getUserId, getSettings, canEditRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
+  getServerSupabase, getUserId, getSettings, canEditRecipe, userOwnsRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
   AI_TASK_IDS, OFFERED_MODELS, type AiTask,
 } from './_lib/supabase.js';
 import { captureException } from './_lib/sentry.js';
@@ -13,6 +13,7 @@ import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type Usag
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
 import { addSearchWordsAndQuestions, addYieldUnit, DailyLimitError } from './_lib/enrich.js';
 import { checkRateLimit } from './_lib/rateLimit.js';
+import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { illustrateRecipe, readSketchModel, readSketchStyle, restyleCandidates, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
@@ -72,7 +73,8 @@ const sketchStyleSchema = z.object({
 }).strict();
 
 /** A person's own "Create a drawing". */
-const drawSchema = z.object({ recipeId: z.string().uuid() }).strict();
+/** One recipe, for drawing it and for deleting it. */
+const recipeIdSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
 /** The drawings backfill: how many recipes this request looks at, and which to leave out. */
 const sketchesSchema = z.object({
@@ -876,7 +878,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === 'POST' && queryParam(req, 'action') === 'draw') {
       const userId = await getUserId(auth);
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-      const parsed = drawSchema.safeParse(req.body ?? {});
+      const parsed = recipeIdSchema.safeParse(req.body ?? {});
       if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
       const supabase = getServerSupabase();
       if (!await canEditRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
@@ -892,6 +894,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(502).json({ error: 'The picture could not be created. The recipe stays as it was.' });
       }
       return res.status(200).json({ sketch_url: result.sketch_url, image_url: result.image_url });
+    }
+
+    // ── POST /api/account?action=delete-recipe — a person: delete a recipe ────
+    // Own recipes only, as the delete policy allows. Through the server
+    // because the browser cannot remove the files the server stored (a
+    // drawing, a Shortcut photo, a copied Instagram picture: no owner), and
+    // left every other file behind too. A file still shown elsewhere stays.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'delete-recipe') {
+      const userId = await getUserId(auth);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const parsed = recipeIdSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+      const supabase = getServerSupabase();
+      if (!await userOwnsRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
+      return res.status(200).json(await deleteRecipeAndFiles(supabase, parsed.data.recipeId));
     }
 
     // ── POST /api/account?action=sketch-model — admin: drawings on or off ─────

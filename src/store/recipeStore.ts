@@ -532,8 +532,18 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   },
 
   deleteRecipe: async (id) => {
-    const { error } = await supabase.from('recipes').delete().eq('id', id);
-    if (error) throw error;
+    // Through the server, which also removes the recipe's pictures that
+    // nothing else shows. Deleting the row from here left every file in the
+    // bucket, and the browser may not remove the ones the server stored.
+    const res = await apiFetch('/api/account?action=delete-recipe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipeId: id }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { error?: string };
+      throw new Error(body.error || 'Could not delete the recipe.');
+    }
     set({
       recipes: get().recipes.filter((r) => r.id !== id)
     });
