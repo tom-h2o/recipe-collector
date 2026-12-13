@@ -107,17 +107,37 @@ describe('toggleFavourite', () => {
 });
 
 describe('deleteRecipe', () => {
-  it('removes only the target recipe', async () => {
+  // Through the server, which also removes the recipe's files: the browser
+  // used to delete the row alone and every picture stayed in the bucket.
+  const answer = (status: number, body: unknown) =>
+    ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
+
+  it('asks the server to delete it, files and all, and removes only the target recipe', async () => {
+    const { apiFetch } = await import('@/lib/api');
+    vi.mocked(apiFetch).mockResolvedValueOnce(answer(200, { removedFiles: 2 }));
     useRecipeStore.setState({ recipes: [recipe({ id: 'a' }), recipe({ id: 'b' })] });
-    queueResult(null);
     await useRecipeStore.getState().deleteRecipe('a');
+    expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/api/account?action=delete-recipe', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ recipeId: 'a' }),
+    }));
+    expect(calls.filter((c) => c.table === 'recipes' && c.op === 'delete')).toEqual([]);
     expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['b']);
   });
 
-  it('keeps the recipe when the delete fails', async () => {
+  it('keeps the recipe when the delete fails, with the server\'s words', async () => {
+    const { apiFetch } = await import('@/lib/api');
+    vi.mocked(apiFetch).mockResolvedValueOnce(answer(403, { error: 'Forbidden' }));
     useRecipeStore.setState({ recipes: [recipe({ id: 'a' })] });
-    queueResult(null, { message: 'denied' });
-    await expect(useRecipeStore.getState().deleteRecipe('a')).rejects.toBeTruthy();
+    await expect(useRecipeStore.getState().deleteRecipe('a')).rejects.toThrow('Forbidden');
+    expect(useRecipeStore.getState().recipes).toHaveLength(1);
+  });
+
+  it('a failure with no words of its own still says what failed', async () => {
+    const { apiFetch } = await import('@/lib/api');
+    vi.mocked(apiFetch).mockResolvedValueOnce({ ok: false, status: 502, json: async () => { throw new Error('not json'); } } as unknown as Response);
+    useRecipeStore.setState({ recipes: [recipe({ id: 'a' })] });
+    await expect(useRecipeStore.getState().deleteRecipe('a')).rejects.toThrow('Could not delete the recipe.');
     expect(useRecipeStore.getState().recipes).toHaveLength(1);
   });
 });

@@ -83,6 +83,40 @@ test('the delete confirmation has buttons big enough for a thumb', async ({ page
   }
 });
 
+test('deleting goes through the server, which also removes the recipe\'s pictures', async ({ page }) => {
+  // The browser deleted the row alone, so every picture stayed in the bucket,
+  // and it could not remove the ones the server stored at all.
+  const dialog = await openRecipe(page);
+  const sent: unknown[] = [];
+  await page.route('**/api/account?action=delete-recipe', async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ removedFiles: 1 }) });
+  });
+  await dialog.getByTitle('More options').click();
+  await page.getByRole('menu').getByRole('button', { name: /delete recipe/i }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(sent).toEqual([{ recipeId: 'recipe-a' }]);
+  await expect(page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' })).toHaveCount(0);
+  await expect(page.locator('.recipe-card', { hasText: 'Avocado Toast' })).toBeVisible();
+});
+
+test('a delete the server refuses says so and keeps the recipe', async ({ page }) => {
+  // It used to fail without a word: the catch said a toast was "handled in
+  // the hook", and none was.
+  const dialog = await openRecipe(page);
+  await page.route('**/api/account?action=delete-recipe', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Request failed.' }) }));
+  await dialog.getByTitle('More options').click();
+  await page.getByRole('menu').getByRole('button', { name: /delete recipe/i }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Request failed.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' })).toBeVisible();
+});
+
 test('the notes field is named by its label and shows no example', async ({ page }) => {
   // The example ("Add more garlic next time, great with crusty bread…") was
   // the same on every recipe and fitted almost none.
