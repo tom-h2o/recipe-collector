@@ -1,6 +1,6 @@
 # Pictures of dishes: every recipe in everyone's style, and scenes that differ
 
-Date: 2026-12-13. Status: design. The owner asked not to build it yet.
+Date: 2026-12-13. Status: design, agreed with the owner on 2026-12-13. Building waits for the trial pictures and the final list of styles (the owner asked not to build it yet).
 
 ## Why
 
