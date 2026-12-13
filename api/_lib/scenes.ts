@@ -8,11 +8,12 @@ import { hash } from '../../shared/sketchPrompt.js';
 
 /**
  * Where and how a dish is seen: a viewpoint, a moment and a place, picked
- * from lists by a hash of a seed (so the same recipe gets the same first
- * direction, and a new scene steps away from the last one). The model writes
- * the scene from it; the lists only keep it from making the same picture
- * every time. Places are kitchen-plausible, and the prompt tells the model to
- * pick the one that suits the dish.
+ * from lists by a hash of a seed. The seed is the recipe and how many scenes
+ * it has (writeScene), so each new scene of a recipe starts somewhere else,
+ * and each part steps away from that part of the scene it follows. The model
+ * writes the scene from it; the lists only keep it from making the same
+ * picture every time. Places are kitchen-plausible, and the prompt tells the
+ * model to pick the one that suits the dish.
  */
 export const DIRECTIONS = {
   viewpoint: [
@@ -47,32 +48,32 @@ export const DIRECTIONS = {
   ],
 } as const;
 
-const COMBINATIONS = DIRECTIONS.viewpoint.length * DIRECTIONS.moment.length * DIRECTIONS.place.length;
+const PARTS = ['viewpoint', 'moment', 'place'] as const;
 
-function directionAt(index: number): string {
-  const { viewpoint, moment, place } = DIRECTIONS;
-  const i = ((index % COMBINATIONS) + COMBINATIONS) % COMBINATIONS;
-  return [
-    viewpoint[i % viewpoint.length],
-    moment[Math.floor(i / viewpoint.length) % moment.length],
-    place[Math.floor(i / (viewpoint.length * moment.length)) % place.length],
-  ].join('; ');
+/**
+ * "<viewpoint>; <moment>; <place>" for a seed. Each part is picked by its own
+ * hash of the seed and stepped on while it is that part of `avoid`, so the
+ * direction shares no viewpoint, moment or place with the one it follows.
+ * The same seed and `avoid` always give the same direction.
+ */
+export function pickDirection(seed: string, avoid?: string | null): string {
+  const avoided = (avoid ?? '').split('; ');
+  return PARTS.map((part, i) => {
+    const list: readonly string[] = DIRECTIONS[part];
+    const start = hash(`${seed}:${part}`) % list.length;
+    for (let step = 0; step < list.length; step++) {
+      const item = list[(start + step) % list.length];
+      if (item !== avoided[i]) return item;
+    }
+    return list[start];
+  }).join('; ');
 }
 
-/** "<viewpoint>; <moment>; <place>" for a seed; never equal to `avoid`. */
-export function pickDirection(seed: string, avoid?: string | null): string {
-  // Each list is picked by its own hash, then the combination is walked on if it is the one to avoid.
-  const { viewpoint, moment, place } = DIRECTIONS;
-  const v = hash(`${seed}:viewpoint`) % viewpoint.length;
-  const m = hash(`${seed}:moment`) % moment.length;
-  const p = hash(`${seed}:place`) % place.length;
-  let index = v + viewpoint.length * (m + moment.length * p);
-  for (let tries = 0; tries < COMBINATIONS; tries++) {
-    const direction = directionAt(index);
-    if (direction !== avoid) return direction;
-    index += 1;
-  }
-  return directionAt(index);
+/** How many scenes a recipe has, earlier drawings included: part of the seed of its next direction. */
+async function sceneCount(supabase: SupabaseClient, recipeId: string): Promise<number> {
+  const { count, error } = await supabase.from('recipe_scenes').select('id', { count: 'exact', head: true }).eq('recipe_id', recipeId);
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export interface SceneInput {
@@ -102,8 +103,9 @@ export interface WrittenScene {
 export async function writeScene(supabase: SupabaseClient, input: SceneInput): Promise<WrittenScene> {
   const settings = await getSettings(supabase, input.userId);
   const client = getGeminiClient(resolveApiKey(settings));
-  // A new scene of the same recipe differs from the last: the seed carries what is avoided.
-  const direction = pickDirection(input.recipeId, input.avoid);
+  // Seeded per scene, not per recipe: with the recipe alone, New scene went back
+  // and forth between the same two directions.
+  const direction = pickDirection(`${input.recipeId}:${await sceneCount(supabase, input.recipeId)}`, input.avoid);
   const beside = (input.ingredients ?? []).map((i) => i.trim()).filter(Boolean);
   const answer = await generateJson(
     client,
