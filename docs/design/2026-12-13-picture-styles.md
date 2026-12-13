@@ -33,10 +33,10 @@ Success, for the owner: each person sees the recipes in the style they like and 
 
 ## Constraints
 
-- **Cost** (image model Nano Banana 3, 3.4 US cents a picture, `shared/sketchModels.ts`). On 2026-12-13: 58 recipes, 27 showing a painted picture (20 with no photo of the dish, 7 with the drawing chosen as cover), 31 showing a photo. Painting the 27 in seven styles with new scenes is about 190 pictures, about 6.50 dollars once. A new recipe without a photo then costs seven pictures (about 24 cents) instead of one; at the last 30 days' rate (35 new recipes, roughly half without a photo) about 4 dollars a month instead of 60 cents. The scene and Surprise texts are short text calls on top, each cheaper than a picture.
+- **Cost** (image model Nano Banana 3, 3.4 US cents a picture, `shared/sketchModels.ts`). On 2026-12-13: 58 recipes, 27 showing a painted picture (20 with no photo of the dish, 7 with the drawing chosen as cover), 31 showing a photo. Painting the 27 in seven styles with new scenes is about 190 pictures, about 6.50 dollars once. **Only the person's own style is painted at once; every other style goes through Gemini's Batch mode** (decided by the owner, 2026-12-13: half price, results within 24 hours; Nano Banana 3 at 1K about 1.7 cents). A new recipe without a photo then costs one picture at full price and six at half (about 14 cents) instead of one; at the last 30 days' rate (35 new recipes, roughly half without a photo) about 2.30 dollars a month instead of 60 cents. Every style is still painted for every scene, so switching style never calls an AI. The scene and Surprise texts are short text calls on top, each cheaper than a picture.
 - **Storage**: a painted picture averages 694 KB; this adds roughly 130–250 MB to a bucket of 51 MB; the free tier holds 1 GB.
 - **Functions**: 11 of 12 Vercel functions are used; no new file in `api/`. New actions are branches of `api/account.ts`, like `draw` today.
-- **Time**: background work runs under `waitUntil` within the function limit; seven image calls one after another may not fit, so they run side by side (or are split across requests).
+- **Time**: one image call runs at once, under `waitUntil` as today; the other styles are handed to a batch job, whose results are collected later (on opening the admin card and by a scheduled check that is a branch of an existing function, not a new one). A picture that fails in a batch is sent again with the next one.
 - **Allowance**: painting ahead and the admin backfill take nothing from anyone's allowance (as today); a person's own tap on Create a picture, New scene or Repaint this picture takes one unit, as `draw` does today.
 - `recipePicture()` (`shared/recipePicture.ts`) decides the picture everywhere a recipe shows one (card, recipe, admin, plan, picker, Suggest, public page, link preview, collection covers). It must learn whose view it draws.
 
@@ -71,9 +71,9 @@ Earlier scenes  ▸
 
 **For this recipe.** Choosing a style here applies to this recipe and to this person only.
 
-**Create a picture** (a recipe that shows a photo): paints the scene in every style at once, the person's own first, the others alongside; the gallery shows the existing "Creating the picture…" tile until the first is ready. The photo stays the cover until someone chooses the collage as cover; from then on everyone sees the painted picture, each in their own style.
+**Create a picture** (a recipe that shows a photo): paints the scene in the person's own style at once and hands the other styles to a batch (within 24 hours); the gallery shows the existing "Creating the picture…" tile until the first is ready. The photo stays the cover until someone chooses the collage as cover; from then on everyone sees the painted picture, each in their own style.
 
-**New scene** (owner of the recipe; on a copy, its owner): a new scene is written, with a different direction from the last, and painted in every style (about 24 cents). The earlier scene moves to "Earlier scenes" and can be chosen again. **Repaint only this picture**: the same scene in the one style looked at, for a failed picture (text in it, the wrong dish), 3.4 cents. On Surprise me, New scene also brings a new idea.
+**New scene** (owner of the recipe; on a copy, its owner): a new scene is written, with a different direction from the last, and painted in the owner's style at once, the other styles through a batch (about 14 cents). The earlier scene moves to "Earlier scenes" and can be chosen again. **Repaint only this picture**: the same scene in the one style looked at, for a failed picture (text in it, the wrong dish), 3.4 cents. On Surprise me, New scene also brings a new idea.
 
 **The scene's title** is shown under the collage, under the full view of a picture and in the list of earlier scenes. The full scene text is long, English and written for the image model, so only Admin shows it (with the prompt, as Admin → Recipes does today).
 
@@ -91,7 +91,7 @@ Earlier scenes  ▸
 - **Existing pictures**: the 27 recipes get a new scene in every style from the admin backfill. **Every** drawing a recipe has today (each `recipe_images` row with `source = 'sketch'`, not only `sketch_url`: drawing again and restyling kept the old ones) becomes an earlier scene of its own, kind `legacy`, with its one picture; it leaves the gallery, where the collage now stands. Nothing is lost. The admin's "Paint again in this style" (restyle) goes, since every style exists.
 - **Choosing a legacy scene again** (owner only): it is painted in the missing styles first, like New scene (about 20 cents, one unit of the allowance), from the stored `dish_look` and ingredients plus the old setting as its scene text. Until it is complete the recipe keeps showing its current scene. Viewers never trigger this.
 - **When a person's style has no picture for the scene shown** (still being painted, failed or refused, or a style added later): the scene in the admin's default style, else in the owner's style, else any style the scene has; a scene with no picture at all is not shown (the recipe keeps the previous scene or the photo). Switching style never fills a gap.
-- **A new scene becomes the shown one as soon as its first picture is stored** (the owner's own style, painted first); the others' styles follow within the same run, and until then the rule above applies.
+- **A new scene becomes the shown one as soon as its first picture is stored** (the owner's own style, painted first); the other styles follow from the batch, within 24 hours, and until then the rule above applies.
 - **A style added later** is painted for each recipe's **current** scene only, by the admin backfill; earlier scenes keep the styles they have.
 - **Deleting** (owner only, in the overview): an earlier scene can be deleted as a whole. The current scene can be deleted only when it is not the cover and there is nothing else it should fall back to but the photo: that is how a mistaken Create a picture on a recipe with a photo is undone. Repaint only this picture replaces one picture. No single picture of a scene is deleted on its own (it would leave a gap the rule above has to paper over). Files go through the server with the same "still used elsewhere" check as deleting a recipe, since copies made by sharing point at the same files.
 
@@ -110,7 +110,7 @@ Earlier scenes  ▸
 
 ## Left to the builder
 
-The final prompt texts (from the trial versions), the direction lists, the overview's details, running seven image calls within the limits, the migration, the admin backfill card, tests.
+The final prompt texts (from the trial versions), the direction lists, the overview's details, the batch job (submitting, collecting, retrying), the migration, the admin backfill card, tests.
 
 ## Rollout
 
