@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { parseIngredients } from '@/lib/recipeUtils';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
 import type { Recipe } from '@/types';
-import { sketchPrompt } from '../../shared/sketchPrompt';
+import { DEFAULT_SKETCH_STYLE, isPictureStyle, legacySetting, picturePrompt, variantFor, type PictureStyleId } from '../../shared/sketchPrompt';
 import { useSketchStyle } from '@/hooks/useSketchStyle';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
@@ -195,7 +195,8 @@ function DishLook({ recipeId, look, beside }: { recipeId: string; look: string |
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(sketchPrompt(text, beside, { style, recipeId }));
+      const styleId: PictureStyleId = isPictureStyle(style) && style !== 'surprise' ? style : DEFAULT_SKETCH_STYLE;
+      await navigator.clipboard.writeText(picturePrompt({ style: styleId, variant: variantFor(styleId, recipeId), scene: legacySetting(recipeId), dishLook: text, ingredients: beside }));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { DEFAULT_SKETCH_STYLE, isSketchStyle } from '../../shared/sketchPrompt';
+import { DEFAULT_SKETCH_STYLE, isPictureStyle } from '../../shared/sketchPrompt';
 
 /**
  * The style new pictures of dishes are made in (settings.sketch_style on the
@@ -15,7 +15,7 @@ export function useSketchStyle(): string {
     supabase.from('settings').select('sketch_style').eq('id', 1).maybeSingle()
       .then(({ data, error }) => {
         const id = (data as { sketch_style?: unknown } | null)?.sketch_style;
-        if (!cancelled && !error && isSketchStyle(id)) setStyle(id);
+        if (!cancelled && !error && isPictureStyle(id)) setStyle(id);
       }, () => { /* unknown: the first style */ });
     return () => { cancelled = true; };
   }, []);

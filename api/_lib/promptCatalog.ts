@@ -4,7 +4,7 @@ import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
 import { buildAskPrompt } from './askRecipe.js';
 import { CLAUDE_PROBE_PROMPT, PROBE_PROMPT } from './systemCheck.js';
-import { sketchPrompt } from '../../shared/sketchPrompt.js';
+import { DEFAULT_SKETCH_STYLE, isPictureStyle, picturePrompt, variantFor, type PictureStyleId } from '../../shared/sketchPrompt.js';
 import { modelFor, thinkingFor, type AiTask, type Settings } from './supabase.js';
 
 /**
@@ -46,6 +46,7 @@ const INGREDIENT_LINES = [slot('amount name, details'), slot('one line per ingre
  * (settings.sketch_style, 0092); the drawing prompt is shown in it.
  */
 export function promptCatalog(settings: Settings, { sketchStyle }: { sketchStyle?: string } = {}): PromptEntry[] {
+  const paintedStyle: PictureStyleId = isPictureStyle(sketchStyle) && sketchStyle !== 'surprise' ? sketchStyle : DEFAULT_SKETCH_STYLE;
   const run = (task: AiTask): PromptRun => ({ task, model: modelFor(settings, task), reasoning: thinkingFor(task) ? 'on' : 'lowered' });
 
   return [
@@ -134,11 +135,13 @@ export function promptCatalog(settings: Settings, { sketchStyle }: { sketchStyle
       id: 'sketch',
       endpoints: ['sketch'],
       runs: [],
-      text: sketchPrompt(
-        slot('how the dish looks, written when the recipe is tagged'),
-        [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')],
-        { style: sketchStyle, setting: slot('where the dish stands: a surface, a cloth, a background and a light, each picked by the recipe\'s id') },
-      ),
+      text: picturePrompt({
+        style: paintedStyle,
+        variant: variantFor(paintedStyle, 'scene'),
+        scene: slot('where the dish stands: a surface, a cloth, a background and a light, each picked by the recipe\'s id'),
+        dishLook: slot('how the dish looks, written when the recipe is tagged'),
+        ingredients: [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')],
+      }),
     },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },

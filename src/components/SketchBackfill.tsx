@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
 import { dateLocale, tn, translateMessage, useT } from '@/i18n';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
-import { DEFAULT_SKETCH_STYLE, SKETCH_STYLES } from '../../shared/sketchPrompt';
+import { DEFAULT_SKETCH_STYLE, PICTURE_STYLES } from '../../shared/sketchPrompt';
 
 interface Result { id: string; title: string; outcome: string; error?: string }
 interface Answer { model: string | null; style?: string; drawn: number; restyle?: number; remaining: number; results: Result[] }
@@ -211,7 +211,7 @@ export function SketchBackfill() {
             className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5"
           >
             {style === null && <option value="" />}
-            {SKETCH_STYLES.map((s) => (
+            {PICTURE_STYLES.filter((s) => s.id !== 'surprise').map((s) => (
               <option key={s.id} value={s.id}>{t(s.label)}</option>
             ))}
           </select>

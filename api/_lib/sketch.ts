@@ -9,8 +9,7 @@ import { coverCheckResultSchema } from './schemas.js';
 import { sniffImageType } from './imageBytes.js';
 import { captureException } from './sentry.js';
 import { recipePicture } from '../../shared/recipePicture.js';
-import { DEFAULT_SKETCH_STYLE, isSketchStyle, sketchPrompt, sketchStyleFor } from '../../shared/sketchPrompt.js';
-import { onEvenPaper } from './evenPaper.js';
+import { DEFAULT_SKETCH_STYLE, isPictureStyle, legacySetting, picturePrompt, variantFor, type PictureStyleId } from '../../shared/sketchPrompt.js';
 import { isSketchModel } from '../../shared/sketchModels.js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
 
@@ -58,7 +57,7 @@ export async function readSketchStyle(supabase: SupabaseClient): Promise<string>
   try {
     const { data } = await supabase.from('settings').select('sketch_style').eq('id', GLOBAL_SETTINGS_ID).single();
     const id = (data as { sketch_style?: unknown } | null)?.sketch_style;
-    return isSketchStyle(id) ? id : DEFAULT_SKETCH_STYLE;
+    return isPictureStyle(id) && id !== 'surprise' ? id : DEFAULT_SKETCH_STYLE;
   } catch {
     return DEFAULT_SKETCH_STYLE;
   }
@@ -93,19 +92,6 @@ export function pictureFromAnswer(answer: {
   throw new SketchError(`The image model answered without a picture${candidate?.finishReason ? ` (${candidate.finishReason})` : ''}.`);
 }
 
-/**
- * An ink-on-paper picture laid on the style's one paper colour, or null to
- * keep it as it came: a picture it cannot read is still a picture.
- */
-function evenPaperOrNull(picture: { bytes: Uint8Array; mimeType: string }, colours: { paper: string; ink: string }) {
-  try {
-    return onEvenPaper(picture, colours);
-  } catch (err) {
-    captureException(err);
-    return null;
-  }
-}
-
 function extensionFor(mimeType: string): string {
   if (mimeType === 'image/jpeg') return 'jpg';
   if (mimeType === 'image/webp') return 'webp';
@@ -120,10 +106,16 @@ export async function drawDish(
   supabase: SupabaseClient,
   input: { recipeId: string; dishLook: string; ingredients?: readonly string[] | null; style?: string; model: string; userId?: string | null; client?: GoogleGenAI },
 ): Promise<{ url: string; path: string }> {
-  // The setting (for a painted style) is picked by the recipe's id, so the
-  // prompt Admin copies for a recipe is the prompt sent here.
-  const style = sketchStyleFor(input.style);
-  const prompt = sketchPrompt(input.dishLook, input.ingredients, { style: style.id, recipeId: input.recipeId });
+  // Until scenes exist (a later step), the setting is the legacy one picked
+  // by the recipe's id, so the prompt Admin copies is the prompt sent here.
+  const styleId: PictureStyleId = isPictureStyle(input.style) && input.style !== 'surprise' ? input.style : DEFAULT_SKETCH_STYLE;
+  const prompt = picturePrompt({
+    style: styleId,
+    variant: variantFor(styleId, input.recipeId),
+    scene: legacySetting(input.recipeId),
+    dishLook: input.dishLook,
+    ingredients: input.ingredients,
+  });
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
   const startedAt = Date.now();
   let attempts = 0;
@@ -141,13 +133,12 @@ export async function drawDish(
     );
     modelVersion = value.modelVersion;
     const drawn = pictureFromAnswer(value);
-    const even = style.onPaper ? evenPaperOrNull(drawn, style.onPaper) : null;
-    const picture = even ?? drawn;
-    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB${even ? ', on even paper' : ''}`;
+    const picture = drawn;
+    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
 
     // The style is in the file's name (`<recipe>-<style>-<8 hex>`), so any
     // picture's address says how it was made.
-    const path = `sketches/${input.recipeId}-${style.id}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
+    const path = `sketches/${input.recipeId}-${styleId}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
     if (error) throw new SketchError(`The drawing could not be stored: ${error.message}`);
     return { url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, path };

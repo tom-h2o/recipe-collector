@@ -69,14 +69,14 @@ beforeEach(() => {
 
 describe('POST /api/account?action=sketch-style', () => {
   it('saves a style the app offers', async () => {
-    const res = await call('POST', { action: 'sketch-style' }, { style: 'marker' });
+    const res = await call('POST', { action: 'sketch-style' }, { style: 'baroque' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ style: 'marker' });
-    expect(h.saveStyle).toHaveBeenCalledWith(expect.anything(), 'marker');
+    expect(res.body).toEqual({ style: 'baroque' });
+    expect(h.saveStyle).toHaveBeenCalledWith(expect.anything(), 'baroque');
   });
 
   it('refuses a style it does not offer, and anything else in the request', async () => {
-    for (const body of [{ style: 'watercolour' }, { style: null }, {}, { style: 'marker', model: 'x' }]) {
+    for (const body of [{ style: 'watercolour' }, { style: 'marker' }, { style: 'surprise' }, { style: null }, {}, { style: 'baroque', model: 'x' }]) {
       const res = await call('POST', { action: 'sketch-style' }, body);
       expect(res.statusCode, JSON.stringify(body)).toBe(400);
     }
@@ -85,9 +85,9 @@ describe('POST /api/account?action=sketch-style', () => {
 
   it('is the admin\'s alone', async () => {
     h.userId.mockResolvedValue('someone-else');
-    expect((await call('POST', { action: 'sketch-style' }, { style: 'marker' })).statusCode).toBe(403);
+    expect((await call('POST', { action: 'sketch-style' }, { style: 'baroque' })).statusCode).toBe(403);
     h.userId.mockResolvedValue(null);
-    expect((await call('POST', { action: 'sketch-style' }, { style: 'marker' })).statusCode).toBe(401);
+    expect((await call('POST', { action: 'sketch-style' }, { style: 'baroque' })).statusCode).toBe(401);
     expect(h.saveStyle).not.toHaveBeenCalled();
   });
 });
@@ -103,8 +103,8 @@ describe('the chosen style, read back', () => {
     const painted = (await call('GET', { tab: 'prompts' })).body as { prompts: { id: string; text: string }[] };
     expect(painted.prompts.find((p) => p.id === 'sketch')?.text).toMatch(/^An oil painting in the manner of Paul Cézanne's still lifes\./);
     expect(painted.prompts.find((p) => p.id === 'sketch')?.text).toContain('«');
-    h.readStyle.mockResolvedValue('marker');
+    h.readStyle.mockResolvedValue('baroque');
     const drawn = (await call('GET', { tab: 'prompts' })).body as { prompts: { id: string; text: string }[] };
-    expect(drawn.prompts.find((p) => p.id === 'sketch')?.text).toMatch(/^A very simple drawing/);
+    expect(drawn.prompts.find((p) => p.id === 'sketch')?.text).toMatch(/^An oil painting in the manner of Willem Claesz\. Heda/);
   });
 });

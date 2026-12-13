@@ -17,7 +17,7 @@ import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { illustrateRecipe, readSketchModel, readSketchStyle, restyleCandidates, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
-import { isSketchStyle } from '../shared/sketchPrompt.js';
+import { isPictureStyle } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
 
 /** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
@@ -69,7 +69,7 @@ const sketchModelSchema = z.object({
 
 /** The style of new pictures of dishes (0092). */
 const sketchStyleSchema = z.object({
-  style: z.string().refine(isSketchStyle, { message: 'Not a picture style this app offers' }),
+  style: z.string().refine((id) => isPictureStyle(id) && id !== 'surprise', { message: 'Not a picture style this app offers' }),
 }).strict();
 
 /** A person's own "Create a drawing". */

@@ -80,11 +80,11 @@ test('the drawings card opens off, by counting only, and cannot draw until a mod
 // Migration 0092: the style every new picture is made in, chosen beside the model.
 test('the style of new pictures is chosen in the same card, and a refusal is said', async ({ page }) => {
   const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 3, remaining: 0 });
-  // Both styles are offered, the painted one first.
-  await expect(card.getByLabel('Picture style').locator('option')).toHaveText(['Still life after Cézanne', 'Black marker on paper']);
+  // The styles are offered in order; Surprise me comes later.
+  await expect(card.getByLabel('Picture style').locator('option')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern']);
   const style = card.getByLabel('Picture style');
   await expect(style).toHaveValue('cezanne');
-  await expect(style.locator('option:checked')).toHaveText('Still life after Cézanne');
+  await expect(style.locator('option:checked')).toHaveText('Post-Impressionism');
   await expect(card.getByText('New pictures are made in this style, each dish in a setting of its own.', { exact: false })).toBeVisible();
 
   const posted: unknown[] = [];
@@ -93,18 +93,18 @@ test('the style of new pictures is chosen in the same card, and a refusal is sai
     posted.push(route.request().postDataJSON());
     return refuse
       ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Forbidden' }) })
-      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ style: 'marker' }) });
+      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ style: 'baroque' }) });
   });
-  await style.selectOption({ label: 'Black marker on paper' });
-  await expect(style).toHaveValue('marker');
+  await style.selectOption({ label: 'Baroque' });
+  await expect(style).toHaveValue('baroque');
   await expect(style).toBeEnabled();
-  expect(posted).toEqual([{ style: 'marker' }]);
+  expect(posted).toEqual([{ style: 'baroque' }]);
 
   refuse = true;
   await style.selectOption('cezanne');
   await expect(card.getByRole('alert')).toBeVisible();
   // Not saved: the menu goes back to what is stored.
-  await expect(style).toHaveValue('marker');
+  await expect(style).toHaveValue('baroque');
 });
 
 test('a card answered before migration 0092 shows the default, the still life', async ({ page }) => {
