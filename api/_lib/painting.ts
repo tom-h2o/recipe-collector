@@ -190,6 +190,77 @@ export async function paintNow(
   }
 }
 
+/**
+ * The sequence both the automatic first scene and a person's New scene follow:
+ * write a scene, store it, paint one style now, then queue the other styles.
+ * A failure before the picture exists deletes the empty scene and throws, so
+ * no scene without pictures stays behind. `createdBy` is whose scene it is
+ * (null: the owner's default, for the automatic one). The bridge, the
+ * recipe's own `sketch_url` that the public link falls back on, is written
+ * only when `bridge` is true: only the owner's painting may become it.
+ * `paint` is injectable for the route's tests.
+ */
+export async function createScene(
+  supabase: SupabaseClient,
+  input: {
+    recipe: { id: string; title: string; dish_look: string; sketch_ingredients?: string[] | null };
+    avoid?: string | null;
+    createdBy: string | null;
+    style: PictureStyleId;
+    model: string;
+    userId: string | null;
+    chooseFor?: string | null;
+    bridge: boolean;
+    client?: GoogleGenAI;
+    paint?: typeof paintNow;
+  },
+): Promise<{ scene: SceneRow; picture: ScenePicture }> {
+  const { recipe } = input;
+  let sceneId: string | null = null;
+  let scene: SceneRow;
+  let picture: ScenePicture;
+  try {
+    const written = await writeScene(supabase, {
+      recipeId: recipe.id,
+      title: recipe.title,
+      dishLook: recipe.dish_look,
+      ingredients: recipe.sketch_ingredients ?? null,
+      avoid: input.avoid,
+      userId: input.userId,
+    });
+    const { data, error } = await supabase.from('recipe_scenes').insert({
+      recipe_id: recipe.id,
+      scene: written.scene,
+      title_en: written.title_en,
+      title_de: written.title_de,
+      direction: written.direction,
+      kind: 'scene',
+      created_by: input.createdBy,
+    }).select().single();
+    if (error) throw error;
+    scene = data as SceneRow;
+    sceneId = scene.id;
+    picture = await (input.paint ?? paintNow)(supabase, {
+      scene, style: input.style, model: input.model, userId: input.userId, client: input.client, chooseFor: input.chooseFor,
+    });
+  } catch (err) {
+    if (sceneId) await supabase.from('recipe_scenes').delete().eq('id', sceneId);
+    throw err;
+  }
+
+  if (input.bridge) {
+    const { error: bridgeError } = await supabase.from('recipes').update({ sketch_url: picture.url }).eq('id', recipe.id).is('sketch_url', null);
+    if (bridgeError) console.warn('Could not set recipes.sketch_url:', bridgeError.message);
+  }
+  try {
+    await queueStyles(supabase, { scene, styles: PICTURE_STYLE_IDS.filter((s) => s !== input.style), model: input.model, userId: input.userId, client: input.client });
+  } catch (err) {
+    // The picture is made; the other styles can be queued again later.
+    captureException(err);
+  }
+  return { scene, picture };
+}
+
 export type FirstSceneOutcome = 'painted' | 'off' | 'missing' | 'has-scene' | 'no-look' | 'cover-shows-dish' | 'failed';
 
 /** The recipe columns a first scene depends on. */
@@ -226,7 +297,6 @@ export async function firstScene(
   recipeId: string,
   options: { model?: string | null; client?: GoogleGenAI } = {},
 ): Promise<{ outcome: FirstSceneOutcome; error?: string; url?: string; image_url?: string | null }> {
-  let sceneId: string | null = null;
   try {
     const model = options.model === undefined ? await readSketchModel(supabase) : options.model;
     if (!model) return { outcome: 'off' };
@@ -265,47 +335,15 @@ export async function firstScene(
       await keepCoverInGallery(supabase, { id: row.id, user_id: row.user_id, image_url: row.image_url });
     }
 
-    const written = await writeScene(supabase, {
-      recipeId,
-      title: row.title,
-      dishLook: row.dish_look,
-      ingredients: row.sketch_ingredients ?? null,
-      userId: row.user_id,
-    });
-    // Automatic, not a person's tap: created_by stays null (the owner's default).
-    const { data: inserted, error: sceneError } = await supabase.from('recipe_scenes').insert({
-      recipe_id: recipeId,
-      scene: written.scene,
-      title_en: written.title_en,
-      title_de: written.title_de,
-      direction: written.direction,
-      kind: 'scene',
-      created_by: null,
-    }).select().single();
-    if (sceneError) throw sceneError;
-    const scene = inserted as SceneRow;
-    sceneId = scene.id;
-
     const style = await ownStyleOf(supabase, recipeId, row.user_id);
-    const picture = await paintNow(supabase, { scene, style, model, userId: null, client: options.client });
-    sceneId = null;
-
-    // Until the app reads the viewer's picture everywhere, the recipe's own
-    // column still names its first picture (and keeps the backfill's count right).
-    const { error: bridgeError } = await supabase.from('recipes').update({ sketch_url: picture.url }).eq('id', recipeId).is('sketch_url', null);
-    if (bridgeError) console.warn('Could not set recipes.sketch_url:', bridgeError.message);
-
-    try {
-      await queueStyles(supabase, { scene, styles: PICTURE_STYLE_IDS.filter((s) => s !== style), model, userId: null, client: options.client });
-    } catch (err) {
-      // The picture is made; the other styles can be queued again later.
-      captureException(err);
-    }
+    // Automatic, not a person's tap: created_by stays null (the owner's default).
+    const { picture } = await createScene(supabase, {
+      recipe: { id: recipeId, title: row.title, dish_look: row.dish_look, sketch_ingredients: row.sketch_ingredients },
+      createdBy: null, style, model, userId: null, bridge: true, client: options.client,
+    });
     return { outcome: 'painted', url: picture.url, image_url: row.image_url };
   } catch (err) {
     captureException(err);
-    // No scene without pictures stays behind.
-    if (sceneId) await supabase.from('recipe_scenes').delete().eq('id', sceneId);
     return { outcome: 'failed', error: err instanceof Error ? err.message : String(err) };
   }
 }

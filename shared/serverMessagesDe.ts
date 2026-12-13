@@ -354,8 +354,6 @@ const server: Record<string, string> = {
   'Someone else shows this.': 'Das zeigt jemand anderes.',
   'This scene has no picture yet.': 'Diese Szene hat noch kein Bild.',
   'Not found': 'Nicht gefunden',
-  'Not a variant of this style': 'Keine Variante dieses Stils',
-  'Not a picture style this app offers': 'Kein Bildstil, den diese App anbietet',
   'Drawing is off: choose an image model first.': 'Zeichnen ist aus: Wähle zuerst ein Bildmodell.',
   'Not an image model this app offers': 'Kein Bildmodell, das diese App anbietet',
   'Search words and questions need the latest database migration. Try again in a few minutes.': 'Suchwörter und Fragen brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',

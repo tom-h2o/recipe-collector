@@ -4,9 +4,8 @@ import { isAdminUser, userCanReadRecipe, userOwnsRecipe } from './supabase.js';
 import { checkRateLimit } from './rateLimit.js';
 import { DailyLimitError } from './enrich.js';
 import { readSketchModel } from './sketch.js';
-import { paintNow, type SceneRow, type ScenePicture } from './painting.js';
+import { paintNow, createScene, type SceneRow, type ScenePicture } from './painting.js';
 import { queueStyles, collectBatches } from './pictureBatch.js';
-import { writeScene } from './scenes.js';
 import { removeUnusedFiles } from './recipeFiles.js';
 import { captureException } from './sentry.js';
 import { DEFAULT_SKETCH_STYLE, PICTURE_STYLE_IDS, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt.js';
@@ -60,9 +59,9 @@ async function mustHaveModel(supabase: SupabaseClient): Promise<string> {
 }
 
 async function mustHaveLook(supabase: SupabaseClient, recipeId: string) {
-  const { data, error } = await supabase.from('recipes').select('title, dish_look, sketch_ingredients, image_url').eq('id', recipeId).maybeSingle();
+  const { data, error } = await supabase.from('recipes').select('user_id, title, dish_look, sketch_ingredients, image_url, cover_shows_dish').eq('id', recipeId).maybeSingle();
   if (error) throw error;
-  const row = data as { title: string; dish_look: string | null; sketch_ingredients: string[] | null; image_url: string | null } | null;
+  const row = data as { user_id: string | null; cover_shows_dish: boolean | null; title: string; dish_look: string | null; sketch_ingredients: string[] | null; image_url: string | null } | null;
   if (!row) throw new PictureActionError(404, 'Not found');
   if (!row.dish_look?.trim()) throw new PictureActionError(422, NO_LOOK);
   return { ...row, dish_look: row.dish_look };
@@ -122,48 +121,34 @@ export async function newScene(
   const before = await viewOf(supabase, recipeId, userId);
   await mustTakeUnit(supabase, userId);
 
-  let sceneId: string | null = null;
+  let avoid: string | null = null;
+  if (before?.scene_id) {
+    const { data } = await supabase.from('recipe_scenes').select('direction').eq('id', before.scene_id).maybeSingle();
+    avoid = (data as { direction: string | null } | null)?.direction ?? null;
+  }
+  const style = wantedStyleOf(before);
+  let created: Awaited<ReturnType<typeof createScene>>;
   try {
-    let avoid: string | null = null;
-    if (before?.scene_id) {
-      const { data } = await supabase.from('recipe_scenes').select('direction').eq('id', before.scene_id).maybeSingle();
-      avoid = (data as { direction: string | null } | null)?.direction ?? null;
-    }
-    const written = await writeScene(supabase, {
-      recipeId, title: recipe.title, dishLook: recipe.dish_look, ingredients: recipe.sketch_ingredients ?? null, avoid, userId,
+    created = await createScene(supabase, {
+      recipe: { id: recipeId, title: recipe.title, dish_look: recipe.dish_look, sketch_ingredients: recipe.sketch_ingredients },
+      avoid, createdBy: userId, style, model, userId, chooseFor: userId,
+      // Only the owner's painting may become the recipe's own column.
+      bridge: recipe.user_id === userId,
+      client: options.client, paint: paintNow,
     });
-    const { data: inserted, error } = await supabase.from('recipe_scenes').insert({
-      recipe_id: recipeId, scene: written.scene, title_en: written.title_en, title_de: written.title_de,
-      direction: written.direction, kind: 'scene', created_by: userId,
-    }).select().single();
-    if (error) throw error;
-    const scene = inserted as SceneRow;
-    sceneId = scene.id;
-
-    const style = wantedStyleOf(before);
-    const picture = await paintNow(supabase, { scene, style, model, userId, client: options.client, chooseFor: userId });
-    sceneId = null;
-
-    // The recipe's own column names its first picture until every surface reads the view.
-    const { error: bridgeError } = await supabase.from('recipes').update({ sketch_url: picture.url }).eq('id', recipeId).is('sketch_url', null);
-    if (bridgeError) console.warn('Could not set recipes.sketch_url:', bridgeError.message);
-
-    await queueMissing(supabase, scene, model, userId, [style], options);
-
-    // The cover as it is now: a browser on the previous build writes it back.
-    const { data: now } = await supabase.from('recipes').select('image_url').eq('id', recipeId).maybeSingle();
-    return {
-      view: await viewOf(supabase, recipeId, userId),
-      picture,
-      imageUrl: (now as { image_url: string | null } | null)?.image_url ?? recipe.image_url ?? null,
-    };
   } catch (err) {
-    if (err instanceof PictureActionError) throw err;
     captureException(err);
-    // No scene without pictures stays behind.
-    if (sceneId) await supabase.from('recipe_scenes').delete().eq('id', sceneId);
     throw new PictureActionError(502, COULD_NOT_PAINT);
   }
+
+  // The picture exists: a failure reading the answer is a 500, not "could not be created".
+  // The cover as it is now: a browser on the previous build writes it back.
+  const { data: now } = await supabase.from('recipes').select('image_url').eq('id', recipeId).maybeSingle();
+  return {
+    view: await viewOf(supabase, recipeId, userId),
+    picture: created.picture,
+    imageUrl: (now as { image_url: string | null } | null)?.image_url ?? recipe.image_url ?? null,
+  };
 }
 
 /** One style of a scene painted again, with the variant given. */
@@ -245,7 +230,13 @@ export async function deletePictures(
   if (pictureId && doomed.length === 0) throw new PictureActionError(404, 'Not found');
 
   const own = await viewOf(supabase, recipeId, userId);
-  const ownUses = pictureId
+  const { data: recipeRow, error: recipeError } = await supabase.from('recipes').select('image_url, cover_shows_dish').eq('id', recipeId).maybeSingle();
+  if (recipeError) throw recipeError;
+  const photo = recipeRow as { image_url: string | null; cover_shows_dish: boolean | null } | null;
+  // The owner uses a painting only where it is on screen (the same rule as pictures_in_use):
+  // a recipe whose photo shows the dish keeps the photo, so a mistaken Create a picture can be undone.
+  const paintingShown = own?.painting_over_photo === true || !photo?.image_url?.trim() || photo?.cover_shows_dish === false;
+  const ownUses = !paintingShown ? false : pictureId
     ? own?.picture_id === pictureId || Object.values(own?.shown ?? {}).includes(pictureId)
     : own?.scene_id === sceneId;
   if (ownUses) throw new PictureActionError(409, 'This is what you see. Choose another one first.');

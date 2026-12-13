@@ -88,7 +88,8 @@ vi.mock('./_lib/supabase.js', async (importOriginal) => ({
   getServerSupabase: () => fake,
 }));
 vi.mock('./_lib/sketch.js', () => ({ readSketchModel: () => h.model(), saveSketchModel: vi.fn(), readSketchStyle: vi.fn(), saveSketchStyle: vi.fn() }));
-vi.mock('./_lib/painting.js', () => ({
+vi.mock('./_lib/painting.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./_lib/painting.js')>()),
   firstScene: vi.fn(),
   paintNow: (s: unknown, input: Record<string, unknown>) => h.paint(s, input),
 }));
@@ -119,6 +120,7 @@ function call(action: string, body: unknown) {
   return handler(req as unknown as VercelRequest, res as unknown as VercelResponse).then(() => res);
 }
 
+const FOREIGN_SCENE = '22222222-2222-4222-8222-555555555555';
 const scene = (id = SCENE, direction = 'from above') => ({ id, recipe_id: RECIPE, scene: 'on a table', direction, kind: 'scene' });
 const picture = (style: string, id = `p-${style}`) => ({ id, scene_id: SCENE, style, storage_path: `sketches/${id}.png`, url: `https://x/${id}.png` });
 const ALL = ['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise'];
@@ -129,8 +131,8 @@ beforeEach(() => {
   h.views.clear();
   h.inUse = [];
   h.db = {
-    recipes: [{ id: RECIPE, title: 'Soup', dish_look: 'A bowl of soup', sketch_ingredients: null, image_url: 'https://x/cover.jpg', sketch_url: null }],
-    recipe_scenes: [scene()],
+    recipes: [{ id: RECIPE, user_id: 'me', title: 'Soup', dish_look: 'A bowl of soup', sketch_ingredients: null, image_url: 'https://x/cover.jpg', sketch_url: null }],
+    recipe_scenes: [scene(), { ...scene(FOREIGN_SCENE), recipe_id: '99999999-9999-4999-8999-999999999999' }],
     scene_pictures: [],
     picture_jobs: [],
     recipe_picture_choices: [],
@@ -161,6 +163,33 @@ describe('POST /api/account?action=new-scene', () => {
     // created by the caller, and different from the scene they see now
     expect(h.writeScene).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ avoid: 'from above', userId: 'me' }));
     expect(h.db.recipe_scenes.at(-1)).toMatchObject({ created_by: 'me', direction: 'from the side' });
+  });
+
+  it('writes the recipe\'s own sketch_url when the owner paints and it is empty, and never overwrites one', async () => {
+    await call('new-scene', { recipeId: RECIPE });
+    expect(h.db.recipes[0].sketch_url).toBe('https://x/new.png');
+    h.db.recipes[0].sketch_url = 'https://x/earlier.png';
+    await call('new-scene', { recipeId: RECIPE });
+    expect(h.db.recipes[0].sketch_url).toBe('https://x/earlier.png');
+  });
+
+  it('never lets a connected account\'s picture become the owner\'s sketch_url', async () => {
+    h.db.recipes[0].user_id = 'owner';
+    const res = await call('new-scene', { recipeId: RECIPE });
+    expect(res.statusCode).toBe(200);
+    expect(h.db.recipes[0].sketch_url).toBeNull();
+  });
+
+  it('answers 500, not "could not be created", when only reading the answer fails after the picture exists', async () => {
+    const real = fake.rpc;
+    // the first rpc is the view read before painting; the second reads the answer
+    let calls = 0;
+    fake.rpc = async (name, args) => (++calls === 2 ? { data: null, error: { message: 'down' } } : real(name, args));
+    const res = await call('new-scene', { recipeId: RECIPE });
+    fake.rpc = real;
+    expect(res.statusCode).toBe(500);
+    expect(h.paint).toHaveBeenCalled();
+    expect(h.db.recipe_scenes.length).toBe(3);
   });
 
   it('refuses a stranger before anything is spent', async () => {
@@ -194,7 +223,7 @@ describe('POST /api/account?action=new-scene', () => {
     const res = await call('new-scene', { recipeId: RECIPE });
     expect(res.statusCode).toBe(502);
     expect(res.body).toEqual({ error: 'The picture could not be created. The recipe stays as it was.' });
-    expect(h.db.recipe_scenes.map((s) => s.id)).toEqual([SCENE]);
+    expect(h.db.recipe_scenes.map((s) => s.id)).toEqual([SCENE, FOREIGN_SCENE]);
     expect(h.queue).not.toHaveBeenCalled();
   });
 });
@@ -231,7 +260,7 @@ describe('POST /api/account?action=repaint', () => {
   });
 
   it('answers 404 for a scene of another recipe, with no unit taken', async () => {
-    expect((await call('repaint', { ...body, sceneId: OTHER_SCENE })).statusCode).toBe(404);
+    expect((await call('repaint', { ...body, sceneId: FOREIGN_SCENE })).statusCode).toBe(404);
     h.canRead.mockResolvedValueOnce(false);
     expect((await call('repaint', body)).statusCode).toBe(403);
     expect(h.allowed).not.toHaveBeenCalled();
@@ -300,7 +329,7 @@ describe('POST /api/account?action=use-scene', () => {
   });
 
   it('takes no unit for a scene of another recipe, one without a picture, or while pictures are off', async () => {
-    expect((await call('use-scene', { ...body, sceneId: OTHER_SCENE })).statusCode).toBe(404);
+    expect((await call('use-scene', { ...body, sceneId: FOREIGN_SCENE })).statusCode).toBe(404);
     expect((await call('use-scene', body)).statusCode).toBe(422);
     h.db.scene_pictures = [picture('cezanne')];
     h.model.mockResolvedValueOnce(null);
@@ -323,8 +352,21 @@ describe('POST /api/account?action=delete-pictures', () => {
     expect(h.removeFiles).not.toHaveBeenCalled();
   });
 
+  it('lets the owner undo a mistaken Create a picture on a recipe whose photo shows the dish', async () => {
+    h.views.set('me', view({ painting_over_photo: null }));
+    h.db.recipes[0].cover_shows_dish = true;
+    const res = await call('delete-pictures', { recipeId: RECIPE, sceneId: SCENE });
+    expect(res.statusCode).toBe(200);
+    expect(h.db.recipe_scenes.map((x) => x.id)).toEqual([FOREIGN_SCENE]);
+    // but a painting the owner put over the photo is what they see
+    h.db.recipe_scenes.push(scene());
+    h.views.set('me', view({ painting_over_photo: true }));
+    expect((await call('delete-pictures', { recipeId: RECIPE, sceneId: SCENE })).statusCode).toBe(409);
+  });
+
   it('refuses what the owner sees, telling it apart from what someone else sees', async () => {
     h.views.set('me', view());
+    h.db.recipes[0].cover_shows_dish = false; // the painting is what the owner sees
     const own = await call('delete-pictures', { recipeId: RECIPE, sceneId: SCENE, pictureId: PIC });
     expect(own.statusCode).toBe(409);
     expect(own.body).toEqual({ error: 'This is what you see. Choose another one first.' });
@@ -342,7 +384,7 @@ describe('POST /api/account?action=delete-pictures', () => {
     const whole = await call('delete-pictures', { recipeId: RECIPE, sceneId: SCENE });
     expect(whole.body).toEqual({ error: 'Someone else shows this.' });
     expect(h.db.scene_pictures).toHaveLength(2);
-    expect(h.db.recipe_scenes).toHaveLength(1);
+    expect(h.db.recipe_scenes).toHaveLength(2);
     expect(h.removeFiles).not.toHaveBeenCalled();
   });
 
@@ -351,13 +393,13 @@ describe('POST /api/account?action=delete-pictures', () => {
     expect(res.statusCode).toBe(200);
     expect(h.db.scene_pictures.map((p) => p.id)).toEqual([PIC]);
     expect(h.removeFiles).toHaveBeenCalledWith(expect.anything(), [`sketches/${PIC2}.png`]);
-    expect(h.db.recipe_scenes).toHaveLength(1);
+    expect(h.db.recipe_scenes).toHaveLength(2);
   });
 
   it('removes an unseen scene with the files of all its pictures', async () => {
     const res = await call('delete-pictures', { recipeId: RECIPE, sceneId: SCENE });
     expect(res.statusCode).toBe(200);
-    expect(h.db.recipe_scenes).toHaveLength(0);
+    expect(h.db.recipe_scenes.map((x) => x.id)).toEqual([FOREIGN_SCENE]);
     expect(h.removeFiles).toHaveBeenCalledWith(expect.anything(), [`sketches/${PIC}.png`, `sketches/${PIC2}.png`]);
   });
 });
