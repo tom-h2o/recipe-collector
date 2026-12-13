@@ -88,7 +88,12 @@ Earlier scenes  ▸
 - **Surprise me** gets its own call (the model the admin chooses for it, Opus to start with), which invents scene **and** look in one, also given a random direction; its text is stored with its picture.
 - **Repaint only this picture replaces** that one picture (a failed picture is not worth keeping); New scene keeps everything.
 - **The public page and the link preview** show what the recipe's owner sees (their style, their choice for this recipe).
-- **Existing pictures**: the 27 recipes get a new scene in every style from the admin backfill; their current drawing stays as an earlier scene of its own, in its one style. The admin's "Paint again in this style" (restyle) goes, since every style exists.
+- **Existing pictures**: the 27 recipes get a new scene in every style from the admin backfill. **Every** drawing a recipe has today (each `recipe_images` row with `source = 'sketch'`, not only `sketch_url`: drawing again and restyling kept the old ones) becomes an earlier scene of its own, kind `legacy`, with its one picture; it leaves the gallery, where the collage now stands. Nothing is lost. The admin's "Paint again in this style" (restyle) goes, since every style exists.
+- **Choosing a legacy scene again** (owner only): it is painted in the missing styles first, like New scene (about 20 cents, one unit of the allowance), from the stored `dish_look` and ingredients plus the old setting as its scene text. Until it is complete the recipe keeps showing its current scene. Viewers never trigger this.
+- **When a person's style has no picture for the scene shown** (still being painted, failed or refused, or a style added later): the scene in the admin's default style, else in the owner's style, else any style the scene has; a scene with no picture at all is not shown (the recipe keeps the previous scene or the photo). Switching style never fills a gap.
+- **A new scene becomes the shown one as soon as its first picture is stored** (the owner's own style, painted first); the others' styles follow within the same run, and until then the rule above applies.
+- **A style added later** is painted for each recipe's **current** scene only, by the admin backfill; earlier scenes keep the styles they have.
+- **Deleting** (owner only, in the overview): an earlier scene can be deleted as a whole. The current scene can be deleted only when it is not the cover and there is nothing else it should fall back to but the photo: that is how a mistaken Create a picture on a recipe with a photo is undone. Repaint only this picture replaces one picture. No single picture of a scene is deleted on its own (it would leave a gap the rule above has to paper over). Files go through the server with the same "still used elsewhere" check as deleting a recipe, since copies made by sharing point at the same files.
 
 ## Suggested data shape (the builder may refine it)
 
@@ -101,7 +106,7 @@ Earlier scenes  ▸
 
 ## Open, for the owner after the trial pictures
 
-- The final list of styles; which Pop Art; whether a modern style joins.
+- The final list of styles; which Pop Art; whether a modern style joins. **Building starts after this is settled**: the plan does not include writing or trying style prompts, and the number of styles (seven to about ten) sets the image calls per scene. The trial prompts are in `2026-12-13-picture-styles-trial-prompts.md` beside this file.
 
 ## Left to the builder
 
