@@ -82,7 +82,7 @@ describe('picturePrompt', () => {
     expect(picturePrompt({ style: 'pop', variant: 'sculpture', scene: 'S.', dishLook: 'D.' })).toMatch(/white gallery.+soft sculpture.+plinth/s);
     // The scene decides the place and the viewpoint; a style says only how it is painted.
     const texts = PICTURE_STYLES.flatMap((s) => [s.style, ...(s.variants ?? []).filter((v) => v.id !== 'sculpture').map((v) => v.style)]);
-    for (const t of texts) expect(t).not.toMatch(/tablecloth|wooden|curtain|marker|doodle|background|viewpoint|from slightly above|from above|table/i);
+    for (const t of texts) expect(t).not.toMatch(/tablecloth|wooden|curtain|marker|doodle|background|viewpoint|from slightly above|from above|table|ground|frontal|perspective|from one side|from a window/i);
   });
 
   it('refuses Surprise me, whose prompt is written per scene', () => {

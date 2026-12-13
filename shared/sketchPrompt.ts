@@ -48,7 +48,7 @@ const BAROQUE: PictureStyle = {
   label: 'Baroque',
   style: `An oil painting in the manner of Willem Claesz. Heda's Dutch breakfast still lifes of the 1630s.
 - A nearly monochrome, tonal palette of silvery greys, olive greens, warm browns and muted golds; the food the warmest thing in the picture.
-- Smooth, fine brushwork with no visible strokes; soft light falling from one side, gleaming highlights and crisp reflections on pewter, glass and silver.
+- Smooth, fine brushwork with no visible strokes; light and shadow strongly modelled, gleaming highlights and crisp reflections on pewter, glass and silver.
 - Deep shadows and muted, glowing tones; a calm, solemn mood.
 - ${NO_TEXT}`,
   beside: 'painted the same way, as in a still life',
@@ -60,7 +60,7 @@ const IMPRESSIONISM: PictureStyle = {
   label: 'Impressionism',
   style: `An oil painting in the manner of Édouard Manet's late still lifes.
 - Quick, fluid, loose brushstrokes laid wet into wet; each form suggested in a few confident strokes rather than drawn in detail.
-- Fresh, luminous colour against a dark or neutral ground; touches of pure black used as a colour; whites with a hint of pink and pale green.
+- Fresh, luminous colour; touches of pure black used as a colour; whites with a hint of pink and pale green.
 - A simple, uncluttered arrangement.
 - ${NO_TEXT}`,
   beside: 'painted the same way, as in a still life',
@@ -103,8 +103,8 @@ const POP: PictureStyle = {
       flatGround: false,
       style: `A painting in American Pop Art style of the early 1960s, in which cakes and diner food are painted as bright, glorified objects.
 - Thick, creamy, buttery oil paint laid on like frosting, the brushstrokes following the shape of the food.
-- Bright, sunny colours; strong light from one side; the edges of the food and its shadows outlined with thin halos of pure blue, orange and turquoise.
-- The dish shown simply and almost frontally, like an item in a display case.
+- Bright, sunny colours; strong, clear light; the edges of the food and its shadows outlined with thin halos of pure blue, orange and turquoise.
+- The dish shown simply, like an item in a display case.
 - ${NO_TEXT}`,
     },
     {
@@ -114,7 +114,7 @@ const POP: PictureStyle = {
       style: `A Pop Art screen print from the 1960s.
 - Flat areas of bold, unmixed colour (hot pink, orange, turquoise, lemon yellow), printed slightly out of register over the black outlines, as in a silkscreen.
 - Strong black outlines and a few flat shadows; no brushstrokes, no gradients.
-- The dish shown frontally as a single iconic object.
+- The dish shown as a single iconic object.
 - ${NO_TEXT} No brand names, no logos.`,
     },
     {
@@ -142,7 +142,7 @@ const MODERN: PictureStyle = {
       label: 'Abstract',
       flatGround: true,
       style: `An abstract painting in the spirit of mid-20th-century geometric abstraction.
-- The dish reduced to a few bold, simple shapes: rectangles, circles, arcs and stripes; no realistic detail, no perspective.
+- The dish reduced to a few bold, simple shapes: rectangles, circles, arcs and stripes; no realistic detail, no depth.
 - Large flat fields of strong colour taken from the dish's own colours, with one accent of cobalt blue, crisp edges, a little visible canvas texture.
 - A balanced, asymmetric composition with plenty of open space; the dish should still be guessable from its shapes and colours.
 - ${NO_TEXT}`,
@@ -154,7 +154,7 @@ const MODERN: PictureStyle = {
       style: `A contemporary editorial illustration, as in a modern food magazine.
 - Flat, simplified shapes without outlines, a subtle grain or risograph texture, a few soft gradients.
 - A limited, fresh palette taken from the dish's own colours, with off-white.
-- A slightly playful perspective, with long graphic shadows.
+- Playful and graphic, with long shadows.
 - ${NO_TEXT}`,
     },
   ],
