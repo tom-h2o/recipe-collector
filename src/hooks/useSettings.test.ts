@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('useSettings defaults', () => {
   it('starts from code defaults, not a stored snapshot', () => {
     const { result } = renderHook(() => useSettings('u1'));
-    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C' });
+    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C', sketch_style: null, default_sketch_style: 'cezanne' });
   });
 
   it('only carries models and temperature unit', () => {
@@ -52,7 +52,7 @@ describe('useSettings defaults', () => {
     // had lost its language instructions. The list is pinned so anything else
     // added here has to be a deliberate decision.
     const { result } = renderHook(() => useSettings('u1'));
-    expect(Object.keys(result.current.settings).sort()).toEqual(['gemini_model', 'task_models', 'temperature_unit']);
+    expect(Object.keys(result.current.settings).sort()).toEqual(['default_sketch_style', 'gemini_model', 'sketch_style', 'task_models', 'temperature_unit']);
   });
 });
 
@@ -66,6 +66,8 @@ describe('fetchSettings', () => {
       gemini_model: 'gemini-4-hydrogen',
       task_models: { tag: 'gemini-3.5-flash-lite' },
       temperature_unit: 'F',
+      sketch_style: null,
+      default_sketch_style: 'cezanne',
     });
   });
 
@@ -84,7 +86,7 @@ describe('fetchSettings', () => {
     ownRow.mockResolvedValue({ data: { temperature_unit: '' } });
     const { result } = renderHook(() => useSettings('u1'));
     await act(async () => { await result.current.fetchSettings(); });
-    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C' });
+    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C', sketch_style: null, default_sketch_style: 'cezanne' });
   });
 
   it('does not query at all when signed out', async () => {
@@ -103,7 +105,7 @@ describe('saveSettings', () => {
     });
     expect(upsert).toHaveBeenCalledTimes(1);
     const [payload, options] = upsert.mock.calls[0];
-    expect(payload).toEqual({ user_id: 'u1', temperature_unit: 'F' });
+    expect(payload).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: null });
     expect(options).toEqual({ onConflict: 'user_id' });
   });
 
@@ -136,7 +138,7 @@ describe('saveSettings', () => {
     await act(async () => {
       await result.current.saveSettings({ gemini_model: 'gemini-4-carbon', task_models: {}, temperature_unit: 'F' });
     });
-    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F' });
+    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F', sketch_style: null, default_sketch_style: 'cezanne' });
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Forbidden'));
     expect(toastSuccess).not.toHaveBeenCalled();
   });
@@ -168,5 +170,39 @@ describe('saveSettings', () => {
       await result.current.saveSettings({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C' });
     });
     await waitFor(() => expect(result.current.isSavingSettings).toBe(false));
+  });
+});
+
+describe('the style of pictures (migration 0092)', () => {
+  it('reads the person\'s own style and the admin\'s default, and treats marker or anything unknown as unset', async () => {
+    ownRow.mockResolvedValue({ data: { temperature_unit: 'C', sketch_style: 'cubism' } });
+    globalRow.mockResolvedValue({ data: { gemini_model: DEFAULT_MODEL, task_models: {}, sketch_style: 'baroque' } });
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(result.current.settings.sketch_style).toBe('cubism');
+    expect(result.current.settings.default_sketch_style).toBe('baroque');
+
+    ownRow.mockResolvedValue({ data: { temperature_unit: 'C', sketch_style: 'marker' } });
+    globalRow.mockResolvedValue({ data: { gemini_model: DEFAULT_MODEL, task_models: {}, sketch_style: 'marker' } });
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(result.current.settings.sketch_style).toBeNull();
+    expect(result.current.settings.default_sketch_style).toBe('cezanne');
+  });
+
+  it('saves sketch_style on the own row together with the temperature unit, and says whether it saved', async () => {
+    const { result } = renderHook(() => useSettings('u1'));
+    let saved: boolean | undefined;
+    await act(async () => {
+      saved = await result.current.saveSettings({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F', sketch_style: 'cubism', default_sketch_style: 'cezanne' });
+    });
+    expect(saved).toBe(true);
+    expect(upsert.mock.calls[0][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism' });
+    expect(result.current.settings.sketch_style).toBe('cubism');
+
+    upsert.mockResolvedValue({ error: { message: 'nope' } });
+    await act(async () => {
+      saved = await result.current.saveSettings({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F', sketch_style: 'pop', default_sketch_style: 'cezanne' });
+    });
+    expect(saved).toBe(false);
   });
 });

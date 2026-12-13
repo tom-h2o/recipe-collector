@@ -42,6 +42,14 @@ export interface PictureFixture {
   recipe?: Record<string, unknown>;
   /** The viewer's own style; Post-Impressionism when left out. */
   ownStyle?: string;
+  /** What the viewer's own settings row holds (null: none chosen); the admin's default stands in. */
+  ownSketchStyle?: string | null;
+  /** The admin's default style (settings row 1); Post-Impressionism when left out. */
+  adminStyle?: string;
+  /** Recipes the viewer shows in another style, by recipe id. */
+  otherStyles?: Record<string, string>;
+  /** More recipes beside the two of the mock backend (no pictures of their own). */
+  moreRecipes?: Record<string, unknown>[];
   scenes?: MockScene[];
   pictures?: MockPicture[];
   /** Styles handed to a batch and not collected yet. */
@@ -72,6 +80,8 @@ export interface MockPictures {
   requests: { action: string; body: Record<string, unknown> }[];
   /** Every write to a choice table, in order. */
   writes: { table: string; row: Record<string, unknown> }[];
+  /** Every write to the viewer's own settings row, in order. */
+  settingsWrites: Record<string, unknown>[];
   /** Painting routes wait until release() is called. */
   hold(): void;
   release(): void;
@@ -101,17 +111,20 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
     scenes: [...(fixture.scenes ?? [])],
     pictures: [...(fixture.pictures ?? [])],
     waiting: [...(fixture.waiting ?? [])],
-    recipeChoices: [],
+    recipeChoices: Object.entries(fixture.otherStyles ?? {}).map(([recipe_id, style]) => ({ user_id: viewer, recipe_id, style })),
     sceneChoices: [],
     requests: [],
     writes: [],
+    settingsWrites: [],
     hold() { gate = new Promise((resolve) => { open = resolve; }); },
     release() { open(); gate = null; },
   };
   let made = 0;
+  // The viewer's own settings row: what they saved, else the admin's default.
+  let ownSketchStyle: string | null = fixture.ownSketchStyle ?? null;
 
   function viewFor(recipeId: string) {
-    const own = fixture.ownStyle ?? 'cezanne';
+    const own = ownSketchStyle ?? fixture.ownStyle ?? fixture.adminStyle ?? 'cezanne';
     const mine = state.recipeChoices.find((c) => c.recipe_id === recipeId && c.user_id === viewer);
     const recipeStyle = mine?.style ?? null;
     const wanted = recipeStyle ?? own;
@@ -147,11 +160,14 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
   // Recipe rows carry the viewer's painting, as the computed fields do.
   await page.route((url) => url.pathname.endsWith('/rest/v1/recipes'), (route) => {
     if (route.request().method() !== 'GET') return json(route, [{ id: 'recipe-a' }]);
-    const rows = recipes.map((r, i) => {
-      if (i !== 0) return r;
-      const view = viewFor(String(r.id));
-      return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo };
-    });
+    const wanted = filterList(new URL(route.request().url()), 'id');
+    const rows = [...recipes, ...(fixture.moreRecipes ?? [])]
+      .filter((r) => !wanted.length || wanted.includes(String(r.id)))
+      .map((r, i) => {
+        if (i !== 0) return r;
+        const view = viewFor(String(r.id));
+        return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo };
+      });
     return json(route, rows);
   });
 
@@ -181,6 +197,18 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
   // The choice tables: upserts, answered with the row as stored.
   await page.route((url) => /\/rest\/v1\/(recipe|scene)_picture_choices$/.test(url.pathname), (route) => {
     const table = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    if (route.request().method() === 'GET' && table === 'recipe_picture_choices') {
+      return json(route, state.recipeChoices.filter((c) => c.user_id === viewer && c.style != null));
+    }
+    if (route.request().method() === 'PATCH' && table === 'recipe_picture_choices') {
+      // style = null on the rows named by `recipe_id=in.(…)`; nothing else on the row changes.
+      const ids = filterList(new URL(route.request().url()), 'recipe_id');
+      const patch = route.request().postDataJSON() as Partial<RecipeChoice>;
+      state.writes.push({ table, row: { recipe_ids: ids, ...patch } });
+      const hit = state.recipeChoices.filter((c) => c.user_id === viewer && ids.includes(c.recipe_id));
+      hit.forEach((c) => Object.assign(c, patch));
+      return json(route, hit);
+    }
     const body = route.request().postDataJSON() as Record<string, unknown> | Record<string, unknown>[];
     const rows = (Array.isArray(body) ? body : [body]).map((row) => {
       state.writes.push({ table, row });
@@ -202,6 +230,23 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
 
   await page.route((url) => url.pathname.endsWith('/rest/v1/settings') && (url.searchParams.get('select') ?? '').includes('sketch_model'), (route) =>
     json(route, { sketch_model: fixture.drawingOn ? 'gemini-nano-banana-3' : null }));
+
+  // The settings rows: the viewer's own (temperature unit, style) and the global one.
+  await page.route((url) => url.pathname.endsWith('/rest/v1/settings'), (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if ((url.searchParams.get('select') ?? '').includes('sketch_model')) return route.fallback();
+    if (request.method() === 'POST') {
+      const row = request.postDataJSON() as Record<string, unknown>;
+      state.settingsWrites.push(row);
+      if ('sketch_style' in row) ownSketchStyle = (row.sketch_style as string | null) ?? null;
+      return json(route, [row], 201);
+    }
+    if (filterValue(url, 'id') === '1') {
+      return json(route, { gemini_model: 'gemini-4-hydrogen', task_models: {}, sketch_style: fixture.adminStyle ?? 'cezanne' });
+    }
+    return json(route, { temperature_unit: 'C', sketch_style: ownSketchStyle });
+  });
 
   if (fixture.people?.length) {
     const links = fixture.people.map((p, i) => ({

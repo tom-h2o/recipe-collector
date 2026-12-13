@@ -1,4 +1,5 @@
 import type { YieldUnit } from '../shared/yieldUnits';
+import type { PictureStyleId } from '../shared/sketchPrompt';
 
 export interface Nutrition {
   calories: number;
@@ -261,6 +262,13 @@ export interface AppSettings {
    */
   task_models: Partial<Record<AiTask, string>>;
   temperature_unit: 'C' | 'F';
+  /**
+   * The person's own style of pictures (migration 0092, their own row); null
+   * until they choose one. Never `marker`: that one is no longer offered.
+   */
+  sketch_style?: PictureStyleId | null;
+  /** The admin's default, from the global row; what a person who has not chosen sees. */
+  default_sketch_style?: PictureStyleId;
 }
 
 export type ActiveView = 'vault' | 'planner' | 'shopping' | 'inbox' | 'public_recipe' | 'admin';

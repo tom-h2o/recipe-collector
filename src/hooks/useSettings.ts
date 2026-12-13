@@ -5,15 +5,23 @@ import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { DEFAULT_MODEL } from '@/lib/constants';
 import type { AppSettings } from '@/types';
+import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt';
 
 /**
  * The settings row that holds the AI models for everyone (GLOBAL_SETTINGS_ID in
  * api/_lib/supabase.ts). Models are the admin's choice, not a preference:
  * every user reads them from here (RLS settings_select allows it, nothing lets
  * a user write it), and only the admin can change them, through
- * POST /api/account?action=models. A user's own row holds temperature_unit only.
+ * POST /api/account?action=models. A user's own row holds temperature_unit and
+ * sketch_style, the person's style of pictures (null: none chosen, the
+ * admin's default on row 1 stands in).
  */
 const GLOBAL_SETTINGS_ID = 1;
+
+/** A stored style the app offers; `marker` (the first style) and anything unknown count as unset. */
+function offeredStyle(value: unknown): PictureStyleId | null {
+  return isPictureStyle(value) ? value : null;
+}
 
 function sameModels(a: AppSettings, b: AppSettings): boolean {
   return a.gemini_model === b.gemini_model
@@ -25,6 +33,8 @@ export function useSettings(userId?: string | null) {
     gemini_model: DEFAULT_MODEL,
     task_models: {},
     temperature_unit: 'C',
+    sketch_style: null,
+    default_sketch_style: DEFAULT_SKETCH_STYLE,
   });
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   // What is saved now, for telling whether a save changes the models.
@@ -35,8 +45,8 @@ export function useSettings(userId?: string | null) {
     if (!userId) return; // No user — keep code defaults, API uses server-side settings
 
     const [own, global] = await Promise.all([
-      supabase.from('settings').select('temperature_unit').eq('user_id', userId).single(),
-      supabase.from('settings').select('gemini_model, task_models').eq('id', GLOBAL_SETTINGS_ID).single(),
+      supabase.from('settings').select('temperature_unit, sketch_style').eq('user_id', userId).single(),
+      supabase.from('settings').select('gemini_model, task_models, sketch_style').eq('id', GLOBAL_SETTINGS_ID).single(),
     ]);
     const unit = own.data?.temperature_unit;
     const models = global.data;
@@ -52,30 +62,36 @@ export function useSettings(userId?: string | null) {
           ? models.task_models
           : {},
       temperature_unit: unit === 'C' || unit === 'F' ? unit : 'C',
+      sketch_style: offeredStyle(own.data?.sketch_style),
+      default_sketch_style: offeredStyle(models?.sketch_style) ?? DEFAULT_SKETCH_STYLE,
     });
   }, [userId]);
 
   /**
-   * Saves the temperature unit to the user's own row and, when the models
+   * Saves the temperature unit and the style of pictures to the user's own
+   * row (true when that worked) and, when the models
    * differ from what is saved, sends them to the admin endpoint. The server
    * refuses that for anyone but the admin; Settings only offers the controls
    * to the admin, so for everyone else the models never differ.
    */
   const saveSettings = useCallback(
-    async (updated: AppSettings) => {
+    async (updated: AppSettings): Promise<boolean> => {
       setIsSavingSettings(true);
       try {
         if (!userId) {
           toast.error(t('You must be signed in to save settings.'));
-          return;
+          return false;
         }
 
         const { error } = await supabase
           .from('settings')
-          .upsert({ user_id: userId, temperature_unit: updated.temperature_unit }, { onConflict: 'user_id' });
+          .upsert(
+            { user_id: userId, temperature_unit: updated.temperature_unit, sketch_style: updated.sketch_style ?? null },
+            { onConflict: 'user_id' },
+          );
         if (error) {
           toast.error(t('Failed to save settings: {message}', { message: translateMessage(error.message) }));
-          return;
+          return false;
         }
 
         const before = current.current;
@@ -96,14 +112,15 @@ export function useSettings(userId?: string | null) {
           }
           if (message) {
             // The unit was saved; the models were not, so keep showing the old ones.
-            setSettings({ ...before, temperature_unit: updated.temperature_unit });
+            setSettings({ ...before, temperature_unit: updated.temperature_unit, sketch_style: updated.sketch_style ?? null });
             toast.error(t('Failed to save the AI models: {message}', { message: translateMessage(message) }));
-            return;
+            return true;
           }
         }
 
         setSettings(updated);
         toast.success(t('Settings saved!'));
+        return true;
       } finally {
         setIsSavingSettings(false);
       }

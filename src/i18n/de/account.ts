@@ -144,6 +144,13 @@ const account: Record<string, string> = {
   'Follows your device unless you choose one. Stored on this device.':
     'Folgt deinem Gerät, solange du keine wählst. Wird auf diesem Gerät gespeichert.',
   'Temperature Unit': 'Temperatureinheit',
+  // ── Settings → General → Style of your pictures ────────────────────────────
+  'Style of your pictures': 'Stil deiner Bilder',
+  'Until you choose: {style}': 'Bis du wählst: {style}',
+  '{n} recipe shows another style': '{n} Rezept zeigt einen anderen Stil',
+  '{n} recipes show another style': '{n} Rezepte zeigen einen anderen Stil',
+  'Use my style everywhere': 'Überall meinen Stil',
+  'Other style': 'Anderer Stil',
   'All temperatures in recipes will be displayed in your preferred unit.':
     'Alle Temperaturen in Rezepten werden in deiner bevorzugten Einheit angezeigt.',
   'You are the admin: the AI models below apply to everyone using the app. Nobody else can change them.':

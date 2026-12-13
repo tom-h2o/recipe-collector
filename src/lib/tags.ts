@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import {
   Beef, CakeSlice, Carrot, Coffee, CookingPot, Cookie, Croissant, Drumstick, Dumbbell, Fish, Flame, Heart,
-  Layers, Leaf, Link2, MilkOff, Refrigerator, Salad, Sandwich, Smartphone, Soup, Sprout, Star, Timer,
+  Layers, Leaf, Link2, MilkOff, Palette, Refrigerator, Salad, Sandwich, Smartphone, Soup, Sprout, Star, Timer,
   UtensilsCrossed, Wheat, WheatOff,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,6 +23,7 @@ const LABELS: Record<string, string> = {
   '⭐ Favourites': msg('Favourites'),
   '🔗 Shared': msg('Shared'),
   '🆕 New from iPhone': msg('New from iPhone'),
+  '🎨 Other style': msg('Other style'),
   'Quick (<30min)': msg('Under 30 min'),
 };
 
@@ -52,6 +53,7 @@ const ICONS: Record<string, LucideIcon> = {
   '⭐ Favourites': Star,
   '🔗 Shared': Link2,
   '🆕 New from iPhone': Smartphone,
+  '🎨 Other style': Palette,
   'Quick (<30min)': Timer,
   Vegetarian: Leaf,
   Vegan: Sprout,

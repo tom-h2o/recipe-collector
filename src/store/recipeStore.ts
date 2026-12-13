@@ -39,6 +39,13 @@ interface RecipeState {
    */
   newImportIds: string[];
   setNewImportIds: (ids: string[]) => void;
+  /**
+   * Recipes the person shows in another style than their own
+   * (usePictureStyle keeps it equal to its otherStyleRecipeIds). The
+   * OTHER_STYLE filter narrows the vault to these.
+   */
+  otherStyleIds: string[];
+  setOtherStyleIds: (ids: string[]) => void;
 
   // Polling intervals tracker (in-memory, outside React lifecycle)
   pollingIntervals: Map<string, ReturnType<typeof setInterval>>;
@@ -136,14 +143,22 @@ type ShoppingGroup = { category: string; items: string[] };
  */
 export const NEW_FROM_IPHONE = '\ud83c\udd95 New from iPhone';
 
+/**
+ * Not a tag either: the recipes the person shows in another style than their
+ * own (a style chosen for that recipe only). Offered by Settings' "n recipes
+ * show another style" line; never listed in the Filters sheet.
+ */
+export const OTHER_STYLE = '\ud83c\udfa8 Other style';
+
 /** Matches no row: `in` with an empty list is not valid PostgREST. */
 const NO_RECIPE = '00000000-0000-0000-0000-000000000000';
 
-function applyTagFilter<T extends RecipeQuery>(query: T, filters: string | readonly string[], newImportIds: string[] = []): T {
+function applyTagFilter<T extends RecipeQuery>(query: T, filters: string | readonly string[], newImportIds: string[] = [], otherStyleIds: string[] = []): T {
   let q = query;
   const tags: string[] = [];
   for (const filter of typeof filters === 'string' ? [filters] : filters) {
     if (filter === NEW_FROM_IPHONE) q = q.in('id', newImportIds.length ? newImportIds : [NO_RECIPE]) as T;
+    else if (filter === OTHER_STYLE) q = q.in('id', otherStyleIds.length ? otherStyleIds : [NO_RECIPE]) as T;
     else if (filter === '\u2b50 Favourites') q = q.eq('is_favourite', true) as T;
     else if (filter === '\ud83d\udd17 Shared') q = q.not('public_share_token', 'is', null) as T;
     else tags.push(filter);
@@ -233,6 +248,8 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   currentOwnerFilter: null,
   newImportIds: [],
   setNewImportIds: (ids) => set({ newImportIds: ids }),
+  otherStyleIds: [],
+  setOtherStyleIds: (ids) => set({ otherStyleIds: ids }),
   pollingIntervals: new Map(),
   realtimeChannels: new Map(),
 
@@ -279,7 +296,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       query = applySearch(query, searchQuery);
 
       if (hasFilters(tagFilter)) {
-        query = applyTagFilter(query, tagFilter, get().newImportIds);
+        query = applyTagFilter(query, tagFilter, get().newImportIds, get().otherStyleIds);
       }
 
       if (collectionId) {
@@ -339,7 +356,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
       query = applySearch(query, currentSearchQuery);
       if (hasFilters(currentTagFilter)) {
-        query = applyTagFilter(query, currentTagFilter, get().newImportIds);
+        query = applyTagFilter(query, currentTagFilter, get().newImportIds, get().otherStyleIds);
       }
       if (currentCollectionId) {
         const ids = currentMemberships.filter((m) => m.collection_id === currentCollectionId).map((m) => m.recipe_id);

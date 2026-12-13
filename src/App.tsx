@@ -27,8 +27,8 @@ import { supabase } from '@/lib/supabase';
 import { useTranslationCache } from '@/hooks/useTranslationCache';
 import { useRecipeImports } from '@/hooks/useRecipeImports';
 import { ImportBanner } from '@/components/ImportBanner';
-import { NEW_FROM_IPHONE, useRecipeStore } from '@/store/recipeStore';
-import type { ActiveView, Collection, Recipe } from '@/types';
+import { NEW_FROM_IPHONE, OTHER_STYLE, useRecipeStore } from '@/store/recipeStore';
+import type { ActiveView, AppSettings, Collection, Recipe } from '@/types';
 import type { RecipePayload } from '@/store/recipeStore';
 import type { SortOption } from '@/lib/constants';
 import { tn, useT, translateMessage } from '@/i18n';
@@ -199,6 +199,13 @@ export default function App() {
     if (!newImportKey && activeFilters.includes(NEW_FROM_IPHONE)) setActiveFilters((f) => f.filter((k) => k !== NEW_FROM_IPHONE));
   }, [newImportKey, activeFilters]);
   const newImportsShown = activeFilters.includes(NEW_FROM_IPHONE) ? newImportKey : '';
+  // The same for recipes shown in another style: once none is left (Settings
+  // cleared them) the filter has nothing to show.
+  const otherStyleKey = useRecipeStore((s) => s.otherStyleIds.join(','));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!otherStyleKey && activeFilters.includes(OTHER_STYLE)) setActiveFilters((f) => f.filter((k) => k !== OTHER_STYLE));
+  }, [otherStyleKey, activeFilters]);
   const openRecipe = (recipe: Recipe) => {
     setSelectedRecipe(recipe);
     void recipeImports.markSeen(recipe.id);
@@ -233,6 +240,17 @@ export default function App() {
   // the Inbox badge and the collection chips. A failed list load is said in a
   // toast; the list on screen stays.
   const { refresh: refreshImports } = recipeImports;
+  // The list again as it is, without the placeholders: every card's painting
+  // is computed per reader, so a change of style shows only once it is read.
+  const rereadList = useCallback(() => {
+    void fetchRecipes(searchQuery, activeFilters, activeCollectionId, membershipsRef.current, sortBy, activeOwnerId, { quiet: true });
+  }, [fetchRecipes, searchQuery, activeFilters, activeCollectionId, sortBy, activeOwnerId]);
+  // Saving Settings; a new style of pictures changes every card's painting.
+  const handleSaveSettings = useCallback(async (updated: AppSettings) => {
+    const before = settings.sketch_style ?? null;
+    const saved = await saveSettings(updated);
+    if (saved && (updated.sketch_style ?? null) !== before) rereadList();
+  }, [settings.sketch_style, saveSettings, rereadList]);
   const refreshVault = useCallback(async () => {
     const [listLoaded] = await Promise.all([
       fetchRecipes(searchQuery, activeFilters, activeCollectionId, membershipsRef.current, sortBy, activeOwnerId, { quiet: true }),
@@ -627,7 +645,9 @@ export default function App() {
             settings={settings}
             isSaving={isSavingSettings}
             onClose={() => setIsSettingsOpen(false)}
-            onSave={saveSettings}
+            onSave={handleSaveSettings}
+            onShowOtherStyle={() => { setIsSettingsOpen(false); setActiveFilters([OTHER_STYLE]); }}
+            onPicturesChanged={rereadList}
             isAdmin={isAdmin}
             userEmail={user?.email}
             userId={user?.id}

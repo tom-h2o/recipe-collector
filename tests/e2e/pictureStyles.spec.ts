@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_USER } from './support/mockBackend';
+import { openSettings } from './support/nav';
 import type { MockPicture, MockScene, PictureFixture } from './support/mockPictures';
 
 /**
@@ -365,5 +366,106 @@ test.describe('in German', () => {
     await expect(sheet.getByText('Weicht von deinem Stil ab (Postimpressionismus)')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(recipe.getByRole('button', { name: 'Barock · nur hier' })).toBeVisible();
+  });
+});
+
+test.describe('your style in Settings', () => {
+  const RECIPE_C = {
+    id: 'recipe-c', title: 'Lentil Soup', description: 'Red lentils and lemon.', ingredients: [{ amount: '200g', name: 'lentils', details: '' }],
+    instructions: 'Simmer.', image_url: '', servings: 2, tags: ['Soup'], is_favourite: false, nutrition: null,
+    created_at: new Date().toISOString(), preferred_language: 'en',
+  };
+  const WITH_CUBISM = [...PICTURES, picture('p-cubism', 'scene-1', 'cubism', 38)];
+
+  async function openGeneral(page: Page, fixture: Partial<PictureFixture> = {}) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const pictures = await installMockBackend(page, {
+      pictures: { scenes: [SCENE], pictures: WITH_CUBISM, drawingOn: true, moreRecipes: [RECIPE_C], ...fixture },
+    });
+    await page.route('https://pictures.test/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(new URL(route.request().url()).pathname) }));
+    await page.goto('/');
+    await expect(page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' })).toBeVisible();
+    await openSettings(page);
+    const settings = page.getByRole('dialog', { name: 'Settings' });
+    return { pictures, settings, group: settings.getByRole('group', { name: 'Style of your pictures' }) };
+  }
+
+  test('offers the seven styles, never marker, and says what the admin chose until you choose', async ({ page }) => {
+    const { group, settings } = await openGeneral(page, { adminStyle: 'baroque' });
+    await expect(group.getByRole('button')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern', 'Surprise me']);
+    await expect(settings.getByText('Until you choose: Baroque')).toBeVisible();
+    await group.getByRole('button', { name: 'Cubism' }).click();
+    await expect(group.getByRole('button', { name: 'Cubism' })).toHaveAttribute('aria-pressed', 'true');
+    // Nothing is saved by a tap; the line is for the person who has not chosen.
+    await expect(settings.getByText('Until you choose', { exact: false })).toHaveCount(0);
+  });
+
+  test('choosing Cubism and saving changes the card\'s picture, with no request to /api/', async ({ page }) => {
+    const { pictures, settings, group } = await openGeneral(page);
+    const card = page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' });
+    await expect(card.locator('img').first()).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+    const api: string[] = [];
+    page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/')) api.push(r.url()); });
+
+    await group.getByRole('button', { name: 'Cubism' }).click();
+    expect(pictures.settingsWrites).toEqual([]);
+    await settings.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(settings).toHaveCount(0);
+    await expect(card.locator('img').first()).toHaveAttribute('src', 'https://pictures.test/p-cubism.svg');
+    expect(pictures.settingsWrites).toEqual([{ user_id: MOCK_USER.id, temperature_unit: 'C', sketch_style: 'cubism' }]);
+    // Settings' own Shortcut key read aside, nothing went to the server.
+    expect(api.filter((url) => !url.includes('tab=shortcut-key'))).toEqual([]);
+  });
+
+  test('two recipes in another style: the line, Show filters to them, Use my style everywhere clears both', async ({ page }) => {
+    const { pictures, settings } = await openGeneral(page, { otherStyles: { 'recipe-a': 'baroque', 'recipe-c': 'pop' } });
+    await expect(settings.getByText('2 recipes show another style')).toBeVisible();
+    await settings.getByRole('button', { name: 'Show', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0);
+    await expect(page.locator('.recipe-card')).toHaveCount(2);
+    await expect(page.locator('.recipe-card', { hasText: 'Avocado Toast' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Other style', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    // The chip leaves the filters like any other.
+    await openSettings(page);
+    const again = page.getByRole('dialog', { name: 'Settings' });
+    await again.getByRole('button', { name: 'Use my style everywhere' }).click();
+    await expect(again.getByText('another style', { exact: false })).toHaveCount(0);
+    expect(pictures.recipeChoices.map((c) => c.style)).toEqual([null, null]);
+    expect(pictures.writes.at(-1)).toEqual({ table: 'recipe_picture_choices', row: { recipe_ids: ['recipe-a', 'recipe-c'], style: null } });
+    expect(pictures.requests).toEqual([]);
+  });
+
+  test('the General tab fits a 360 px phone without sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { group, settings } = await openGeneral(page, { otherStyles: { 'recipe-a': 'baroque' } });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(group).toBeVisible();
+    await expect(settings.getByText('1 recipe shows another style')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    for (const el of await settings.getByRole('tabpanel').locator('button').all()) {
+      const box = await el.boundingBox();
+      if (box) expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+    const panel = settings.getByRole('tabpanel');
+    expect(await panel.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  });
+
+  test.describe('in German', () => {
+    test.use({ locale: 'de-DE' });
+    test('speaks German', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await installMockBackend(page, { pictures: { scenes: [SCENE], pictures: WITH_CUBISM, otherStyles: { 'recipe-a': 'cubism', 'recipe-c': 'pop' }, moreRecipes: [RECIPE_C], adminStyle: 'baroque' } });
+      await page.goto('/');
+      await page.getByRole('button', { name: /^Kontomenü/ }).click();
+      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+      const settings = page.getByRole('dialog', { name: 'Einstellungen' });
+      await expect(settings.getByRole('group', { name: 'Stil deiner Bilder' })).toBeVisible();
+      await expect(settings.getByText('2 Rezepte zeigen einen anderen Stil')).toBeVisible();
+      await expect(settings.getByRole('button', { name: 'Überall meinen Stil' })).toBeVisible();
+      await settings.getByRole('button', { name: 'Anzeigen', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Anderer Stil', exact: true })).toBeVisible();
+    });
   });
 });

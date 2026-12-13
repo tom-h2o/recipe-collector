@@ -3,7 +3,7 @@ import { SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/Sheet';
 import { FAVOURITES_FILTER, SHARED_FILTER, QUICK_TAG } from '@/lib/constants';
-import { NEW_FROM_IPHONE } from '@/store/recipeStore';
+import { NEW_FROM_IPHONE, OTHER_STYLE } from '@/store/recipeStore';
 import { tn, useLanguage, useT } from '@/i18n';
 import { MENU_GROUPS, TagIcon, chipClass, chosenInGroup, setGroupFilter, tagLabel, toggleFilter } from '@/lib/tags';
 
@@ -54,6 +54,10 @@ export function FilterBar({ active, onChange, showNew, searching, onClearAll }: 
         )}
         {showNew && (
           <DirectChip filter={NEW_FROM_IPHONE} active={active.includes(NEW_FROM_IPHONE)} highlight onClick={() => onChange(toggleFilter(active, NEW_FROM_IPHONE))} />
+        )}
+        {/* Only while on, so it can be turned off; Settings' Show is the way in. */}
+        {active.includes(OTHER_STYLE) && (
+          <DirectChip filter={OTHER_STYLE} active onClick={() => onChange(toggleFilter(active, OTHER_STYLE))} />
         )}
         <button
           type="button"
