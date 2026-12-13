@@ -83,7 +83,7 @@ function batchClient(opts: { state?: string; responses?: unknown[]; createError?
   });
   const get = vi.fn(async ({ name }: { name: string }) => {
     const by = opts.getBatches?.[name];
-    return { name, model: MODEL, state: by?.state ?? opts.state ?? 'JOB_STATE_RUNNING', dest: { inlinedResponses: by?.responses ?? opts.responses ?? [] } };
+    return { name, model: `models/${MODEL}`, state: by?.state ?? opts.state ?? 'JOB_STATE_RUNNING', dest: { inlinedResponses: by?.responses ?? opts.responses ?? [] } };
   });
   return { client: { batches: { create, get } } as unknown as GoogleGenAI, create, get };
 }
@@ -139,14 +139,26 @@ describe('queueStyles', () => {
     for (const j of db.tables.picture_jobs) expect(j).toMatchObject({ status: 'failed', error: 'quota exhausted', tries: 1 });
   });
 
-  it('leaves no job waiting when the prompts cannot be made', async () => {
-    const db = fakeDatabase({ recipes: [], picture_jobs: [] });
-    const broken = { ...db.supabase, from: (t: string) => { if (t === 'recipes') throw new Error('database down'); return db.supabase.from(t); } } as unknown as SupabaseClient;
+  it('skips a style whose prompt cannot be made and queues the others', async () => {
+    const db = fakeDatabase({ recipes: [{ ...recipe }], picture_jobs: [] });
+    const { writeSurprise } = await import('./scenes.js');
+    vi.mocked(writeSurprise).mockRejectedValueOnce(new Error('model down'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { client, create } = batchClient();
-    const out = await queueStyles(broken, { scene, styles: ['baroque'], model: MODEL, userId: null, client });
-    expect(out).toEqual({ batchName: null, queued: 0 });
-    expect(create).not.toHaveBeenCalled();
-    expect(db.tables.picture_jobs ?? []).toHaveLength(0);
+    const out = await queueStyles(db.supabase, { scene, styles: ['baroque', 'surprise', 'pop'], model: MODEL, userId: null, client });
+    expect(out.queued).toBe(2);
+    expect(db.tables.picture_jobs.map((j) => j.style)).toEqual(['baroque', 'pop']);
+    expect((create.mock.calls[0][0] as { src: unknown[] }).src).toHaveLength(2);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('adds at most 50 failed jobs to a batch', async () => {
+    const failed = Array.from({ length: 70 }, (_, i) => job({ id: `f${i}`, status: 'failed', tries: 1 }));
+    const db = fakeDatabase({ recipes: [{ ...recipe }], picture_jobs: failed });
+    const { client, create } = batchClient();
+    await queueStyles(db.supabase, { scene, styles: [], model: MODEL, userId: null, client });
+    expect((create.mock.calls[0][0] as { src: unknown[] }).src).toHaveLength(50);
   });
 });
 
@@ -168,6 +180,29 @@ describe('collectBatches', () => {
     expect(db.tables.picture_jobs.find((j) => j.id === 'ok')).toMatchObject({ status: 'done' });
     expect(db.tables.picture_jobs.find((j) => j.id === 'bad')).toMatchObject({ status: 'failed', error: 'blocked' });
     expect(db.logs.map((l) => [l.endpoint, l.status]).sort()).toEqual([['sketch-batch', 'error'], ['sketch-batch', 'success']]);
+    // Nobody's allowance or activity: the job keeps who asked.
+    expect(db.logs.every((l) => l.user_id === null && l.model === MODEL)).toBe(true);
+  });
+
+  it('stores one picture when two collections run at once on the same batch', async () => {
+    const db = fakeDatabase({
+      recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }], scene_pictures: [],
+      picture_jobs: [job({ id: 'ok', style: 'baroque' })],
+    });
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('ok')] });
+    const [a, b] = await Promise.all([collectBatches(db.supabase, { client }), collectBatches(db.supabase, { client })]);
+    expect(db.tables.scene_pictures).toHaveLength(1);
+    expect(a.done + b.done).toBe(1);
+    expect(db.logs).toHaveLength(1);
+  });
+
+  it('sets a job failed when storing its picture fails', async () => {
+    const db = waiting();
+    const real = db.supabase.from.bind(db.supabase);
+    const broken = { ...db.supabase, from: (t: string) => (t === 'scene_pictures' ? { select: () => ({ eq: () => ({ limit: async () => ({ data: null, error: new Error('disk full') }) }) }) } : real(t)) } as unknown as SupabaseClient;
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('ok'), refused('bad')] });
+    expect(await collectBatches(broken, { client })).toEqual({ done: 0, failed: 2, waiting: 0 });
+    expect(db.tables.picture_jobs.find((j) => j.id === 'ok')).toMatchObject({ status: 'failed', error: 'disk full' });
   });
 
   it('fails a job the batch gave no answer for, and an answer without a picture or a job id', async () => {
@@ -185,6 +220,7 @@ describe('collectBatches', () => {
     const out = await collectBatches(db.supabase, { client });
     expect(out).toEqual({ done: 0, failed: 2, waiting: 0 });
     expect(db.tables.picture_jobs.every((j) => j.status === 'failed' && String(j.error).length > 0)).toBe(true);
+    expect(db.logs).toHaveLength(2);
   });
 
   it('leaves a running batch waiting', async () => {
@@ -240,6 +276,30 @@ describe('collectBatches', () => {
     expect(await chosen(true)).toEqual([{ user_id: 'u2', recipe_id: 'r1', scene_id: 's1' }]);
     expect(vi.mocked(userCanReadRecipe)).toHaveBeenCalledWith(expect.anything(), 'r1', 'u2');
     expect(await chosen(false)).toEqual([]);
+  });
+
+  it('fails every job, with one log row each, when the batch no longer exists (404)', async () => {
+    const db = waiting();
+    const { client, get } = batchClient();
+    get.mockRejectedValue(Object.assign(new Error('batch not here'), { status: 404 }));
+    expect(await collectBatches(db.supabase, { client })).toEqual({ done: 0, failed: 2, waiting: 0 });
+    expect(db.tables.picture_jobs.every((j) => j.status === 'failed' && j.error === 'The batch no longer exists.')).toBe(true);
+    expect(db.logs.map((l) => [l.endpoint, l.status])).toEqual([['sketch-batch', 'error'], ['sketch-batch', 'error']]);
+  });
+
+  it('fails the jobs of a batch that has been unreadable for 72 hours, and leaves a recent one waiting', async () => {
+    const make = (requested_at: string) => fakeDatabase({
+      recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }],
+      picture_jobs: [job({ id: 'a', requested_at })],
+    });
+    const { client, get } = batchClient();
+    get.mockRejectedValue(new Error('network'));
+    const recent = make(new Date().toISOString());
+    expect(await collectBatches(recent.supabase, { client })).toEqual({ done: 0, failed: 0, waiting: 1 });
+    const old = make(new Date(Date.now() - 73 * 3600_000).toISOString());
+    expect(await collectBatches(old.supabase, { client })).toEqual({ done: 0, failed: 1, waiting: 0 });
+    expect(old.logs).toHaveLength(1);
+    expect(old.logs[0]).toMatchObject({ endpoint: 'sketch-batch', status: 'error', user_id: null });
   });
 
   it('fails a waiting job that never got a batch once it is old', async () => {

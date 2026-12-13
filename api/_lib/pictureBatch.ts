@@ -19,6 +19,8 @@ import { resolveApiKey, userCanReadRecipe } from './supabase.js';
 
 /** A job is sent at most this many times. */
 const MAX_TRIES = 3;
+/** At most this many failed jobs are added to one batch. */
+const MAX_RETRIED = 50;
 /** A waiting job that never got a batch (the function stopped between the two writes) is given up after this. */
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 /** A batch that cannot be read at all is given up after this (Batch mode promises 24 hours). */
@@ -52,8 +54,14 @@ export async function queueStyles(
   try {
     const rows: Record<string, unknown>[] = [];
     for (const style of input.styles) {
-      const { prompt, variant } = await promptFor(supabase, input.scene, style, null, input.userId);
-      rows.push({ scene_id: input.scene.id, style, variant, prompt, status: 'waiting', tries: 0, choose_for: input.userId });
+      // One style's prompt (Surprise me asks the AI) failing must not cost the others.
+      try {
+        const { prompt, variant } = await promptFor(supabase, input.scene, style, null, input.userId);
+        rows.push({ scene_id: input.scene.id, style, variant, prompt, status: 'waiting', tries: 0, choose_for: input.userId });
+      } catch (err) {
+        console.warn(`No prompt for style ${style}:`, messageOf(err));
+        captureException(err);
+      }
     }
     if (rows.length > 0) {
       const { data, error } = await supabase.from('picture_jobs').insert(rows).select();
@@ -61,7 +69,7 @@ export async function queueStyles(
       created.push(...((data ?? []) as JobRow[]));
     }
 
-    const { data: failedBefore, error: failedError } = await supabase.from('picture_jobs').select().eq('status', 'failed').lt('tries', MAX_TRIES);
+    const { data: failedBefore, error: failedError } = await supabase.from('picture_jobs').select().eq('status', 'failed').lt('tries', MAX_TRIES).limit(MAX_RETRIED);
     if (failedError) throw failedError;
     const jobs = [...created, ...((failedBefore ?? []) as JobRow[])];
     if (jobs.length === 0) return { batchName: null, queued: 0 };
@@ -147,23 +155,21 @@ export async function collectBatches(
         const byJob = new Map<string, BatchAnswer>();
         for (const answer of answers) { const id = answer.metadata?.job_id; if (id) byJob.set(id, answer); }
         for (const job of batchJobs) {
-          const outcome = await collectOne(supabase, job, scenes.get(job.scene_id), byJob.get(job.id), batch.model ?? '');
-          totals[outcome] += 1;
+          const outcome = await collectOne(supabase, job, scenes.get(job.scene_id), byJob.get(job.id), modelName(batch.model));
+          if (outcome !== 'lost') totals[outcome] += 1;
         }
       } else if (['JOB_STATE_FAILED', 'JOB_STATE_CANCELLED', 'JOB_STATE_EXPIRED'].includes(state)) {
         const reason = batch.error?.message ? `The batch ${state.replace('JOB_STATE_', '').toLowerCase()}: ${batch.error.message}` : `The batch ${state.replace('JOB_STATE_', '').toLowerCase()}.`;
-        await markFailed(supabase, batchJobs.map((j) => j.id), reason.slice(0, 500));
-        totals.failed += batchJobs.length;
+        totals.failed += await failSent(supabase, batchJobs, scenes, reason.slice(0, 500), batch.model ?? '');
       } else {
         totals.waiting += batchJobs.length;
       }
     } catch (err) {
       const text = messageOf(err);
-      const gone = /not.?found|404/i.test(text);
+      const gone = (err as { status?: unknown }).status === 404;
       const old = batchJobs.every((j) => now - new Date(j.requested_at).getTime() > UNREADABLE_AFTER_MS);
       if (gone || old) {
-        await markFailed(supabase, batchJobs.map((j) => j.id), gone ? 'The batch no longer exists.' : `The batch could not be read: ${text}`);
-        totals.failed += batchJobs.length;
+        totals.failed += await failSent(supabase, batchJobs, scenes, gone ? 'The batch no longer exists.' : `The batch could not be read: ${text}`, '');
       } else {
         // Probably a passing fault: asked again next time.
         captureException(err);
@@ -174,6 +180,44 @@ export async function collectBatches(
   return totals;
 }
 
+/** The batch reports `models/<id>`; the log and the admin's breakdown use the plain id. */
+const modelName = (model: string | undefined) => (model ?? '').replace(/^models\//, '');
+
+/** Logs one failed picture of a batch that was really sent. */
+async function logFailure(supabase: SupabaseClient, job: JobRow, recipeId: string | null, model: string, errorMessage: string) {
+  await insertGeminiLog(supabase, {
+    endpoint: 'sketch-batch',
+    model,
+    model_version: null,
+    attempts: 1,
+    status: 'error',
+    latency_ms: 0,
+    input: job.prompt,
+    output: null,
+    input_preview: job.prompt.substring(0, 300),
+    output_preview: null,
+    error_message: errorMessage,
+    recipe_id: recipeId,
+    // Not the person's: the job row keeps who asked, and a log row with a user would count as their AI call and activity.
+    user_id: null,
+  });
+}
+
+/** Fails sent jobs that are still waiting (a second run may have got there first), one log row each. Returns how many this run failed. */
+async function failSent(supabase: SupabaseClient, jobs: JobRow[], scenes: Map<string, SceneRow>, reason: string, model: string): Promise<number> {
+  let count = 0;
+  for (const job of jobs) {
+    const { data, error } = await supabase.from('picture_jobs')
+      .update({ status: 'failed', error: reason, collected_at: new Date().toISOString() })
+      .eq('id', job.id).eq('status', 'waiting').select('id');
+    if (error) throw error;
+    if ((data ?? []).length === 0) continue;
+    count += 1;
+    await logFailure(supabase, job, scenes.get(job.scene_id)?.recipe_id ?? null, model, reason);
+  }
+  return count;
+}
+
 /** One job's answer: stored and done, or failed with the reason. Never throws. One log row either way. */
 async function collectOne(
   supabase: SupabaseClient,
@@ -181,7 +225,15 @@ async function collectOne(
   scene: SceneRow | undefined,
   answer: BatchAnswer | undefined,
   model: string,
-): Promise<'done' | 'failed'> {
+): Promise<'done' | 'failed' | 'lost'> {
+  // Claimed before anything is stored: the schedule, the overview and the admin
+  // card may collect at the same time, and only one of them may store the picture.
+  const { data: claimed, error: claimError } = await supabase.from('picture_jobs')
+    .update({ status: 'done', error: null, collected_at: new Date().toISOString() })
+    .eq('id', job.id).eq('status', 'waiting').select('id');
+  if (claimError) throw claimError;
+  if ((claimed ?? []).length === 0) return 'lost';
+
   let modelVersion: string | null = null;
   let output: string | null = null;
   let errorMessage: string | null = null;
@@ -195,8 +247,6 @@ async function collectOne(
     // A job's person may since have been disconnected from the recipe's owner: no choice then.
     const chooseFor = job.choose_for && await userCanReadRecipe(supabase, scene.recipe_id, job.choose_for) ? job.choose_for : null;
     await storePicture(supabase, { scene, style: job.style, variant: job.variant, prompt: job.prompt, picture, userId: job.choose_for, chooseFor });
-    const { error } = await supabase.from('picture_jobs').update({ status: 'done', error: null, collected_at: new Date().toISOString() }).eq('id', job.id);
-    if (error) throw error;
     return 'done';
   } catch (err) {
     errorMessage = messageOf(err);
@@ -216,7 +266,8 @@ async function collectOne(
       output_preview: output,
       error_message: errorMessage,
       recipe_id: scene?.recipe_id ?? null,
-      user_id: job.choose_for,
+      // Not the person's: the job row keeps who asked, and a log row with a user would count as their AI call and activity.
+      user_id: null,
     });
   }
 }
