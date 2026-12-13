@@ -116,5 +116,5 @@ The final prompt texts (from the trial versions), the direction lists, the overv
 
 1. Trial pictures: the owner tries the prompts by hand in Gemini (banana bread, every candidate style); the style texts are settled from what works.
 2. Build.
-3. Admin → System backfill: scenes and every style for the recipes that show a painted picture (about 6.50 dollars).
+3. Admin → System backfill: scenes and every style for the recipes that show a painted picture, **through Gemini's Batch mode** (decided by the owner, 2026-12-13): half price (Nano Banana 3 at 1K about 1.7 instead of 3.4 cents), results within 24 hours, so about 3.20 dollars instead of 6.50. The admin starts it; the results are collected later (on opening the card, and by a scheduled check that is a branch of an existing function, not a new one); a picture that fails in the batch is left for the next run.
 4. A release note naming epochs, never painters; nothing in What's new about the admin's parts.
