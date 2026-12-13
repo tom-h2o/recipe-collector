@@ -10,7 +10,7 @@ create extension if not exists pgtap with schema extensions;
 create schema if not exists tests;
 
 begin;
-select plan(63);
+select plan(64);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 -- Anna owns the recipes; Ben is connected to her; Cleo is not.
@@ -581,6 +581,24 @@ select is(
   (select count(*)::int from public.recipe_scenes where recipe_id = 'f9300000-0000-0000-0000-0000000000a1'),
   0,
   'though the other side can no longer read them'
+);
+reset role;
+
+-- ── An account that is deleted ──────────────────────────────────────────────
+-- Ben painted the newest scene of Anna's recipe (S3). Deleting his account
+-- must not make it Anna's: a null created_by would count as hers. Anna has
+-- no scene choice, so she sees the default.
+update public.recipe_picture_choices set scene_id = null
+ where user_id = 'a9300000-0000-0000-0000-0000000000a1' and recipe_id = 'f9300000-0000-0000-0000-0000000000a1';
+delete from public.recipes where user_id = 'b9300000-0000-0000-0000-0000000000b1';
+delete from public.settings where user_id = 'b9300000-0000-0000-0000-0000000000b1';
+delete from auth.users where id = 'b9300000-0000-0000-0000-0000000000b1';
+
+select tests.as_user('a9300000-0000-0000-0000-0000000000a1');
+select is(
+  (select public.painting(r) from public.recipes r where r.id = 'f9300000-0000-0000-0000-0000000000a1'),
+  'https://img.test/s1-cezanne.png',
+  'a scene painted by an account deleted since does not become the owner''s default'
 );
 reset role;
 

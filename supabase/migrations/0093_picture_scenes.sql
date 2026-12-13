@@ -45,8 +45,13 @@ create table if not exists public.recipe_scenes (
   created_at timestamptz not null default now(),
   -- Who asked for it. A scene someone else made never becomes the owner's
   -- default by itself; null is the server (painting after a save, the admin
-  -- backfill) or a deleted account, and counts as the owner's.
-  created_by uuid references auth.users (id) on delete set null
+  -- backfill) and counts as the owner's. No foreign key on purpose: with
+  -- `on delete set null`, deleting the account of a connected person who
+  -- painted the newest scene would turn it into a null, the owner's, and the
+  -- owner, everyone following them and the public link would switch to it.
+  -- A deleted account's id stays and simply names nobody (as
+  -- recipe_collections.recipe_id keeps a deleted recipe's id).
+  created_by uuid
 );
 
 create index if not exists recipe_scenes_recipe_idx
