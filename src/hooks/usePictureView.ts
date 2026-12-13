@@ -250,12 +250,17 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   const useScene = useCallback((sceneId: string) =>
     act('use-scene', () => post('use-scene', { recipeId, sceneId })), [act, recipeId]);
 
-  const useStyleHere = useCallback((style: string) =>
-    act(null, () => choose('recipe_picture_choices', { recipe_id: recipeId, style }, 'user_id,recipe_id')), [act, choose, recipeId]);
+  // A written or cleared style changes which recipes show another one.
+  const chooseStyle = useCallback(async (style: string | null) => {
+    await choose('recipe_picture_choices', { recipe_id: recipeId, style }, 'user_id,recipe_id');
+    await useRecipeStore.getState().reloadStyleChoices();
+  }, [choose, recipeId]);
+
+  const useStyleHere = useCallback((style: string) => act(null, () => chooseStyle(style)), [act, chooseStyle]);
 
   // Clears the style only: the scene and the painting-or-photo choice stay.
   const backToMyStyle = useCallback(() =>
-    act(null, () => choose('recipe_picture_choices', { recipe_id: recipeId, style: null }, 'user_id,recipe_id')), [act, choose, recipeId]);
+    act(null, () => chooseStyle(null)), [act, chooseStyle]);
 
   const showPicture = useCallback((sceneId: string, style: string, pictureId: string) =>
     act(null, () => choose('scene_picture_choices', { scene_id: sceneId, style, picture_id: pictureId }, 'user_id,scene_id,style')), [act, choose]);

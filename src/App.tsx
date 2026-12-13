@@ -202,6 +202,14 @@ export default function App() {
   // The same for recipes shown in another style: once none is left (Settings
   // cleared them) the filter has nothing to show.
   const otherStyleKey = useRecipeStore((s) => s.otherStyleIds.join(','));
+  const otherStyleShown = activeFilters.includes(OTHER_STYLE) ? otherStyleKey : '';
+  // Which recipes show another style than the person's own is kept current
+  // here, not in Settings: on sign-in and whenever their style changes (a
+  // save), so the filter and Settings' line read the same list.
+  const ownPictureStyle = settings.sketch_style ?? settings.default_sketch_style ?? 'cezanne';
+  useEffect(() => {
+    void useRecipeStore.getState().syncPictureStyle(user?.id ?? null, ownPictureStyle);
+  }, [user?.id, ownPictureStyle]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!otherStyleKey && activeFilters.includes(OTHER_STYLE)) setActiveFilters((f) => f.filter((k) => k !== OTHER_STYLE));
@@ -233,7 +241,7 @@ export default function App() {
     return () => { if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current); };
     // newImportKey: the New-from-photos filter reads the ids from the store,
     // so a change to them must refetch while that filter is on.
-  }, [isPublicSharePath, isAboutPath, userId, searchQuery, activeFilters, activeCollectionId, membershipKey, sortBy, activeOwnerId, fetchRecipes, vaultRefresh, newImportsShown]);
+  }, [isPublicSharePath, isAboutPath, userId, searchQuery, activeFilters, activeCollectionId, membershipKey, sortBy, activeOwnerId, fetchRecipes, vaultRefresh, newImportsShown, otherStyleShown]);
 
   // Pull to refresh on the recipe list (PullToRefresh): the same query as the
   // list shows, without the loading placeholders, plus what feeds the banner,

@@ -121,7 +121,7 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
   };
   let made = 0;
   // The viewer's own settings row: what they saved, else the admin's default.
-  let ownSketchStyle: string | null = fixture.ownSketchStyle ?? null;
+  let ownSketchStyle: string | null = fixture.ownSketchStyle ?? fixture.ownStyle ?? null;
 
   function viewFor(recipeId: string) {
     const own = ownSketchStyle ?? fixture.ownStyle ?? fixture.adminStyle ?? 'cezanne';
@@ -163,8 +163,8 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
     const wanted = filterList(new URL(route.request().url()), 'id');
     const rows = [...recipes, ...(fixture.moreRecipes ?? [])]
       .filter((r) => !wanted.length || wanted.includes(String(r.id)))
-      .map((r, i) => {
-        if (i !== 0) return r;
+      .map((r) => {
+        if (r.id !== 'recipe-a') return r;
         const view = viewFor(String(r.id));
         return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo };
       });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { msg, t, translateMessage } from '@/i18n';
 import { useRecipeStore } from '@/store/recipeStore';
@@ -12,10 +12,14 @@ import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../..
  * `recipe_picture_choices` with a `style` of their own, which win over the
  * person's style for that recipe.
  *
+ * The rows and the list of other-style recipes live in the recipe store, kept
+ * current by App (sign-in, a saved style) and by usePictureView (a style
+ * written or cleared for one recipe); this hook only reads them and clears.
+ *
  * `own` is the style the server uses for the person (picture_view): their own
  * choice, else the admin's default. `otherStyleRecipeIds` are the recipes
- * whose chosen style differs from it; the store holds the same list so the
- * "Other style" filter can narrow the vault to them.
+ * whose chosen style differs from it; the "Other style" filter narrows the
+ * vault to the same list.
  *
  * `useMineEverywhere` sets `style = null` on exactly those rows. Their scene
  * and painting-over-photo choices stay; the rows are asked for back, since
@@ -51,32 +55,10 @@ export function usePictureStyle(userId: string | null, saved: Saved): PictureSty
   const mine = isPictureStyle(saved.sketch_style) ? saved.sketch_style : null;
   const own = mine ?? adminDefault;
 
-  const [rows, setRows] = useState<{ recipe_id: string; style: string }[]>([]);
-  const [ready, setReady] = useState(false);
+  const otherStyleRecipeIds = useRecipeStore((s) => s.otherStyleIds);
+  const ready = useRecipeStore((s) => s.styleChoicesReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async (): Promise<void> => {
-    if (!userId) return;
-    const { data, error: readError } = await supabase
-      .from('recipe_picture_choices')
-      .select('recipe_id, style')
-      .eq('user_id', userId)
-      .not('style', 'is', null);
-    // A read that failed shows no line, rather than a wrong one.
-    setRows(readError ? [] : ((data ?? []) as { recipe_id: string; style: string }[]));
-    setReady(true);
-  }, [userId]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const otherStyleRecipeIds = useMemo(() => rows.filter((r) => r.style !== own).map((r) => r.recipe_id), [rows, own]);
-  const key = otherStyleRecipeIds.join(',');
-  // Not before the rows are read: the store keeps the last answer until then,
-  // so the filter does not lose its recipes while Settings opens.
-  useEffect(() => {
-    if (ready) useRecipeStore.getState().setOtherStyleIds(key ? key.split(',') : []);
-  }, [key, ready]);
 
   const useMineEverywhere = useCallback(async () => {
     if (!userId || otherStyleRecipeIds.length === 0 || busy) return false;
@@ -89,19 +71,15 @@ export function usePictureStyle(userId: string | null, saved: Saved): PictureSty
         .eq('user_id', userId)
         .in('recipe_id', otherStyleRecipeIds)
         .select('recipe_id');
-      if (writeError || !data || data.length < otherStyleRecipeIds.length) {
-        // Some rows may have changed; read what is there rather than guess.
-        setError(writeError ? translateMessage(writeError.message) : t(NOT_SAVED));
-        await load();
-        return false;
-      }
-      const cleared = new Set(otherStyleRecipeIds);
-      setRows((current) => current.filter((r) => !cleared.has(r.recipe_id)));
-      return true;
+      const failed = !!writeError || !data || data.length < otherStyleRecipeIds.length;
+      if (failed) setError(writeError ? translateMessage(writeError.message) : t(NOT_SAVED));
+      // Some rows may have changed even on a failure: read what is there.
+      await useRecipeStore.getState().reloadStyleChoices();
+      return !failed;
     } finally {
       setBusy(false);
     }
-  }, [userId, otherStyleRecipeIds, busy, load]);
+  }, [userId, otherStyleRecipeIds, busy]);
 
   return { own, adminDefault, chosen: mine !== null, otherStyleRecipeIds, ready, useMineEverywhere, busy, error };
 }

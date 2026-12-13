@@ -437,6 +437,39 @@ test.describe('your style in Settings', () => {
     expect(pictures.requests).toEqual([]);
   });
 
+  test('after Show, Back to my style in a recipe\'s overview drops it from the list, and the chip goes with the last one', async ({ page }) => {
+    const { settings } = await openGeneral(page, { otherStyles: { 'recipe-a': 'baroque' } });
+    await expect(settings.getByText('1 recipe shows another style')).toBeVisible();
+    await settings.getByRole('button', { name: 'Show', exact: true }).click();
+    const card = page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' });
+    await expect(page.locator('.recipe-card')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Other style', exact: true })).toBeVisible();
+
+    await card.click();
+    await page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true }).getByRole('button', { name: 'Baroque · this recipe only' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Classic Margherita Pizza in every style' });
+    await sheet.getByRole('button', { name: 'Back to my style' }).click();
+    await expect(sheet.getByRole('button', { name: 'Back to my style' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    // Nothing is left in another style: the chip goes and the whole list is back.
+    await expect(page.getByRole('button', { name: 'Other style', exact: true })).toHaveCount(0);
+    await expect(page.locator('.recipe-card')).toHaveCount(3);
+  });
+
+  test('saving a new style while Other style is on drops the recipes that now show it', async ({ page }) => {
+    const { settings, group } = await openGeneral(page, { otherStyles: { 'recipe-a': 'cubism', 'recipe-c': 'pop' } });
+    await settings.getByRole('button', { name: 'Show', exact: true }).click();
+    await expect(page.locator('.recipe-card')).toHaveCount(2);
+    await openSettings(page);
+    const again = page.getByRole('dialog', { name: 'Settings' });
+    await again.getByRole('group', { name: 'Style of your pictures' }).getByRole('button', { name: 'Cubism' }).click();
+    await again.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(page.locator('.recipe-card')).toHaveCount(1);
+    await expect(page.locator('.recipe-card', { hasText: 'Lentil Soup' })).toBeVisible();
+    void group;
+  });
+
   test('the General tab fits a 360 px phone without sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const { group, settings } = await openGeneral(page, { otherStyles: { 'recipe-a': 'baroque' } });

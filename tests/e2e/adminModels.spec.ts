@@ -98,8 +98,8 @@ test('the admin changes a task\'s model for everyone through the admin endpoint'
     gemini_model: GLOBAL.gemini_model,
     task_models: { ...GLOBAL.task_models, tag: 'claude-sonnet-5-5' },
   });
-  // The admin's own row gets the unit only — no models.
+  // The admin's own row gets the unit and the style of pictures — no models.
   for (const write of rowWrites) {
-    expect(Object.keys(write).sort()).toEqual(['temperature_unit', 'user_id']);
+    expect(Object.keys(write).sort()).toEqual(['sketch_style', 'temperature_unit', 'user_id']);
   }
 });

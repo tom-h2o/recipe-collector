@@ -580,3 +580,32 @@ describe('the viewer\'s painting', () => {
     expect(useRecipeStore.getState().mealPlans).toHaveLength(1);
   });
 });
+
+describe('the recipes shown in another style', () => {
+  it('compares the style rows with the person\'s own style, and again when that style changes', async () => {
+    queueResult([{ recipe_id: 'a', style: 'baroque' }, { recipe_id: 'b', style: 'cubism' }]);
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cezanne');
+    expect(useRecipeStore.getState().otherStyleIds).toEqual(['a', 'b']);
+
+    // Saving Cubism as the own style: b now shows the person's own, with the rows read again after.
+    queueResult([{ recipe_id: 'a', style: 'baroque' }, { recipe_id: 'b', style: 'cubism' }]);
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cubism');
+    expect(useRecipeStore.getState().otherStyleIds).toEqual(['a']);
+  });
+
+  it('reads the rows again after a style was written or cleared, and forgets them with the person', async () => {
+    queueResult([{ recipe_id: 'a', style: 'baroque' }]);
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cezanne');
+    queueResult([]);
+    await useRecipeStore.getState().reloadStyleChoices();
+    expect(useRecipeStore.getState().otherStyleIds).toEqual([]);
+    await useRecipeStore.getState().syncPictureStyle(null, 'cezanne');
+    expect(useRecipeStore.getState().styleChoicesReady).toBe(false);
+  });
+
+  it('shows nobody after a failed read rather than a wrong list', async () => {
+    queueResult(null, { message: 'down' });
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cezanne');
+    expect(useRecipeStore.getState().otherStyleIds).toEqual([]);
+  });
+});

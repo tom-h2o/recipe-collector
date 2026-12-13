@@ -40,12 +40,24 @@ interface RecipeState {
   newImportIds: string[];
   setNewImportIds: (ids: string[]) => void;
   /**
-   * Recipes the person shows in another style than their own
-   * (usePictureStyle keeps it equal to its otherStyleRecipeIds). The
-   * OTHER_STYLE filter narrows the vault to these.
+   * Recipes the person shows in another style than their own: the rows of
+   * their `recipe_picture_choices` with a `style` that is not `own`. Kept
+   * equal at all times (not only while Settings is open): App syncs it on
+   * sign-in and whenever the person's style changes, and the places that
+   * write a recipe's style ask for it to be read again. The OTHER_STYLE
+   * filter narrows the vault to these.
    */
   otherStyleIds: string[];
-  setOtherStyleIds: (ids: string[]) => void;
+  /** The style rows as read, and whether they have been. */
+  styleChoices: { recipe_id: string; style: string }[];
+  styleChoicesReady: boolean;
+  /** Who they were read for, and the style they are compared with. */
+  styleUser: string | null;
+  styleOwn: string | null;
+  /** Compare against `own` for this person, reading the rows again. Nobody: forget them. */
+  syncPictureStyle: (userId: string | null, own: string) => Promise<void>;
+  /** Read the rows again, after a style was written or cleared. */
+  reloadStyleChoices: () => Promise<void>;
 
   // Polling intervals tracker (in-memory, outside React lifecycle)
   pollingIntervals: Map<string, ReturnType<typeof setInterval>>;
@@ -150,6 +162,10 @@ export const NEW_FROM_IPHONE = '\ud83c\udd95 New from iPhone';
  */
 export const OTHER_STYLE = '\ud83c\udfa8 Other style';
 
+function otherStyleIdsOf(rows: { recipe_id: string; style: string }[], own: string | null, ready: boolean): string[] {
+  return ready ? rows.filter((r) => r.style !== own).map((r) => r.recipe_id) : [];
+}
+
 /** Matches no row: `in` with an empty list is not valid PostgREST. */
 const NO_RECIPE = '00000000-0000-0000-0000-000000000000';
 
@@ -249,7 +265,44 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   newImportIds: [],
   setNewImportIds: (ids) => set({ newImportIds: ids }),
   otherStyleIds: [],
-  setOtherStyleIds: (ids) => set({ otherStyleIds: ids }),
+  styleChoices: [],
+  styleChoicesReady: false,
+  styleUser: null,
+  styleOwn: null,
+  syncPictureStyle: async (userId, own) => {
+    if (!userId) {
+      set({ styleUser: null, styleOwn: own, styleChoices: [], styleChoicesReady: false, otherStyleIds: [] });
+      return;
+    }
+    // A new own style compares the rows already read at once; they are read again after.
+    set((state) => ({
+      styleUser: userId,
+      styleOwn: own,
+      ...(state.styleUser === userId ? { otherStyleIds: otherStyleIdsOf(state.styleChoices, own, state.styleChoicesReady) } : { styleChoices: [], styleChoicesReady: false, otherStyleIds: [] }),
+    }));
+    await get().reloadStyleChoices();
+  },
+  reloadStyleChoices: async () => {
+    const { styleUser: userId } = get();
+    if (!userId) return;
+    let data: unknown = null;
+    let error: unknown = null;
+    try {
+      ({ data, error } = await supabase
+        .from('recipe_picture_choices')
+        .select('recipe_id, style')
+        .eq('user_id', userId)
+        .not('style', 'is', null));
+    } catch (err) {
+      // Never fails a choice that was already saved.
+      error = err;
+    }
+    // Someone else signed in meanwhile: this answer is not theirs.
+    if (get().styleUser !== userId) return;
+    // A read that failed shows no recipes, rather than wrong ones.
+    const rows = error ? [] : ((data ?? []) as { recipe_id: string; style: string }[]);
+    set((state) => ({ styleChoices: rows, styleChoicesReady: true, otherStyleIds: otherStyleIdsOf(rows, state.styleOwn, true) }));
+  },
   pollingIntervals: new Map(),
   realtimeChannels: new Map(),
 

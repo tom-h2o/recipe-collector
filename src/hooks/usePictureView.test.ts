@@ -45,8 +45,13 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 vi.mock('@/lib/api', () => ({ apiFetch: (...args: unknown[]) => apiFetch(...args) }));
+// A written or cleared style asks the store to read the style rows again.
+const reloadStyleChoices = vi.fn().mockResolvedValue(undefined);
 vi.mock('@/store/recipeStore', () => ({
-  useRecipeStore: (select: (s: { mergeRecipe: typeof mergeRecipe }) => unknown) => select({ mergeRecipe }),
+  useRecipeStore: Object.assign(
+    (select: (s: { mergeRecipe: typeof mergeRecipe }) => unknown) => select({ mergeRecipe }),
+    { getState: () => ({ reloadStyleChoices }) },
+  ),
 }));
 
 import { usePictureView } from './usePictureView';
@@ -143,6 +148,8 @@ describe('usePictureView', () => {
     ]);
     expect(apiFetch).not.toHaveBeenCalled();
     expect(mergeRecipe).toHaveBeenCalledWith('recipe-a', { painting: VIEW.url, painting_over_photo: null });
+    // Only the two writes of a recipe's style, not the choice of a picture.
+    expect(reloadStyleChoices).toHaveBeenCalledTimes(2);
   });
 
   it('says so when the row does not come back (refused by RLS)', async () => {
