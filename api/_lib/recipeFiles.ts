@@ -48,17 +48,23 @@ export async function filesOfRecipe(supabase: SupabaseClient, recipeId: string):
   ]);
   if (recipe.error) throw recipe.error;
   if (gallery.error) throw gallery.error;
-  if (scenes.error) throw scenes.error;
   const paths = new Set<string>();
   const add = (path: string | null) => { if (path) paths.add(path); };
   add(ourFilePath(recipe.data?.image_url));
   add(ourFilePath(recipe.data?.sketch_url));
   for (const row of gallery.data ?? []) add((row.storage_path as string | null) || ourFilePath(row.url));
   // The pictures of its scenes (0093); a legacy picture may have no path.
+  // A file missed here is only left behind, and the recipe must always be
+  // deleted (the tables are missing before the migration job): a read error
+  // means no scene files.
+  if (scenes.error) console.warn('Reading a recipe\'s scenes failed:', scenes.error.message);
   const sceneIds = (scenes.data ?? []).map((s) => s.id as string);
   for (const group of chunks(sceneIds)) {
     const pictures = await supabase.from('scene_pictures').select('url, storage_path').in('scene_id', group);
-    if (pictures.error) throw pictures.error;
+    if (pictures.error) {
+      console.warn('Reading a recipe\'s scene pictures failed:', pictures.error.message);
+      continue;
+    }
     for (const row of pictures.data ?? []) add((row.storage_path as string | null) || ourFilePath(row.url));
   }
   return [...paths];

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { deleteRecipeAndFiles, filesOfRecipe, ourFilePath, removeUnusedFiles } from './recipeFiles';
 
@@ -242,5 +242,20 @@ describe('deleteRecipeAndFiles: scenes', () => {
     expect(await deleteRecipeAndFiles(supabase, 'r1')).toEqual({ removedFiles: 1 });
     expect([...bucket]).toEqual(['scenes/shared.png']);
     expect(tables.scene_pictures).toHaveLength(1);
+  });
+});
+
+describe('deleteRecipeAndFiles: before the scene tables exist', () => {
+  it('still deletes the recipe, and its other files, when the scenes cannot be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { supabase, tables, bucket } = memoryDb({
+      recipes: [{ id: 'r1', image_url: OWN('photo.jpg'), sketch_url: null }],
+      recipe_images: [{ recipe_id: 'r1', url: OWN('photo.jpg'), storage_path: 'photo.jpg' }],
+    }, ['photo.jpg'], { fail: 'recipe_scenes' });
+    expect(await deleteRecipeAndFiles(supabase, 'r1')).toEqual({ removedFiles: 1 });
+    expect(tables.recipes).toEqual([]);
+    expect(warn).toHaveBeenCalled();
+    expect(bucket.has('photo.jpg')).toBe(false);
+    warn.mockRestore();
   });
 });

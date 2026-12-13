@@ -10,11 +10,14 @@ import { captureException } from './sentry.js';
  * the original's (`url`, `storage_path`), which is why deleting a file asks
  * whether any other row still names it (recipeFiles.ts).
  *
- * Scenes keep their `created_at`, so the copy's default scene (the newest the
- * owner made) is the same one; `created_by` is null, as the server's. Pictures
- * keep theirs: it says who painted them. The copy's owner starts with the
- * original owner's choices, mapped to the copy's rows, except the style: it is
- * a taste, and each person has their own. Jobs still waiting are not copied.
+ * Scenes keep their `created_at`; `created_by` is null, as the server's, so a
+ * scene a connected account made on the original becomes eligible as the
+ * copy's default. To keep the copy's owner on what the original owner saw, the
+ * original owner's effective scene (their choice, else picture_view()'s) is
+ * written as the copy owner's scene choice. Pictures keep their `created_by`:
+ * it says who painted them. The copy's owner starts with the original owner's
+ * choices, mapped to the copy's rows, except the style: it is a taste, and
+ * each person has their own. Jobs still waiting are not copied.
  */
 
 type Row = Record<string, unknown>;
@@ -33,7 +36,7 @@ async function must<T>(query: PromiseLike<{ data: T | null; error: { message: st
 }
 
 async function copyOrThrow(supabase: SupabaseClient, input: CopyPicturesInput): Promise<void> {
-  const { fromRecipeId, toRecipeId, ownerOfCopy, originalOwner } = input;
+  const { fromRecipeId, toRecipeId } = input;
   const scenes = (await must<Row[]>(
     supabase.from('recipe_scenes').select('*').eq('recipe_id', fromRecipeId).order('created_at', { ascending: true }),
   )) ?? [];
@@ -56,7 +59,22 @@ async function copyOrThrow(supabase: SupabaseClient, input: CopyPicturesInput): 
     };
   });
   await must(supabase.from('recipe_scenes').insert(sceneRows));
+  try {
+    await copyPicturesOnto(supabase, input, scenes, sceneIdFor);
+  } catch (err) {
+    // Nothing half-copied: the copy goes without scenes, as before 0093.
+    await supabase.from('recipe_scenes').delete().in('id', [...sceneIdFor.values()]);
+    throw err;
+  }
+}
 
+async function copyPicturesOnto(
+  supabase: SupabaseClient,
+  input: CopyPicturesInput,
+  _scenes: Row[],
+  sceneIdFor: Map<string, string>,
+): Promise<void> {
+  const { fromRecipeId, toRecipeId, ownerOfCopy, originalOwner } = input;
   const pictures = (await must<Row[]>(
     supabase.from('scene_pictures').select('*').in('scene_id', [...sceneIdFor.keys()]).order('created_at', { ascending: true }),
   )) ?? [];
@@ -82,13 +100,22 @@ async function copyOrThrow(supabase: SupabaseClient, input: CopyPicturesInput): 
   const recipeChoices = (await must<Row[]>(
     supabase.from('recipe_picture_choices').select('*').eq('user_id', originalOwner).eq('recipe_id', fromRecipeId),
   )) ?? [];
-  if (recipeChoices.length > 0) {
-    await must(supabase.from('recipe_picture_choices').insert(recipeChoices.map((c) => ({
+  const chosen = recipeChoices[0];
+  let originalScene: string | null = (chosen?.scene_id as string | null) ?? null;
+  if (!originalScene) {
+    // No choice of their own: the scene they see by the rules. A failed read
+    // leaves the copy on its defaults.
+    const { data: view, error: viewError } = await supabase.rpc('picture_view', { p_recipe: fromRecipeId, p_viewer: originalOwner });
+    if (!viewError) originalScene = ((view as Row | null)?.scene_id as string | null) ?? null;
+  }
+  const copiedScene = originalScene ? (sceneIdFor.get(originalScene) ?? null) : null;
+  if (chosen || copiedScene) {
+    await must(supabase.from('recipe_picture_choices').insert([{
       user_id: ownerOfCopy,
       recipe_id: toRecipeId,
-      scene_id: c.scene_id ? (sceneIdFor.get(c.scene_id as string) ?? null) : null,
-      painting_over_photo: c.painting_over_photo ?? null,
-    }))));
+      scene_id: copiedScene,
+      painting_over_photo: chosen?.painting_over_photo ?? null,
+    }]));
   }
   const pictureChoices = (await must<Row[]>(
     supabase.from('scene_picture_choices').select('*').eq('user_id', originalOwner).in('scene_id', [...sceneIdFor.keys()]),

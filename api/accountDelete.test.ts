@@ -13,10 +13,12 @@ type Row = Record<string, unknown>;
  * to see what is deleted and what is left. It understands the filters the
  * code uses, and nothing else.
  */
-function fakeDatabase(tables: Record<string, Row[]>, { failOn }: { failOn?: string } = {}) {
+function fakeDatabase(tables: Record<string, Row[]>, { failOn, failSelect }: { failOn?: string; failSelect?: { table: string; call: number } } = {}) {
   const removed: string[] = [];
   const deletedUsers: string[] = [];
+  const selects: Record<string, number> = {};
   const query = (table: string, verb: 'select' | 'delete') => {
+    const nth = verb === 'select' ? (selects[table] = (selects[table] ?? 0) + 1) : 0;
     const filters: ((row: Row) => boolean)[] = [];
     const chain = {
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
@@ -32,6 +34,9 @@ function fakeDatabase(tables: Record<string, Row[]>, { failOn }: { failOn?: stri
       limit: () => chain,
       then: (resolve: (v: unknown) => unknown) => {
         if (failOn === table && verb === 'delete') return Promise.resolve({ error: { message: 'permission denied' } }).then(resolve);
+        if (failSelect && verb === 'select' && failSelect.table === table && failSelect.call === nth) {
+          return Promise.resolve({ data: null, error: { message: 'temporarily unavailable' } }).then(resolve);
+        }
         const rows = tables[table] ?? [];
         const hit = rows.filter((r) => filters.every((f) => f(r)));
         if (verb === 'delete') tables[table] = rows.filter((r) => !hit.includes(r));
@@ -140,6 +145,17 @@ describe('deleting an account', () => {
     expect(db.removed).toContain('scenes/legacy-mine.png');
     expect(db.removed).not.toContain('scenes/shown-by-copy.png');
     expect(db.removed).not.toContain('scenes/legacy-shown.png');
+  });
+
+  it.each([
+    ['recipe_scenes', 2],
+    ['recipes', 4],
+    ['scene_pictures', 3],
+  ])('stops, removing nothing, when the check that a copy still shows a file fails (%s)', async (table, call) => {
+    const db = fakeDatabase(world(), { failSelect: { table, call } });
+    await expect(deleteUserData(db.supabase, ME)).rejects.toMatchObject({ message: 'temporarily unavailable' });
+    expect(db.removed).toEqual([]);
+    expect(db.deletedUsers).toEqual([]);
   });
 
   it('deletes the AI log, which holds the full text of what was sent', async () => {

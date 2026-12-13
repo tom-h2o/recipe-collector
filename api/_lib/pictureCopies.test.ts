@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const captured = vi.hoisted(() => vi.fn());
@@ -9,11 +9,11 @@ import { copyPictures } from './pictureCopies';
 type Row = Record<string, unknown>;
 
 /** Tables in memory: filters, inserts (ids made when missing) and column lists. */
-function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: string } = {}) {
+function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: string; view?: Row | null; viewFails?: boolean } = {}) {
   let n = 0;
   const rowsOf = (table: string) => (tables[table] ??= []);
   const from = (table: string) => {
-    let op: 'select' | 'insert' = 'select';
+    let op: 'select' | 'insert' | 'delete' = 'select';
     let payload: Row | Row[] = [];
     const filters: ((row: Row) => boolean)[] = [];
     let order: { column: string; ascending: boolean } | null = null;
@@ -23,6 +23,11 @@ function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: str
         const list = (Array.isArray(payload) ? payload : [payload]).map((r) => ({ id: `gen-${++n}`, ...r }));
         rowsOf(table).push(...list);
         return { data: list, error: null };
+      }
+      if (op === 'delete') {
+        const hit = rowsOf(table).filter((row) => filters.every((f) => f(row)));
+        tables[table] = rowsOf(table).filter((row) => !hit.includes(row));
+        return { data: null, error: null };
       }
       let out = rowsOf(table).filter((row) => filters.every((f) => f(row)));
       if (order) {
@@ -34,6 +39,7 @@ function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: str
     const builder = {
       select() { return builder; },
       insert(p: Row | Row[]) { op = 'insert'; payload = p; return builder; },
+      delete() { op = 'delete'; return builder; },
       eq(column: string, value: unknown) { filters.push((r) => r[column] === value); return builder; },
       in(column: string, values: unknown[]) { filters.push((r) => values.includes(r[column])); return builder; },
       order(column: string, opts: { ascending?: boolean } = {}) { order = { column, ascending: opts.ascending ?? true }; return builder; },
@@ -41,7 +47,10 @@ function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: str
     };
     return builder;
   };
-  return { supabase: { from } as unknown as SupabaseClient, tables };
+  const rpc = async () => options.viewFails
+    ? { data: null, error: { message: 'picture_view failed' } }
+    : { data: options.view ?? null, error: null };
+  return { supabase: { from, rpc } as unknown as SupabaseClient, tables };
 }
 
 const OWNER = 'anna';
@@ -76,6 +85,11 @@ function original() {
 const input = { fromRecipeId: 'orig', toRecipeId: 'copy', ownerOfCopy: COPIER, originalOwner: OWNER };
 
 describe('copyPictures', () => {
+  beforeEach(() => {
+    captured.mockClear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
   it('copies two scenes and three pictures with the same files, scenes in their order', async () => {
     const { supabase, tables } = memoryDb(original());
     await copyPictures(supabase, input);
@@ -144,8 +158,36 @@ describe('copyPictures', () => {
   });
 
   it('never throws: a refusal is reported and the copy keeps its text', async () => {
-    const { supabase } = memoryDb(original(), { failInsertInto: 'scene_pictures' });
+    const { supabase, tables } = memoryDb(original(), { failInsertInto: 'scene_pictures' });
+    tables.recipes = [{ id: 'copy', user_id: COPIER, title: 'Soup' }];
     await expect(copyPictures(supabase, input)).resolves.toBeUndefined();
     expect(captured).toHaveBeenCalledTimes(1);
+    // Nothing half-copied: no scenes of the copy, the original's scenes and
+    // the copy's own row untouched.
+    expect(tables.recipe_scenes.filter((s) => s.recipe_id === 'copy')).toEqual([]);
+    expect(tables.recipe_scenes.filter((s) => s.recipe_id === 'orig')).toHaveLength(2);
+    expect(tables.recipes).toEqual([{ id: 'copy', user_id: COPIER, title: 'Soup' }]);
+    expect(tables.recipe_picture_choices.filter((c) => c.user_id === COPIER)).toEqual([]);
+  });
+
+  it('with no choice of their own, the copy owner starts on the scene the original owner sees, not a newer one by someone else', async () => {
+    const data = original();
+    data.recipe_picture_choices = [];
+    data.recipe_scenes.push({ id: 's3', recipe_id: 'orig', scene: 'Newest', title_en: 'Newest', title_de: 'Neueste', direction: null, kind: 'scene', created_at: '2026-12-09T10:00:00Z', created_by: 'carol' });
+    const { supabase, tables } = memoryDb(data, { view: { scene_id: 's1' } });
+    await copyPictures(supabase, input);
+    const first = tables.recipe_scenes.find((s) => s.recipe_id === 'copy' && s.title_en === 'First')!;
+    const choices = tables.recipe_picture_choices.filter((c) => c.user_id === COPIER);
+    expect(choices).toHaveLength(1);
+    expect(choices[0]).toMatchObject({ recipe_id: 'copy', scene_id: first.id });
+  });
+
+  it('a failed read of what they see leaves the copy on its defaults', async () => {
+    const data = original();
+    data.recipe_picture_choices = [];
+    const { supabase, tables } = memoryDb(data, { viewFails: true });
+    await copyPictures(supabase, input);
+    expect(tables.recipe_scenes.filter((s) => s.recipe_id === 'copy')).toHaveLength(2);
+    expect(tables.recipe_picture_choices).toEqual([]);
   });
 });

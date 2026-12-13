@@ -217,21 +217,32 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
   if (!sketches.error) for (const row of sketches.data ?? []) pathOf(row.sketch_url);
   // Pictures of the scenes of their recipes (0093). Missing in the minutes
   // before the migration job: no scenes yet then.
+  // Only a missing table is tolerated; any other error stops the deletion
+  // before anything is removed, since a file wrongly counted as theirs alone
+  // would be removed from under a copy.
+  const missingRelation = (err: { code?: string } | null) => err?.code === 'PGRST205' || err?.code === '42P01';
+  let scenesExist = true;
+  let scenePathCount = 0;
   const mine = await supabase.from('recipes').select('id').eq('user_id', userId);
-  if (!mine.error) {
-    const sceneIds: string[] = [];
-    for (const group of chunks((mine.data ?? []).map((r) => r.id as string))) {
-      const scenes = await supabase.from('recipe_scenes').select('id').in('recipe_id', group);
-      if (scenes.error) break;
-      sceneIds.push(...(scenes.data ?? []).map((s) => s.id as string));
+  if (mine.error) throw mine.error;
+  const sceneIds: string[] = [];
+  for (const group of chunks((mine.data ?? []).map((r) => r.id as string))) {
+    const scenes = await supabase.from('recipe_scenes').select('id').in('recipe_id', group);
+    if (scenes.error) {
+      if (!missingRelation(scenes.error)) throw scenes.error;
+      scenesExist = false;
+      break;
     }
-    for (const group of chunks(sceneIds)) {
-      const pictures = await supabase.from('scene_pictures').select('url, storage_path').in('scene_id', group);
-      if (pictures.error) break;
-      for (const row of pictures.data ?? []) {
-        if (row.storage_path) paths.add(row.storage_path as string);
-        else pathOf(row.url);
-      }
+    sceneIds.push(...(scenes.data ?? []).map((s) => s.id as string));
+  }
+  for (const group of scenesExist ? chunks(sceneIds) : []) {
+    const pictures = await supabase.from('scene_pictures').select('url, storage_path').in('scene_id', group);
+    if (pictures.error) throw pictures.error;
+    for (const row of pictures.data ?? []) {
+      const before = paths.size;
+      if (row.storage_path) paths.add(row.storage_path as string);
+      else pathOf(row.url);
+      if (paths.size > before) scenePathCount++;
     }
   }
   if (paths.size === 0) return [];
@@ -267,7 +278,12 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
     const found: { path: string; sceneId: string }[] = [];
     for (const group of chunks(values)) {
       const { data, error } = await supabase.from('scene_pictures').select('storage_path, url, scene_id').in(column, group);
-      if (error) return found; // before the migration job there are no scenes
+      if (error) {
+        // Before the migration job there are no scenes, so none to keep a file
+        // for, unless this account's own scenes were found.
+        if (missingRelation(error) && scenePathCount === 0) return found;
+        throw error;
+      }
       for (const row of data ?? []) {
         const path = column === 'storage_path' ? (row.storage_path as string) : sceneUrls.get(row.url as string);
         if (path) found.push({ path, sceneId: row.scene_id as string });
@@ -279,12 +295,14 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
   if (namedBy.length > 0) {
     const sceneRecipe = new Map<string, string>();
     for (const group of chunks([...new Set(namedBy.map((n) => n.sceneId))])) {
-      const { data } = await supabase.from('recipe_scenes').select('id, recipe_id').in('id', group);
+      const { data, error } = await supabase.from('recipe_scenes').select('id, recipe_id').in('id', group);
+      if (error) throw error;
       for (const row of data ?? []) sceneRecipe.set(row.id as string, row.recipe_id as string);
     }
     const theirs = new Set<string>();
     for (const group of chunks([...new Set(sceneRecipe.values())])) {
-      const { data } = await supabase.from('recipes').select('id').in('id', group).neq('user_id', userId);
+      const { data, error } = await supabase.from('recipes').select('id').in('id', group).neq('user_id', userId);
+      if (error) throw error;
       for (const row of data ?? []) theirs.add(row.id as string);
     }
     for (const n of namedBy) {
