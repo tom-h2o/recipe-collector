@@ -18,7 +18,7 @@ vi.mock('./scenes.js', () => ({
 vi.mock('./pictureBatch.js', () => ({ queueStyles: vi.fn(async () => ({ batchName: null, queued: 0 })) }));
 
 import { generateFromParts } from './gemini.js';
-import { firstScene, paintNow, promptFor, storePicture, type SceneRow } from './painting';
+import { createScene, firstScene, paintNow, promptFor, storePicture, type SceneRow } from './painting';
 import { queueStyles } from './pictureBatch.js';
 import { legacySetting, picturePrompt, PICTURE_STYLE_IDS } from '../../shared/sketchPrompt';
 
@@ -30,7 +30,10 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 
 type Row = Record<string, unknown>;
 
 /** Just enough of the tables, the bucket and picture_view() for one recipe's first scene. */
-function fakeDatabase(tables: Record<string, Row[]>, { ownStyle = 'cezanne' as string | null }: { ownStyle?: string | null } = {}) {
+function fakeDatabase(
+  tables: Record<string, Row[]>,
+  { ownStyle = 'cezanne' as string | null, failUpsert, failRemove = false }: { ownStyle?: string | null; failUpsert?: string; failRemove?: boolean } = {},
+) {
   const uploads: string[] = [];
   const removedFiles: string[] = [];
   const logs: Row[] = [];
@@ -62,6 +65,7 @@ function fakeDatabase(tables: Record<string, Row[]>, { ownStyle = 'cezanne' as s
         return chain;
       },
       upsert: async (row: Row, { onConflict }: { onConflict: string }) => {
+        if (table === failUpsert) return { error: { message: `${table} refused` } };
         const keys = onConflict.split(',');
         const existing = (tables[table] ??= []).find((r) => keys.every((k) => r[k] === row[k]));
         if (existing) Object.assign(existing, row); else tables[table].push({ ...row });
@@ -80,7 +84,11 @@ function fakeDatabase(tables: Record<string, Row[]>, { ownStyle = 'cezanne' as s
       from: () => ({
         upload: async (path: string) => { uploads.push(path); return { error: null }; },
         getPublicUrl: (path: string) => ({ data: { publicUrl: OWN(path) } }),
-        remove: async (paths: string[]) => { removedFiles.push(...paths); return { error: null }; },
+        remove: async (paths: string[]) => {
+          if (failRemove) return { error: { message: 'the bucket refused' } };
+          removedFiles.push(...paths);
+          return { error: null };
+        },
       }),
     },
   };
@@ -179,6 +187,33 @@ describe('paintNow', () => {
     await expect(paintNow(db.supabase, { scene: scene(), style: 'cezanne', model: MODEL, userId: null, client })).rejects.toThrow();
     expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'error' })]);
     expect(db.uploads).toEqual([]);
+  });
+});
+
+describe('createScene', () => {
+  const asked = (client: GoogleGenAI) => ({
+    recipe: { id: 'r1', title: 'Pizza', dish_look: 'A round pizza with basil.' },
+    createdBy: 'u1', style: 'cezanne' as const, model: MODEL, userId: 'u1', chooseFor: 'u1', client,
+  });
+
+  it('removes the stored file with the scene when a step after the upload fails', async () => {
+    const db = fakeDatabase({ recipes: [recipe()], recipe_scenes: [], scene_pictures: [] }, { failUpsert: 'recipe_picture_choices' });
+    const { client } = imageClient(drawing);
+    await expect(createScene(db.supabase, asked(client))).rejects.toMatchObject({ message: 'recipe_picture_choices refused' });
+    expect(db.uploads).toHaveLength(1);
+    expect(db.removedFiles).toEqual(db.uploads);
+    expect(db.tables.recipe_scenes).toEqual([]);
+    expect(queueStyles).not.toHaveBeenCalled();
+  });
+
+  it('throws the original error when the file cannot be removed either, and says so in the log', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const db = fakeDatabase({ recipes: [recipe()], recipe_scenes: [], scene_pictures: [] }, { failUpsert: 'recipe_picture_choices', failRemove: true });
+    const { client } = imageClient(drawing);
+    await expect(createScene(db.supabase, asked(client))).rejects.toMatchObject({ message: 'recipe_picture_choices refused' });
+    expect(db.tables.recipe_scenes).toEqual([]);
+    expect(warn).toHaveBeenCalledWith('Removing the files of a failed scene failed:', 'the bucket refused');
+    warn.mockRestore();
   });
 });
 

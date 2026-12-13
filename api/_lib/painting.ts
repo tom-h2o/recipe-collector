@@ -191,10 +191,38 @@ export async function paintNow(
 }
 
 /**
+ * Deletes a scene whose first painting failed, with the file of any picture
+ * already stored for it: a step after the upload (the choice of the scene)
+ * can fail, and the rows go with the scene while the file would stay in the
+ * public bucket, named by nothing. Best effort: a failure here is logged,
+ * never thrown over the error that brought us here.
+ */
+async function discardScene(supabase: SupabaseClient, sceneId: string): Promise<void> {
+  try {
+    const { data, error: readError } = await supabase.from('scene_pictures').select('storage_path').eq('scene_id', sceneId);
+    if (readError) console.warn('Reading the pictures of a failed scene failed:', readError.message);
+    const paths = ((data ?? []) as { storage_path: string | null }[]).map((p) => p.storage_path).filter((p): p is string => !!p);
+
+    const { error: deleteError } = await supabase.from('recipe_scenes').delete().eq('id', sceneId);
+    // While the scene stays, its pictures still name their files.
+    if (deleteError) {
+      console.warn('Deleting a failed scene failed:', deleteError.message);
+      return;
+    }
+    if (paths.length === 0) return;
+    const { error: removeError } = await supabase.storage.from(BUCKET).remove(paths);
+    if (removeError) console.warn('Removing the files of a failed scene failed:', removeError.message);
+  } catch (err) {
+    console.warn('Cleaning up a failed scene failed:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+/**
  * The sequence both the automatic first scene and a person's New scene follow:
  * write a scene, store it, paint one style now, then queue the other styles.
- * A failure before the picture exists deletes the empty scene and throws, so
- * no scene without pictures stays behind. `createdBy` is whose scene it is
+ * A failure before the picture is made deletes the scene, and the file of a
+ * picture stored before a later step failed, and throws, so no scene without
+ * pictures and no file without a picture stays behind. `createdBy` is whose scene it is
  * (null: the owner's default, for the automatic one). The recipe's own
  * `sketch_url` is no longer written: every reader takes the painting from the
  * scenes (picture_view), and the column only keeps the drawing made before
@@ -243,7 +271,7 @@ export async function createScene(
       scene, style: input.style, model: input.model, userId: input.userId, client: input.client, chooseFor: input.chooseFor,
     });
   } catch (err) {
-    if (sceneId) await supabase.from('recipe_scenes').delete().eq('id', sceneId);
+    if (sceneId) await discardScene(supabase, sceneId);
     throw err;
   }
 
