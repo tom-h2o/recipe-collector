@@ -210,6 +210,7 @@ const vault: Record<string, string> = {
     'Mengen an eine andere Portionenzahl anpassen. Vor allem Rechnen mit Einheitenumrechnung.',
   'Questions about a recipe': 'Fragen zum Rezept',
   'Picture scenes': 'Bildszenen',
+  'Pictures painted in a batch': 'Bilder aus dem Sammelauftrag',
   'Writing where and how a dish is seen in a new picture: the viewpoint, the moment, the place. Short writing from a given direction, so it runs on Sonnet.':
     'Aufschreiben, wo und wie ein Gericht in einem neuen Bild zu sehen ist: Blickwinkel, Augenblick, Ort. Kurzer Text nach einer vorgegebenen Richtung, deshalb läuft es auf Sonnet.',
   'Surprise me pictures': 'Überrasch-mich-Bilder',

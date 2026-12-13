@@ -1,6 +1,7 @@
 import { findShortcutLink } from '../shared/shortcutLink.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { setCorsHeaders } from './_lib/cors.js';
 import {
@@ -18,6 +19,7 @@ import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
 import { firstScene } from './_lib/painting.js';
+import { collectBatches } from './_lib/pictureBatch.js';
 import { isPictureStyle } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
 
@@ -551,6 +553,15 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
   });
 }
 
+/** Whether the call carries the schedule's secret (compared in constant time). Never true without one set. */
+function isCronCall(authorization: string | undefined): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const given = Buffer.from(authorization ?? '');
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCorsHeaders(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -558,6 +569,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const auth = req.headers.authorization as string | undefined;
 
   try {
+    // ── GET /api/account?tab=collect-pictures — the daily schedule ────────────
+    // Vercel sends `Authorization: Bearer <CRON_SECRET>` itself. Handled before
+    // anything that asks for a signed-in person, and never open: with no secret
+    // set every call is refused.
+    if (req.method === 'GET' && queryParam(req, 'tab') === 'collect-pictures') {
+      if (!isCronCall(auth)) return res.status(401).json({ error: 'Unauthorized' });
+      return res.status(200).json(await collectBatches(getServerSupabase(), {}));
+    }
+
     // ── The iPhone Shortcut key — any signed-in user, their own key only ──────
     // Handled first and only on these exact tab/action values, so nothing here
     // can fall through to the admin routes or to DELETE (account deletion).

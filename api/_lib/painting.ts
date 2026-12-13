@@ -25,6 +25,9 @@ const BUCKET = 'recipe-images';
 /** Within the function's time; a picture has taken 10–30 s in Google's examples. */
 const PAINT_DEADLINE_MS = 120_000;
 
+/** The image settings every picture call uses: the one paint-now call and the batch. */
+export const IMAGE_CONFIG = { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3', imageSize: '1K' } } as const;
+
 export type SceneRow = { id: string; recipe_id: string; scene: string; direction: string | null; kind: 'scene' | 'legacy' };
 
 export type ScenePicture = {
@@ -151,7 +154,7 @@ export async function paintNow(
       () => client.models.generateContent({
         model: input.model,
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3', imageSize: '1K' } },
+        config: { ...IMAGE_CONFIG, responseModalities: [...IMAGE_CONFIG.responseModalities] },
       }),
       { deadlineMs: PAINT_DEADLINE_MS, onAttempt: () => { attempts += 1; } },
     );
