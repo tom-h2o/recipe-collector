@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { installMockBackend } from './support/mockBackend';
+import { installMockBackend, MOCK_RECIPES } from './support/mockBackend';
 
 /**
  * ⋯ → Copy for an AI chat: the recipe as text to paste into Claude or another
@@ -66,4 +66,45 @@ test('says so where there is no clipboard at all', async ({ page }) => {
   await openPizza(page);
   await copyForChat(page);
   await expect(page.getByText('Could not copy. Your browser did not allow it.')).toBeVisible();
+});
+
+test('copies the translation that is shown, and no description it does not show', async ({ page, context }) => {
+  // A translation stored before descriptions were required has none, and the
+  // recipe then shows none; the copy must not bring back the original's.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await installMockBackend(page);
+  await page.route('**/rest/v1/recipes**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(MOCK_RECIPES.map((r) => r.id === 'recipe-a' ? { ...r, preferred_language: 'de' } : r)),
+  }));
+  await page.route('**/rest/v1/recipe_translations**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      recipe_id: 'recipe-a',
+      language_code: 'de',
+      title: 'Klassische Pizza Margherita',
+      description: null,
+      instructions: 'Teig vorbereiten.',
+      ingredients: [
+        { amount: '300g', name: 'Mehl', details: '' },
+        { amount: '200g', name: 'Mozzarella', details: '' },
+        { amount: '1 Dose', name: 'Tomaten', details: '' },
+      ],
+    }]),
+  }));
+  await page.goto('/');
+  await page.locator('[role="button"], article, div').filter({ hasText: /Margherita/ }).last().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Klassische Pizza Margherita' })).toBeVisible();
+  await expect(dialog.getByText('Simple and authentic Neapolitan pizza')).toHaveCount(0);
+
+  await copyForChat(page);
+  await expect(page.getByText('Copied. Paste it into your AI chat.')).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('Klassische Pizza Margherita');
+  expect(text).toContain('- 300g Mehl');
+  expect(text).toContain('1. Teig vorbereiten.');
+  expect(text).not.toContain('Simple and authentic Neapolitan pizza');
 });

@@ -589,7 +589,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     setShowMoreOptions(false);
     const text = recipeForChat({
       title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
-      description: typeof translation?.description === 'string' ? translation.description : recipe.description,
+      // As the screen shows it: a translation without one shows none.
+      description: translation ? translation.description : recipe.description,
       servings: recipe.servings ? scaledServings : null,
       yieldUnit: recipe.yield_unit,
       prepMins: recipe.prep_time_mins,
