@@ -372,6 +372,29 @@ describe('POST /api/account?action=sketches', () => {
     expect(jobsOf(ORPHAN).every((j) => j.status === 'waiting')).toBe(true);
   });
 
+  it('leaves a scene that is still being created to createScene, and takes it once it is older than that', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-13T12:00:00Z'));
+      // createScene wrote R1's scene a minute ago and is still painting it: no picture, no job yet.
+      h.db.tables.recipe_scenes.push({ id: ORPHAN, recipe_id: R1, scene: 'A tart in the rain.', title_en: 'Rain', title_de: 'Regen', direction: 'from below', kind: 'scene', created_by: null, created_at: '2026-12-13T11:59:00Z' });
+      // Neither counted (R5's scene lacks Surprise me) nor queued.
+      expect((await call('GET', { tab: 'sketches' })).body).toMatchObject({ candidates: 1, missing: 1 });
+      let res = await call('POST', { action: 'sketches' }, {});
+      expect((res.body as { results: Row[] }).results.map((r) => r.id)).toEqual([R2, SEEN]);
+      expect(jobsOf(ORPHAN)).toHaveLength(0);
+
+      // Ten minutes on, a scene still without a job was stranded: the backfill's.
+      vi.setSystemTime(new Date('2026-12-13T12:10:00Z'));
+      expect((await call('GET', { tab: 'sketches' })).body).toMatchObject({ candidates: 0, missing: 1 });
+      res = await call('POST', { action: 'sketches' }, {});
+      expect(res.body).toEqual({ results: [expect.objectContaining({ id: ORPHAN, outcome: 'queued' })], remaining: 0 });
+      expect(jobsOf(ORPHAN).map((j) => j.style).sort()).toEqual([...ALL].sort());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('refuses a request it cannot do, before any AI call', async () => {
     for (const body of [{ limit: 11 }, { limit: 0 }, { skip: ['not-a-uuid'] }, { limit: 1, model: 'x' }]) {
       expect((await call('POST', { action: 'sketches' }, body)).statusCode, JSON.stringify(body)).toBe(400);

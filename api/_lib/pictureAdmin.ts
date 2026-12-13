@@ -23,7 +23,8 @@ import { PICTURE_STYLE_IDS, type PictureStyleId } from '../../shared/sketchPromp
  * that failed in the batch, or a scene whose function stopped before its
  * batch, is left for the next run and never stranded. An earlier drawing (kind
  * `legacy`) is not given new styles: it is seen only until the new scene has a
- * picture. A step in which Batch mode refused every batch says so, and the
+ * picture. A scene without any job that is younger than BEING_CREATED_MS is
+ * left out: createScene is still painting it, and queues its styles itself. A step in which Batch mode refused every batch says so, and the
  * card's run stops there, rather than writing a scene for every recipe against
  * a refusing API. Nothing here takes from anyone's allowance, and every AI
  * call leaves its own gemini_logs row where it is made (scenes.ts). The scenes
@@ -39,6 +40,15 @@ const PAGE = 1000;
 const IDS_PER_REQUEST = 100;
 
 export const BACKFILL_LIMIT = { default: 5, max: 10 } as const;
+
+/**
+ * A scene with no job yet is still being made for this long: createScene
+ * paints its first style (10–60 s) and only then queues the others, all
+ * within one function, which stops at 300 s. Queued by the backfill in that
+ * time, its styles would be paid for twice. After it, a scene still without
+ * a job was stranded (its function stopped) and is the backfill's.
+ */
+export const BEING_CREATED_MS = 5 * 60 * 1000;
 
 /** The minutes after a deploy, before the migration job has made the tables. */
 export class PicturesNotReadyError extends Error {
@@ -96,7 +106,7 @@ async function readWork(supabase: SupabaseClient, skip: ReadonlySet<string>): Pr
   const [recipes, scenes] = await Promise.all([
     readAll<RecipeRow>((a, b) => supabase.from('recipes').select(RECIPE_COLUMNS)
       .order('created_at', { ascending: true }).order('id', { ascending: true }).range(a, b)),
-    readAll<SceneRow>((a, b) => supabase.from('recipe_scenes').select('id, recipe_id, scene, direction, kind')
+    readAll<SceneRow & { created_at: string }>((a, b) => supabase.from('recipe_scenes').select('id, recipe_id, scene, direction, kind, created_at')
       .order('id', { ascending: true }).range(a, b)),
   ]);
   const byId = new Map(recipes.map((r) => [r.id, r]));
@@ -122,7 +132,12 @@ async function readWork(supabase: SupabaseClient, skip: ReadonlySet<string>): Pr
     for (const p of pictures) picturesOf.set(p.scene_id, [...(picturesOf.get(p.scene_id) ?? []), p.style]);
     for (const j of jobs) jobsOf.set(j.scene_id, [...(jobsOf.get(j.scene_id) ?? []), j]);
   }
+  // A scene createScene is still making has no job yet: left to it.
+  const now = Date.now();
+  const beingCreated = (scene: { id: string; created_at: string }) =>
+    !jobsOf.has(scene.id) && now - new Date(scene.created_at).getTime() < BEING_CREATED_MS;
   const missing = open
+    .filter((scene) => !beingCreated(scene))
     .map((scene) => ({
       scene,
       title: byId.get(scene.recipe_id)?.title ?? '',
