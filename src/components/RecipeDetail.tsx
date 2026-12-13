@@ -503,17 +503,20 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     requestAnimationFrame(() => {
       document.getElementById('recipe-gallery')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-    const ok = await pictures.newScene();
+    // Set only when the request failed: nothing sent (another action was under way) says nothing.
+    const failed: { message?: string | null } = {};
+    const ok = await pictures.newScene({ onFailure: (message) => { failed.message = message; } });
     if (mountedRef.current) return;
     // Closed in the meantime: the one case worth a notification. Opened
-    // again since, the collage says it; a failure is said either way.
+    // again since, the collage says it; a failure is said either way, in
+    // the server's words (a used-up allowance says so).
     if (ok && pictureViewOpen(made.id)) return;
     if (ok) {
       toast.success(t('The picture for “{title}” is ready.', { title: made.title }), {
         action: onShowRecipe ? { label: t('Show'), onClick: () => onShowRecipe(made.id) } : undefined,
       });
-    } else {
-      toast.error(t('The picture could not be created. The recipe stays as it was.'));
+    } else if ('message' in failed) {
+      toast.error(failed.message ?? t('The picture could not be created. The recipe stays as it was.'));
     }
   }
 

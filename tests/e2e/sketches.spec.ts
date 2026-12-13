@@ -276,6 +276,22 @@ test('while a picture is painted, the photos show it coming, the menu says so, a
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
+test('a picture refused after the recipe was closed says why, in the server\'s words', async ({ page }) => {
+  const LIMIT = 'Daily AI call limit reached (100 calls/day). Resets at midnight UTC.';
+  const pictures = await withoutScene(page, true, { 'new-scene': { status: 429, error: LIMIT } });
+  pictures.hold();
+  const { dialog, menu } = await openPizza(page);
+  await menu.getByRole('button', { name: 'Create a picture' }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Creating the picture…' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  pictures.release();
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText(LIMIT);
+  await expect(toast).not.toContainText('could not be created');
+});
+
 test('a picture that finishes after the recipe was closed is announced, and Show opens the recipe', async ({ page }) => {
   const pictures = await withoutScene(page, true);
   pictures.hold();

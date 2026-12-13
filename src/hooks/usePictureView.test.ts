@@ -136,6 +136,37 @@ describe('usePictureView', () => {
     expect(rpc).toHaveBeenCalled();
   });
 
+  it('tells New scene\'s caller what the server said, after closing too, and nothing when nothing was sent', async () => {
+    const LIMIT = 'Daily AI call limit reached (100 calls/day). Resets at midnight UTC.';
+    const heard: (string | null)[] = [];
+    const onFailure = (message: string | null) => { heard.push(message); };
+    const first = await loaded();
+
+    // Refused while the sheet is gone: the caller still hears why.
+    let refuse!: (value: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((resolve) => { refuse = resolve; }));
+    let painting!: Promise<boolean>;
+    act(() => { painting = first.result.current.newScene({ onFailure }); });
+    await waitFor(() => expect(first.result.current.busy).toBe('new-scene'));
+    first.unmount();
+    refuse(answer({ error: LIMIT }, 429));
+    await act(async () => { await expect(painting).resolves.toBe(false); });
+    expect(heard).toEqual([LIMIT]);
+
+    // Another action under way: nothing is sent, and nothing is said.
+    const again = await loaded();
+    let finish!: (value: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    let running!: Promise<boolean>;
+    act(() => { running = again.result.current.newScene(); });
+    await waitFor(() => expect(again.result.current.busy).toBe('new-scene'));
+    await act(async () => { await expect(again.result.current.newScene({ onFailure })).resolves.toBe(false); });
+    finish(answer({ view: VIEW }));
+    await act(async () => { await expect(running).resolves.toBe(true); });
+    expect(heard).toEqual([LIMIT]);
+    expect(actions()).toEqual(['new-scene', 'new-scene']);
+  });
+
   it('writes a choice to the person\'s own row and asks it back, with no AI call', async () => {
     const { result } = await loaded();
     await act(async () => { await expect(result.current.useStyleHere('baroque')).resolves.toBe(true); });

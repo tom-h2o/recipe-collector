@@ -31,7 +31,12 @@ export interface PictureViewState {
   waiting: { scene_id: string; style: string }[];
   busy: PictureBusy;
   error: string | null;
-  newScene(): Promise<boolean>;
+  /**
+   * `onFailure` hears why it failed (the server's words in the app's language,
+   * or null for a fault of the app's own), even after the sheet has closed;
+   * never when nothing was sent because another action was under way.
+   */
+  newScene(options?: { onFailure?: (message: string | null) => void }): Promise<boolean>;
   repaint(sceneId: string, style: PictureStyleId, variant?: string): Promise<boolean>;
   useScene(sceneId: string): Promise<boolean>;
   useStyleHere(style: string): Promise<boolean>;
@@ -217,7 +222,11 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   }, [enabled, recipeId, load, follow]);
 
   /** Runs one action unless another is running; says what went wrong in `error`. */
-  const act = useCallback(async (kind: PictureBusy, work: () => Promise<PictureView | null | void>): Promise<boolean> => {
+  const act = useCallback(async (
+    kind: PictureBusy,
+    work: () => Promise<PictureView | null | void>,
+    onFailure?: (message: string | null) => void,
+  ): Promise<boolean> => {
     if (underWay.has(recipeId) || !enabled || !recipeId) return false;
     mark(recipeId, kind ?? 'choice');
     setFailure(null);
@@ -229,7 +238,9 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
       if (!next) follow(read);
       return true;
     } catch (err) {
-      if (mounted.current) setFailure({ recipeId, message: err instanceof PictureError ? err.message : t(NOT_SAVED) });
+      const message = err instanceof PictureError ? err.message : null;
+      if (mounted.current) setFailure({ recipeId, message: message ?? t(NOT_SAVED) });
+      onFailure?.(message);
       return false;
     } finally {
       mark(recipeId, null);
@@ -242,7 +253,8 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
     if (writeError || !data || data.length === 0) throw new PictureError(t(NOT_SAVED));
   }, []);
 
-  const newScene = useCallback(() => act('new-scene', () => post('new-scene', { recipeId })), [act, recipeId]);
+  const newScene = useCallback((options?: { onFailure?: (message: string | null) => void }) =>
+    act('new-scene', () => post('new-scene', { recipeId }), options?.onFailure), [act, recipeId]);
 
   const repaint = useCallback((sceneId: string, style: PictureStyleId, variant?: string) =>
     act('repaint', () => post('repaint', variant ? { recipeId, sceneId, style, variant } : { recipeId, sceneId, style })), [act, recipeId]);
