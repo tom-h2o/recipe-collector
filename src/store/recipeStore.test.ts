@@ -570,4 +570,13 @@ describe('the viewer\'s painting', () => {
     expect(row.painting).toBe('v.png');
     expect(row.painting_over_photo).toBe(true);
   });
+
+  it('the planner\'s embedded recipe carries the painting, and retries plain while the fields are missing', async () => {
+    queueResult(null, { code: '42703', message: 'column recipes_1.painting does not exist' });
+    queueResult([{ id: 'm1', recipe: recipe() }]);
+    await useRecipeStore.getState().fetchMealPlans();
+    const asked = calls.filter((c) => c.table === 'meal_plan' && c.op === 'select').map((c) => c.args[0]);
+    expect(asked).toEqual(['*, recipe:recipes(*, painting, painting_over_photo)', '*, recipe:recipes(*)']);
+    expect(useRecipeStore.getState().mealPlans).toHaveLength(1);
+  });
 });

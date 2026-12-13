@@ -9,6 +9,10 @@ export const PAINTING_FIELDS = 'painting, painting_over_photo';
 /** Whole rows plus the viewer's painting. */
 export const RECIPE_SELECT = `*, ${PAINTING_FIELDS}`;
 
+/** A plan entry with its recipe embedded, and the same without the painting fields. */
+export const MEAL_PLAN_SELECT = `*, recipe:recipes(*, ${PAINTING_FIELDS})`;
+export const MEAL_PLAN_SELECT_PLAIN = '*, recipe:recipes(*)';
+
 /** Whether an error says the painting fields are not there (yet). */
 export function missingPaintingFields(error: { message?: string } | null | undefined): boolean {
   return !!error && typeof error.message === 'string' && error.message.includes('painting');
@@ -30,8 +34,10 @@ export function withoutPaintingFields(columns: string): string {
 export async function readWithPainting<R extends { error: { message?: string } | null }>(
   ask: (columns: string) => PromiseLike<R>,
   columns: string,
+  /** The select to retry with, where `withoutPaintingFields` cannot make it (an embed). */
+  plain?: string,
 ): Promise<R> {
   const first = await ask(columns);
   if (!missingPaintingFields(first.error)) return first;
-  return ask(withoutPaintingFields(columns));
+  return ask(plain ?? withoutPaintingFields(columns));
 }

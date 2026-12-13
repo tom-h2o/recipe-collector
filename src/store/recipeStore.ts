@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { PAGE_SIZE } from '@/lib/constants';
-import { RECIPE_SELECT, readWithPainting } from '../../shared/paintingFields';
+import { RECIPE_SELECT, MEAL_PLAN_SELECT, MEAL_PLAN_SELECT_PLAIN, readWithPainting } from '../../shared/paintingFields';
 import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -596,13 +596,19 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
   // Meal Plans implementation
   fetchMealPlans: async () => {
-    const { data } = await supabase
-      .from('meal_plan')
-      .select('*, recipe:recipes(*)')
-      // A dish without a day (null) comes last.
-      .order('date', { ascending: true, nullsFirst: false });
+    // The embedded recipe carries the viewer's painting too; the two strings
+    // are written out because the helper cannot strip fields inside parentheses.
+    const { data } = await readWithPainting(
+      (columns) => supabase
+        .from('meal_plan')
+        .select(columns)
+        // A dish without a day (null) comes last.
+        .order('date', { ascending: true, nullsFirst: false }),
+      MEAL_PLAN_SELECT,
+      MEAL_PLAN_SELECT_PLAIN,
+    );
     if (data) {
-      set({ mealPlans: data as MealPlan[] });
+      set({ mealPlans: data as unknown as MealPlan[] });
     }
   },
 
