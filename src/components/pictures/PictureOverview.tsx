@@ -8,7 +8,7 @@ import { OFFERED_STYLES, sceneTitle, styleAndVariant, styleLabel, stylesOfScene,
 import { chipClass } from '@/lib/tags';
 import { cn } from '@/lib/utils';
 import type { PictureViewState } from '@/hooks/usePictureView';
-import type { PictureStyleId } from '../../../shared/sketchPrompt';
+import { isPictureStyle, type PictureStyleId } from '../../../shared/sketchPrompt';
 
 /**
  * A recipe "in every style" (migration 0093): the scene the person sees in
@@ -78,7 +78,9 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
   const gridStyles = [...OFFERED_STYLES, ...extra];
   const working = busy !== null;
   const differs = !!view?.recipe_style && view.recipe_style !== view.own_style;
-  const canUse = !!view && selectedPictures.length > 0 && selected !== view.style
+  // Only a style that is offered: an earlier marker picture can be looked at,
+  // but as a recipe's style the next scene would be painted in another one.
+  const canUse = !!view && isPictureStyle(selected) && selectedPictures.length > 0 && selected !== view.style
     && selected !== view.wanted_style && !(view.recipe_style && selected === view.own_style);
   const paintable = (OFFERED_STYLES as readonly string[]).includes(selected);
   const variants = variantsOf(selected);

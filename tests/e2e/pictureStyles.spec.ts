@@ -147,6 +147,32 @@ test('Use for this recipe shows the style on the recipe, and Back to my style ta
   expect(pictures.writes.at(-1)).toEqual({ table: 'recipe_picture_choices', row: { user_id: MOCK_USER.id, recipe_id: 'recipe-a', style: null } });
 });
 
+test('an earlier marker picture can be looked at, but is never offered as this recipe\'s style', async ({ page }) => {
+  const EARLIER: MockScene = {
+    id: 'scene-earlier', recipe_id: 'recipe-a', kind: 'legacy', created_at: at(5), created_by: null,
+    title_en: 'Earlier picture', title_de: 'Früheres Bild',
+  };
+  // An earlier drawing, painted again since in two offered styles.
+  await openPizza(page, {
+    scenes: [EARLIER],
+    pictures: [
+      picture('p-marker', 'scene-earlier', 'marker', 5),
+      picture('p-earlier-cezanne', 'scene-earlier', 'cezanne', 6),
+      picture('p-earlier-baroque', 'scene-earlier', 'baroque', 7),
+    ],
+    waiting: [],
+  });
+  const sheet = await openOverview(page);
+
+  await styles(page).getByRole('button', { name: /Marker/ }).click();
+  await expect(sheet.locator('figure img')).toHaveAttribute('src', 'https://pictures.test/p-marker.svg');
+  await expect(sheet.getByRole('button', { name: 'Use for this recipe' })).toHaveCount(0);
+
+  // An offered style of the same scene still is.
+  await styles(page).getByRole('button', { name: /Baroque/ }).click();
+  await expect(sheet.getByRole('button', { name: 'Use for this recipe' })).toBeVisible();
+});
+
 test('a style with three pictures shows the count, and Show this one shows another', async ({ page }) => {
   const { pictures } = await openPizza(page);
   const sheet = await openOverview(page);
