@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { RECIPE_SELECT, readWithPainting } from '../shared/paintingFields.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ZodError } from 'zod';
 import { setCorsHeaders } from './_lib/cors.js';
@@ -31,7 +32,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const visibleUserIds = await getVisibleUserIds(supabase, userId);
     const respond = async (validIds: string[]) => {
       if (validIds.length === 0) return res.status(200).json({ suggestions: [] });
-      const { data: matchedRecipes } = await supabase.from('recipes').select('*').in('user_id', visibleUserIds).in('id', validIds);
+      // The painting fields answer for each recipe's owner (service key).
+      const { data: matchedRecipes } = await readWithPainting((columns) => supabase.from('recipes').select(columns).in('user_id', visibleUserIds).in('id', validIds), RECIPE_SELECT);
       return res.status(200).json({ suggestions: matchedRecipes ?? [] });
     };
     const settings = await getSettings(supabase, userId);

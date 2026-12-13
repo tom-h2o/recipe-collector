@@ -25,7 +25,11 @@ describe('the notes audience claim still holds', () => {
 
   it('the admin recipe view still selects every column', () => {
     const src = fs.readFileSync(path.join(root, 'api/account.ts'), 'utf8');
-    expect(src).toMatch(/from\('recipes'\)\s*\.select\('\*'\)/);
+    // Whole rows: every column (`*`) plus the viewer's painting fields.
+    expect(src).toMatch(/from\('recipes'\)\.select\(columns\)\.eq\('id', viewRecipeId\)/);
+    expect(src).toMatch(/RECIPE_SELECT/);
+    const shared = fs.readFileSync(path.join(root, 'shared/paintingFields.ts'), 'utf8');
+    expect(shared).toMatch(/RECIPE_SELECT = `\*,/);
   });
 
   it('no surface still calls these notes private or personal', () => {

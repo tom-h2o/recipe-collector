@@ -525,3 +525,49 @@ describe('shopping list', () => {
     expect(useRecipeStore.getState().shoppingList.map((i) => i.item)).toEqual(['coffee']);
   });
 });
+
+describe('the viewer\'s painting', () => {
+  const selects = () => calls.filter((c) => c.table === 'recipes' && c.op === 'select').map((c) => c.args[0]);
+
+  it('asks for the two computed fields with every list read', async () => {
+    queueResult([recipe()]);
+    await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
+    expect(selects()[0]).toBe('*, painting, painting_over_photo');
+  });
+
+  it('asks again without them when the database does not have them yet, and still shows the list', async () => {
+    queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
+    queueResult([recipe({ id: 'r1' })]);
+    await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
+    expect(selects()).toEqual(['*, painting, painting_over_photo', '*']);
+    expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1']);
+    expect(useRecipeStore.getState().loadError).toBe(false);
+  });
+
+  it('does the same when loading the next page', async () => {
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1' })], page: 0 });
+    queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
+    queueResult([recipe({ id: 'r2' })]);
+    await useRecipeStore.getState().loadMore();
+    expect(selects()).toEqual(['*, painting, painting_over_photo', '*']);
+    expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1', 'r2']);
+  });
+
+  it('does not retry for an unrelated error', async () => {
+    queueResult(null, { code: '42P01', message: 'relation does not exist' });
+    await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
+    expect(selects()).toHaveLength(1);
+    expect(useRecipeStore.getState().loadError).toBe(true);
+  });
+
+  it('a realtime row, which has no computed fields, leaves the painting alone', () => {
+    vi.useFakeTimers();
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1', painting: 'v.png', painting_over_photo: true })] });
+    useRecipeStore.getState().startPolling('r1');
+    channels[channels.length - 1].handler?.({ new: { id: 'r1', tags: ['Italian'], nutrition: { calories: 1 }, painting: null, painting_over_photo: null } });
+    const row = useRecipeStore.getState().recipes[0];
+    expect(row.tags).toEqual(['Italian']);
+    expect(row.painting).toBe('v.png');
+    expect(row.painting_over_photo).toBe(true);
+  });
+});

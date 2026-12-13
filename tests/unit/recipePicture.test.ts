@@ -20,4 +20,36 @@ describe('recipePicture: photo of the dish, else drawing, else any picture, else
     expect(recipePicture({ image_url: '  ', sketch_url: '' })).toBeNull();
     expect(recipePicture(null)).toBeNull();
   });
+
+  describe('the viewer\'s painting (painting / painting_over_photo)', () => {
+    it('shows the painting over the photo when the viewer chose that', () => {
+      expect(recipePicture({ image_url: 'p.jpg', cover_shows_dish: true, painting: 'v.png', painting_over_photo: true })).toEqual({ url: 'v.png', kind: 'sketch' });
+    });
+
+    it('shows the photo when the viewer chose the photo, whatever the cover check said', () => {
+      expect(recipePicture({ image_url: 'card.jpg', cover_shows_dish: false, painting: 'v.png', painting_over_photo: false })).toEqual({ url: 'card.jpg', kind: 'photo' });
+    });
+
+    it('an explicit photo choice with no photo still shows the painting', () => {
+      expect(recipePicture({ image_url: null, painting: 'v.png', painting_over_photo: false })).toEqual({ url: 'v.png', kind: 'sketch' });
+    });
+
+    it('a painting choice with no painting shows the photo', () => {
+      expect(recipePicture({ image_url: 'p.jpg', painting: null, painting_over_photo: true })).toEqual({ url: 'p.jpg', kind: 'photo' });
+    });
+
+    it('with no choice, today\'s rule runs with the viewer\'s painting in place of sketch_url', () => {
+      expect(recipePicture({ image_url: 'p.jpg', cover_shows_dish: true, painting: 'v.png', painting_over_photo: null })).toEqual({ url: 'p.jpg', kind: 'photo' });
+      expect(recipePicture({ image_url: 'card.jpg', cover_shows_dish: false, painting: 'v.png', painting_over_photo: null })).toEqual({ url: 'v.png', kind: 'sketch' });
+    });
+
+    it('a painting of null means none, not the stale drawing', () => {
+      expect(recipePicture({ image_url: null, sketch_url: 'old.png', painting: null })).toBeNull();
+      expect(recipePicture({ image_url: 'card.jpg', sketch_url: 'old.png', cover_shows_dish: false, painting: null })).toEqual({ url: 'card.jpg', kind: 'photo' });
+    });
+
+    it('a row without the painting key (an older read) falls back to sketch_url', () => {
+      expect(recipePicture({ image_url: 'card.jpg', sketch_url: 's.png', cover_shows_dish: false })).toEqual({ url: 's.png', kind: 'sketch' });
+    });
+  });
 });

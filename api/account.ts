@@ -1,4 +1,5 @@
 import { findShortcutLink } from '../shared/shortcutLink.js';
+import { PAINTING_FIELDS, RECIPE_SELECT, readWithPainting } from '../shared/paintingFields.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { timingSafeEqual } from 'node:crypto';
@@ -494,17 +495,23 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
   return { users, total };
 }
 
-async function getRecipesPage(supabase: SupabaseClient, page: number, pageSize: number, search: string | undefined, ownerId: string | undefined) {
-  let query = supabase
-    .from('recipes')
-    .select('id, title, description, image_url, sketch_url, cover_shows_dish, tags, created_at, user_id, is_favourite, servings, prep_time_mins, cook_time_mins', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range(page * pageSize, page * pageSize + pageSize - 1);
-  if (search) query = query.ilike('title', `%${search}%`);
-  if (ownerId) query = query.eq('user_id', ownerId);
+const RECIPE_ROW_COLUMNS = `id, title, description, image_url, sketch_url, cover_shows_dish, tags, created_at, user_id, is_favourite, servings, prep_time_mins, cook_time_mins, ${PAINTING_FIELDS}`;
 
-  const { data, count, error } = await query;
+async function getRecipesPage(supabase: SupabaseClient, page: number, pageSize: number, search: string | undefined, ownerId: string | undefined) {
+  const ask = (columns: string) => {
+    let query = supabase
+      .from('recipes')
+      .select(columns, { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(page * pageSize, page * pageSize + pageSize - 1);
+    if (search) query = query.ilike('title', `%${search}%`);
+    if (ownerId) query = query.eq('user_id', ownerId);
+    return query;
+  };
+  // With the service key the painting fields answer for each recipe's owner.
+  const { data: rows, count, error } = await readWithPainting(ask, RECIPE_ROW_COLUMNS);
   if (error) throw error;
+  const data = (rows ?? []) as unknown as { id: string; user_id: string | null; [key: string]: unknown }[];
 
   const emailMap = await emailMapFor(supabase, (data ?? []).map((r) => r.user_id));
   const recipes = (data ?? []).map((r) => ({ ...r, user_email: r.user_id ? (emailMap[r.user_id] ?? null) : null }));
@@ -703,11 +710,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await assertAdmin(auth);
 
       const supabase = getServerSupabase();
-      const { data: recipe, error } = await supabase
-        .from('recipes')
-        .select('*')
-        .eq('id', viewRecipeId)
-        .single();
+      // With the service key the painting fields answer for the owner.
+      const { data: recipe, error } = await readWithPainting(
+        (columns) => supabase.from('recipes').select(columns).eq('id', viewRecipeId).single(),
+        RECIPE_SELECT,
+      ) as { data: (Record<string, unknown> & { user_id?: string | null }) | null; error: unknown };
 
       if (error || !recipe) return res.status(404).json({ error: 'Recipe not found' });
 

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { PAGE_SIZE } from '@/lib/constants';
+import { RECIPE_SELECT, readWithPainting } from '../../shared/paintingFields';
 import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -192,6 +193,14 @@ export async function getAdoptedOriginalIds(): Promise<string[]> {
  * there yet and PostgREST refuses the whole write. The recipe is saved
  * without its unit rather than not at all.
  */
+/** A row from a source that cannot know the viewer (Realtime, the poll) without `painting` and `painting_over_photo`. */
+function withoutViewerFields(row: Partial<Recipe>): Partial<Recipe> {
+  const rest = { ...row };
+  delete rest.painting;
+  delete rest.painting_over_photo;
+  return rest;
+}
+
 function missingYieldUnitColumn(error: { code?: string; message?: string } | null): boolean {
   return !!error && (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('yield_unit');
 }
@@ -252,36 +261,39 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       currentOwnerFilter: ownerFilter,
     });
 
-    let query = supabase.from('recipes').select('*');
-
-    // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
-    if (ownerFilter) query = query.eq('user_id', ownerFilter);
-
     const adoptedIds = await getAdoptedOriginalIds();
-    if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
+    const build = (columns: string) => {
+      // `columns` is only ever RECIPE_SELECT or '*'; typed as '*' so rows stay loosely typed.
+      let query = supabase.from('recipes').select(columns as '*');
+      // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
+      if (ownerFilter) query = query.eq('user_id', ownerFilter);
 
-    query = applySearch(query, searchQuery);
+      if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
 
-    if (hasFilters(tagFilter)) {
-      query = applyTagFilter(query, tagFilter, get().newImportIds);
-    }
+      query = applySearch(query, searchQuery);
 
-    if (collectionId) {
-      const ids = memberships.filter((m) => m.collection_id === collectionId).map((m) => m.recipe_id);
-      query = query.in('id', ids);
-    }
+      if (hasFilters(tagFilter)) {
+        query = applyTagFilter(query, tagFilter, get().newImportIds);
+      }
 
-    // Apply sorting
-    switch (sortBy) {
-      case 'oldest': query = query.order('created_at', { ascending: true }); break;
-      case 'a-z': query = query.order('title', { ascending: true }); break;
-      case 'z-a': query = query.order('title', { ascending: false }); break;
-      case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
-      case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
-      default: query = query.order('created_at', { ascending: false }); break;
-    }
+      if (collectionId) {
+        const ids = memberships.filter((m) => m.collection_id === collectionId).map((m) => m.recipe_id);
+        query = query.in('id', ids);
+      }
 
-    const { data, error } = await query.range(0, PAGE_SIZE - 1);
+      // Apply sorting
+      switch (sortBy) {
+        case 'oldest': query = query.order('created_at', { ascending: true }); break;
+        case 'a-z': query = query.order('title', { ascending: true }); break;
+        case 'z-a': query = query.order('title', { ascending: false }); break;
+        case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
+        case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
+        default: query = query.order('created_at', { ascending: false }); break;
+      }
+      return query.range(0, PAGE_SIZE - 1);
+    };
+
+    const { data, error } = await readWithPainting(build, RECIPE_SELECT);
     // A newer search or filter was started while this one was on its way: its
     // answer is the one to show, whichever arrives last.
     if (get().fetchSeq !== seq) return true;
@@ -310,34 +322,37 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   loadMore: async () => {
     const { page, recipes, currentSearchQuery, currentTagFilter, currentCollectionId, currentMemberships, currentSortBy, currentOwnerFilter } = get();
     const nextPage = page + 1;
-    let query = supabase.from('recipes').select('*');
-
-    // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
-    if (currentOwnerFilter) query = query.eq("user_id", currentOwnerFilter);
-
     const adoptedIds = await getAdoptedOriginalIds();
-    if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
+    const build = (columns: string) => {
+      // `columns` is only ever RECIPE_SELECT or '*'; typed as '*' so rows stay loosely typed.
+      let query = supabase.from('recipes').select(columns as '*');
+      // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
+      if (currentOwnerFilter) query = query.eq("user_id", currentOwnerFilter);
 
-    query = applySearch(query, currentSearchQuery);
-    if (hasFilters(currentTagFilter)) {
-      query = applyTagFilter(query, currentTagFilter, get().newImportIds);
-    }
-    if (currentCollectionId) {
-      const ids = currentMemberships.filter((m) => m.collection_id === currentCollectionId).map((m) => m.recipe_id);
-      query = query.in('id', ids);
-    }
+      if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
 
-    // Apply sorting
-    switch (currentSortBy) {
-      case 'oldest': query = query.order('created_at', { ascending: true }); break;
-      case 'a-z': query = query.order('title', { ascending: true }); break;
-      case 'z-a': query = query.order('title', { ascending: false }); break;
-      case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
-      case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
-      default: query = query.order('created_at', { ascending: false }); break;
-    }
+      query = applySearch(query, currentSearchQuery);
+      if (hasFilters(currentTagFilter)) {
+        query = applyTagFilter(query, currentTagFilter, get().newImportIds);
+      }
+      if (currentCollectionId) {
+        const ids = currentMemberships.filter((m) => m.collection_id === currentCollectionId).map((m) => m.recipe_id);
+        query = query.in('id', ids);
+      }
 
-    const { data } = await query.range(nextPage * PAGE_SIZE, (nextPage + 1) * PAGE_SIZE - 1);
+      // Apply sorting
+      switch (currentSortBy) {
+        case 'oldest': query = query.order('created_at', { ascending: true }); break;
+        case 'a-z': query = query.order('title', { ascending: true }); break;
+        case 'z-a': query = query.order('title', { ascending: false }); break;
+        case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
+        case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
+        default: query = query.order('created_at', { ascending: false }); break;
+      }
+      return query.range(nextPage * PAGE_SIZE, (nextPage + 1) * PAGE_SIZE - 1);
+    };
+
+    const { data } = await readWithPainting(build, RECIPE_SELECT);
     if (data) {
       set({
         recipes: [...recipes, ...(data as Recipe[])],
@@ -362,7 +377,10 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       !!row && Array.isArray(row.tags) && row.tags.length > 0 && row.nutrition != null;
 
     /** Tears down both channels and clears the spinner. Safe to call twice. */
-    const finish = (row: Partial<Recipe> | null, timedOut: boolean) => {
+    const finish = (incoming: Partial<Recipe> | null, timedOut: boolean) => {
+      // A realtime row has no computed fields; never let one overwrite the
+      // viewer's painting (a stray key would).
+      const row = incoming ? withoutViewerFields(incoming) : null;
       if (!get().pollingIntervals.has(recipeId) && !get().realtimeChannels.has(recipeId)) return;
 
       const intervals = new Map(get().pollingIntervals);

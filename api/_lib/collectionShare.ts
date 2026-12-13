@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
 import { copyPictures } from './pictureCopies.js';
 import { recipePicture } from '../../shared/recipePicture.js';
+import { PAINTING_FIELDS, missingPaintingFields } from '../../shared/paintingFields.js';
 
 /**
  * Sending a whole collection (migration 0089): what goes into the share when
@@ -126,7 +127,14 @@ export async function prepareCollectionShare(
 
   const memberships = await membershipsOf(supabase, collectionId);
   const ids = memberships.map((m) => m.recipe_id);
-  const found = await readIn(supabase, 'recipes', 'id, image_url, sketch_url, cover_shows_dish', 'id', ids, senderId);
+  // With the service key the painting fields answer for the sender, whose recipes these are.
+  let found: Row[];
+  try {
+    found = await readIn(supabase, 'recipes', `id, image_url, sketch_url, cover_shows_dish, ${PAINTING_FIELDS}`, 'id', ids, senderId);
+  } catch (error) {
+    if (!missingPaintingFields(error as { message?: string })) throw error;
+    found = await readIn(supabase, 'recipes', 'id, image_url, sketch_url, cover_shows_dish', 'id', ids, senderId);
+  }
   if (found.length === 0) return { kind: 'empty' };
   if (found.length > MAX_COLLECTION_SHARE) return { kind: 'too-large', count: found.length };
 

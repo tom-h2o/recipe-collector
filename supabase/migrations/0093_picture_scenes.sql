@@ -575,7 +575,13 @@ as $$
     r.original_servings,
     r.created_at,
     coalesce(pv.v ->> 'url', r.sketch_url),
-    case when (pv.v ->> 'painting_over_photo')::boolean then false else r.cover_shows_dish end,
+    -- An explicit choice of the photo shows it, whatever the cover check said
+    -- (recipePicture() reads cover_shows_dish = true as "show the photo").
+    case (pv.v ->> 'painting_over_photo')::boolean
+      when true then false
+      when false then true
+      else r.cover_shows_dish
+    end,
     r.yield_unit
   from public.recipes r
   cross join lateral (select public.picture_view(r.id, r.user_id) as v) pv

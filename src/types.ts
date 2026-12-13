@@ -73,6 +73,10 @@ export interface Recipe {
   sketch_ingredients?: string[] | null;
   /** A drawing of the dish (migration 0085); shown when there is no photo of it. */
   sketch_url?: string | null;
+  /** The painting this viewer sees (a computed field; absent on an older read). */
+  painting?: string | null;
+  /** This viewer's choice of painting over photo, else the owner's; null: no choice. */
+  painting_over_photo?: boolean | null;
   /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
   cover_shows_dish?: boolean | null;
 }

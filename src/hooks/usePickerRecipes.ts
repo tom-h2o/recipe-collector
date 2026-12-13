@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getAdoptedOriginalIds } from '@/store/recipeStore';
+import { readWithPainting } from '../../shared/paintingFields';
 import { searchWords } from '@/lib/searchWords';
 import { PICKER_COLUMNS, PICKER_LIMIT, type PickerRecipe } from '@/lib/pickerRecipes';
 
@@ -37,10 +38,11 @@ export function usePickerRecipes(open: boolean, search: string) {
           for (const word of searchWords(search)) query = query.ilike('search_text', `%${word}%`);
           return query.order('title', { ascending: true }).limit(PICKER_LIMIT);
         };
-        let { data, error } = await ask(PICKER_COLUMNS);
+        // The minutes after a deploy before migration 0093 adds the painting fields.
+        let { data, error } = await readWithPainting(ask, PICKER_COLUMNS);
         // The minutes after a deploy before migration 0088 adds the unit.
         if (error && (error.code === '42703' || error.code === 'PGRST204') && (error.message ?? '').includes('yield_unit')) {
-          ({ data, error } = await ask(PICKER_COLUMNS.replace(', yield_unit', '')));
+          ({ data, error } = await readWithPainting(ask, PICKER_COLUMNS.replace(', yield_unit', '')));
         }
         if (cancelled) return;
         if (error) throw error;

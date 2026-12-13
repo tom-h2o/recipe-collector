@@ -10,7 +10,7 @@ create extension if not exists pgtap with schema extensions;
 create schema if not exists tests;
 
 begin;
-select plan(76);
+select plan(77);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 -- Anna owns the recipes; Ben is connected to her; Cleo is not.
@@ -523,6 +523,23 @@ select is(
   'without that choice the photo is shown as before'
 );
 reset role;
+
+-- An explicit choice of the photo wins over a cover the check marked as not
+-- the dish: the link must show the photo as the app does.
+update public.recipes set cover_shows_dish = false where id = 'f9300000-0000-0000-0000-0000000000a1';
+update public.recipe_picture_choices set painting_over_photo = false
+ where user_id = 'a9300000-0000-0000-0000-0000000000a1' and recipe_id = 'f9300000-0000-0000-0000-0000000000a1';
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+select is(
+  (select cover_shows_dish from public.get_shared_recipe('93939393-9393-9393-9393-939393939393')),
+  true,
+  'an explicit choice of the photo says the photo is the dish, whatever the cover check found'
+);
+reset role;
+update public.recipes set cover_shows_dish = true where id = 'f9300000-0000-0000-0000-0000000000a1';
+update public.recipe_picture_choices set painting_over_photo = null
+ where user_id = 'a9300000-0000-0000-0000-0000000000a1' and recipe_id = 'f9300000-0000-0000-0000-0000000000a1';
 
 -- ── A connection that ends ──────────────────────────────────────────────────
 select tests.as_user('a9300000-0000-0000-0000-0000000000a1');
