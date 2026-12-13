@@ -100,6 +100,8 @@ describe('writeSurprise', () => {
     expect(model).toBe('claude-opus-5-5');
     expect(prompt).toContain('from below; at dawn; in a lighthouse');
     expect(prompt).toContain('Sourdough');
+    expect(prompt).toContain('Do not name or imitate a named artist');
+    expect(prompt).toContain('No text, letters or numbers in the picture');
     expect(log).toMatchObject({ endpoint: 'surprise', userId: null });
     expect(options).toMatchObject({ thinking: true });
     expect(text).toBe('A tiny bread town under a stormy sky.');

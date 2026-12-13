@@ -9,7 +9,7 @@ import { AI_TASK_IDS } from '../../api/_lib/supabase';
  * AI_TASK_IDS), so a task it missed would silently keep following a setting
  * nobody can see any more.
  */
-describe('0086: every task has its own model', () => {
+describe('every task has its own model on row 1', () => {
   it('names exactly the tasks the app has', () => {
     const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/0086_every_task_its_model.sql'), 'utf8');
     const list = sql.match(/unnest\(array\[([^\]]+)\]\)/)?.[1] ?? '';
@@ -22,6 +22,9 @@ describe('0086: every task has its own model', () => {
         const build = text.match(/set task_models\s*=\s*jsonb_build_object\(([^)]*)\)/)?.[1] ?? '';
         return [...build.matchAll(/'([a-z-]+)'\s*,\s*'(?:claude|gemini)[^']*'/g)].map((m) => m[1]);
       });
+    const m93 = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/0093_picture_scenes.sql'), 'utf8');
+    expect(m93).toMatch(/'scene',\s*'claude-sonnet-5-5'/);
+    expect(m93).toMatch(/'surprise',\s*'claude-opus-5-5'/);
     expect([...new Set([...tasks, ...later])].sort()).toEqual([...AI_TASK_IDS].sort());
   });
 });

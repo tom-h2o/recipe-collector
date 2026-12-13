@@ -4,6 +4,7 @@ import { getSettings, modelFor, resolveApiKey, thinkingFor } from './supabase.js
 import { sceneResponseSchema, surpriseResponseSchema } from './responseSchemas.js';
 import { sceneResultSchema, surpriseResultSchema } from './schemas.js';
 import { scenePrompt, surprisePrompt } from './prompts.js';
+import { hash } from '../../shared/sketchPrompt.js';
 
 /**
  * Where and how a dish is seen: a viewpoint, a moment and a place, picked
@@ -45,21 +46,6 @@ export const DIRECTIONS = {
     'on a stone ledge in a courtyard',
   ],
 } as const;
-
-/** FNV-1a with a finaliser: the same text gives the same number everywhere. */
-function hash(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  h ^= h >>> 16;
-  return h >>> 0;
-}
 
 const COMBINATIONS = DIRECTIONS.viewpoint.length * DIRECTIONS.moment.length * DIRECTIONS.place.length;
 
