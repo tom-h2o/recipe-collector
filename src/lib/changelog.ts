@@ -32,6 +32,17 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-28',
+    date: '2026-12-13',
+    title: msg('Pictures in the style you like'),
+    items: [
+      msg('Choose how the painted pictures of dishes look to you, in Settings → General → Style of your pictures: Baroque, Impressionism, Post-Impressionism, Cubism, Pop Art, Modern or Surprise me.'),
+      msg('A recipe can show another style just for you: tap Pictures in every style among its photos and choose Use for this recipe. Back to my style undoes it. What you choose changes only what you see.'),
+      msg('New scene paints the dish anew, from another angle. The earlier scenes stay under Other scenes, and you can choose one again.'),
+      msg('Every picture is kept: a picture painted again keeps the one before it, and Show this one brings it back.'),
+    ],
+  },
+  {
     id: '2027-01-27',
     date: '2026-12-13',
     title: msg('Talk to an AI while you cook'),

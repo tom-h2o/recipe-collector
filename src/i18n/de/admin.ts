@@ -222,6 +222,15 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Pictures in the style you like': 'Bilder in deinem Stil',
+  'Choose how the painted pictures of dishes look to you, in Settings → General → Style of your pictures: Baroque, Impressionism, Post-Impressionism, Cubism, Pop Art, Modern or Surprise me.':
+    'Wähle unter Einstellungen → Allgemein → Stil deiner Bilder, wie die gemalten Bilder von Gerichten für dich aussehen: Barock, Impressionismus, Postimpressionismus, Kubismus, Pop Art, Moderne oder Überrasch mich.',
+  'A recipe can show another style just for you: tap Pictures in every style among its photos and choose Use for this recipe. Back to my style undoes it. What you choose changes only what you see.':
+    'Ein Rezept kann nur für dich einen anderen Stil zeigen: Tippe bei seinen Fotos auf „Bilder in jedem Stil“ und wähle „Für dieses Rezept nehmen“. „Zurück zu meinem Stil“ macht es rückgängig. Was du wählst, ändert nur, was du siehst.',
+  'New scene paints the dish anew, from another angle. The earlier scenes stay under Other scenes, and you can choose one again.':
+    '„Neue Szene“ malt das Gericht neu, aus einem anderen Blickwinkel. Die früheren Szenen bleiben unter „Andere Szenen“, und du kannst eine davon wieder wählen.',
+  'Every picture is kept: a picture painted again keeps the one before it, and Show this one brings it back.':
+    'Jedes Bild bleibt erhalten: Wird ein Bild neu gemalt, bleibt das vorige, und „Dieses zeigen“ holt es zurück.',
   'Cook mode cooks what you see': 'Der Kochmodus kocht, was du siehst',
   'Cook mode now uses the servings you chose in the recipe. It used to go back to the original amounts.':
     'Der Kochmodus übernimmt jetzt die Portionen, die du im Rezept eingestellt hast. Bisher sprang er auf die ursprünglichen Mengen zurück.',
