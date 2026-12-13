@@ -54,7 +54,7 @@ beforeEach(() => {
   h.canEdit.mockResolvedValue(true);
   h.model.mockResolvedValue('gemini-nano-banana-3');
   h.allowed.mockResolvedValue({ allowed: true, limit: 100 });
-  h.illustrate.mockResolvedValue({ outcome: 'painted', url: 'https://x/s.png' });
+  h.illustrate.mockResolvedValue({ outcome: 'painted', url: 'https://x/s.png', image_url: null });
 });
 
 describe('POST /api/account?action=draw', () => {
@@ -63,6 +63,12 @@ describe('POST /api/account?action=draw', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ sketch_url: 'https://x/s.png', image_url: null });
     expect(h.illustrate).toHaveBeenCalledWith(expect.anything(), RECIPE, { model: 'gemini-nano-banana-3' });
+  });
+
+  it('answers with the recipe\'s own cover, so writing it back never erases a cover that is not the dish', async () => {
+    h.illustrate.mockResolvedValueOnce({ outcome: 'painted', url: 'https://x/s.png', image_url: 'https://x/card.jpg' });
+    const res = await draw();
+    expect(res.body).toEqual({ sketch_url: 'https://x/s.png', image_url: 'https://x/card.jpg' });
   });
 
   it('refuses someone who is not signed in, or a recipe that is not theirs, before anything is spent', async () => {

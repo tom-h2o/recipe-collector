@@ -216,17 +216,13 @@ export async function firstScene(
   supabase: SupabaseClient,
   recipeId: string,
   options: { model?: string | null; client?: GoogleGenAI } = {},
-): Promise<{ outcome: FirstSceneOutcome; error?: string; url?: string }> {
+): Promise<{ outcome: FirstSceneOutcome; error?: string; url?: string; image_url?: string | null }> {
   let sceneId: string | null = null;
   try {
     const model = options.model === undefined ? await readSketchModel(supabase) : options.model;
     if (!model) return { outcome: 'off' };
 
-    let { data: recipe, error } = await supabase.from('recipes').select(FIRST_SCENE_COLUMNS).eq('id', recipeId).maybeSingle();
-    if (error && /sketch_ingredients/.test(error.message ?? '')) {
-      // The minutes after a deploy, before the migration job has run (0091).
-      ({ data: recipe, error } = await supabase.from('recipes').select(FIRST_SCENE_COLUMNS.replace(', sketch_ingredients', '')).eq('id', recipeId).maybeSingle());
-    }
+    const { data: recipe, error } = await supabase.from('recipes').select(FIRST_SCENE_COLUMNS).eq('id', recipeId).maybeSingle();
     if (error) throw error;
     if (!recipe) return { outcome: 'missing' };
     const row = recipe as unknown as RecipeRow;
@@ -287,7 +283,8 @@ export async function firstScene(
 
     // Until the app reads the viewer's picture everywhere, the recipe's own
     // column still names its first picture (and keeps the backfill's count right).
-    await supabase.from('recipes').update({ sketch_url: picture.url }).eq('id', recipeId).is('sketch_url', null);
+    const { error: bridgeError } = await supabase.from('recipes').update({ sketch_url: picture.url }).eq('id', recipeId).is('sketch_url', null);
+    if (bridgeError) console.warn('Could not set recipes.sketch_url:', bridgeError.message);
 
     try {
       await queueStyles(supabase, { scene, styles: PICTURE_STYLE_IDS.filter((s) => s !== style), model, userId: null, client: options.client });
@@ -295,7 +292,7 @@ export async function firstScene(
       // The picture is made; the other styles can be queued again later.
       captureException(err);
     }
-    return { outcome: 'painted', url: picture.url };
+    return { outcome: 'painted', url: picture.url, image_url: row.image_url };
   } catch (err) {
     captureException(err);
     // No scene without pictures stays behind.

@@ -23,7 +23,7 @@ interface RestyleAnswer { results: Result[]; remaining: number }
  * The style (migration 0092) is what every new picture is made in, for
  * everyone; pictures already made keep theirs until they are drawn again.
  * **Paint again in this style** does that for the recipes whose shown picture
- * is a drawing in another style (restyleCandidates in api/_lib/sketch.ts):
+ * is a drawing in another style (a scene's other styles, painted from Task 6 on):
  * each gets one in the chosen style as its picture, and the old one stays
  * among its photos.
  */
@@ -128,9 +128,10 @@ export function SketchBackfill() {
         if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
         const answer = body as Answer;
         const failed = answer.results.filter((r) => r.outcome === 'failed');
-        skip.push(...failed.map((r) => r.id));
+        // A recipe that already has a scene is not asked again either.
+        skip.push(...answer.results.filter((r) => r.outcome === 'failed' || r.outcome === 'has-scene').map((r) => r.id));
         setFailures((list) => [...list, ...failed]);
-        setMadeNow((n) => n + answer.results.filter((r) => r.outcome === 'drawn').length);
+        setMadeNow((n) => n + answer.results.filter((r) => r.outcome === 'painted').length);
         setDrawn(answer.drawn);
         setRemaining(answer.remaining);
         if (answer.remaining === 0 || answer.results.length === 0 || skip.length >= 200 || stop.current) break;

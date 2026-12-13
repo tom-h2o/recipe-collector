@@ -863,7 +863,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (result.outcome !== 'painted') {
         return res.status(502).json({ error: 'The picture could not be created. The recipe stays as it was.' });
       }
-      return res.status(200).json({ sketch_url: result.url, image_url: null });
+      return res.status(200).json({ sketch_url: result.url, image_url: result.image_url ?? null });
     }
 
     // ── POST /api/account?action=delete-recipe — a person: delete a recipe ────
