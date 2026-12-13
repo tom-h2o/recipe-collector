@@ -311,6 +311,10 @@ const recipe: Record<string, string> = {
   'Each question counts as one AI call. The conversation is not saved.':
     'Jede Frage zählt als ein KI-Aufruf. Das Gespräch wird nicht gespeichert.',
   'New conversation': 'Neues Gespräch',
+
+  // Copy for an AI chat (recipeForChat.ts)
+  "I'm cooking this recipe right now and my hands are full. Please keep your answers short and easy to follow when read aloud, without tables. If it matters, ask me which step I'm at. Here is the recipe:":
+    'Ich koche gerade dieses Rezept und habe die Hände voll. Antworte bitte kurz und so, dass man es gut vorlesen kann, ohne Tabellen. Wenn es darauf ankommt, frag mich, bei welchem Schritt ich bin. Hier ist das Rezept:',
 };
 
 export default recipe;
