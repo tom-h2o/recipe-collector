@@ -315,7 +315,7 @@ const recipe: Record<string, string> = {
   // Copy for an AI chat (recipeForChat.ts, RecipeDetail's ⋯ menu)
   'Copy for an AI chat': 'Für KI-Chat kopieren',
   'Copied. Paste it into your AI chat.': 'Kopiert. Füge es in deinen KI-Chat ein.',
-  'Could not copy. Your browser did not allow it.': 'Kopieren ging nicht. Dein Browser hat es nicht erlaubt.',
+  'Could not copy. Your browser did not allow it.': 'Das Rezept konnte nicht kopiert werden. Dein Browser hat es nicht erlaubt.',
   "I'm cooking this recipe right now and my hands are full. Please keep your answers short and easy to follow when read aloud, without tables. If it matters, ask me which step I'm at. Here is the recipe:":
     'Ich koche gerade dieses Rezept und habe die Hände voll. Antworte bitte kurz und so, dass man es gut vorlesen kann, ohne Tabellen. Wenn es darauf ankommt, frag mich, bei welchem Schritt ich bin. Hier ist das Rezept:',
 };

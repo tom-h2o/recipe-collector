@@ -108,3 +108,23 @@ test('copies the translation that is shown, and no description it does not show'
   expect(text).toContain('1. Teig vorbereiten.');
   expect(text).not.toContain('Simple and authentic Neapolitan pizza');
 });
+
+test('copies temperatures in the unit chosen in Settings', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await installMockBackend(page);
+  await page.route('**/rest/v1/settings*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(route.request().url().includes('id=eq.1') ? { gemini_model: 'claude-sonnet-5-5', task_models: {} } : { temperature_unit: 'F' }),
+  }));
+  const pizza = { ...MOCK_RECIPES[0], instructions: 'Prepare dough.\nBake at 200 °C for 12 minutes.' };
+  await page.route('**/rest/v1/recipes?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([pizza]) }));
+  await page.goto('/');
+  await page.getByText('Classic Margherita Pizza').click();
+  await expect(page.getByRole('dialog').getByText('Bake at 392°F for 12 minutes.')).toBeVisible();
+
+  await copyForChat(page);
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('2. Bake at 392°F for 12 minutes.');
+  expect(text).not.toContain('°C');
+});

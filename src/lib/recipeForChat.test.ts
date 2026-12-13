@@ -108,6 +108,19 @@ describe('recipeForChat', () => {
     expect(text.endsWith('\n')).toBe(false);
   });
 
+  it('skips an ingredient row with nothing in it', () => {
+    const text = recipeForChat({
+      ...pizza,
+      ingredients: [
+        { amount: '', name: '', details: '' },
+        { amount: '1', name: 'egg', details: '' },
+      ],
+    });
+    expect(lines(text)).not.toContain('- ');
+    expect(lines(text)).not.toContain('-');
+    expect(lines(text)).toContain('- 1 egg');
+  });
+
   it('has no Markdown', () => {
     const text = recipeForChat(pizza);
     expect(text).not.toContain('|');

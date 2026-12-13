@@ -34,10 +34,11 @@ const NOTE = msg(
 /** The step prefix `StepList` and cook mode take off ("Step 2:"). */
 const STEP_PREFIX = /^step\s*\d+[.:)]\s*/i;
 
-function ingredientLine(ing: Ingredient): string {
+/** "- 450g flour, type 00", or null for a row with nothing in it. */
+function ingredientLine(ing: Ingredient): string | null {
   const head = [ing.amount?.trim(), ing.name?.trim()].filter(Boolean).join(' ');
-  const details = ing.details?.trim();
-  return `- ${details ? `${head}, ${details}` : head}`;
+  const text = [head, ing.details?.trim()].filter(Boolean).join(', ');
+  return text ? `- ${text}` : null;
 }
 
 /**
@@ -72,7 +73,10 @@ export function recipeForChat(recipe: ChatRecipe): string {
         if (i > 0) lines.push('');
         lines.push(heading);
       }
-      for (const { ingredient } of section.items) lines.push(ingredientLine(ingredient));
+      for (const { ingredient } of section.items) {
+        const line = ingredientLine(ingredient);
+        if (line) lines.push(line);
+      }
     });
     blocks.push(lines);
   }

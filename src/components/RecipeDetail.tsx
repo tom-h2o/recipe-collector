@@ -587,23 +587,24 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   async function handleCopyForChat() {
     if (!recipe) return;
     setShowMoreOptions(false);
-    const text = recipeForChat({
-      title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
-      // As the screen shows it: a translation without one shows none.
-      description: translation ? translation.description : recipe.description,
-      servings: recipe.servings ? scaledServings : null,
-      yieldUnit: recipe.yield_unit,
-      prepMins: recipe.prep_time_mins,
-      cookMins: recipe.cook_time_mins,
-      tags: recipe.tags,
-      ingredients: displayIngredients,
-      instructions: displayInstructions,
-      notes: notesValue,
-      sourceName: recipe.source_name,
-      sourceUrl: recipe.source_url,
-    });
     try {
+      const text = recipeForChat({
+        title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
+        // As the screen shows it: a translation without one shows none.
+        description: translation ? translation.description : recipe.description,
+        servings: recipe.servings ? scaledServings : null,
+        yieldUnit: recipe.yield_unit,
+        prepMins: recipe.prep_time_mins,
+        cookMins: recipe.cook_time_mins,
+        tags: recipe.tags,
+        ingredients: displayIngredients,
+        instructions: displayInstructions,
+        notes: notesValue,
+        sourceName: recipe.source_name,
+        sourceUrl: recipe.source_url,
+      });
       // Missing over plain http, refused when the browser does not allow it.
+      // Nothing is awaited before it, so Safari still counts the tap.
       await navigator.clipboard.writeText(text);
       toast.success(t('Copied. Paste it into your AI chat.'));
     } catch {
