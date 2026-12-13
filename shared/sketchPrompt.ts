@@ -41,7 +41,8 @@ export interface PictureStyle {
 }
 
 const NO_TEXT = 'No text, no letters, no numbers, no labels or printing on packaging, no people, no hands.';
-const LAST = 'No other objects. Landscape, 4:3.';
+// Not "No other objects": it follows the scene and what lies beside the dish, which it must not take away.
+const LAST = 'Nothing else in the picture beyond what is described. Landscape, 4:3.';
 
 const BAROQUE: PictureStyle = {
   id: 'baroque',

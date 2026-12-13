@@ -48,6 +48,9 @@ describe('picturePrompt', () => {
     expect(p).toContain('The scene: From directly above.');
     expect(p).toContain('The dish: A loaf.');
     expect(p).toContain('a banana');
+    // What lies beside the dish is described before the ending, which must not forbid it.
+    expect(p).not.toMatch(/no other objects/i);
+    expect(p).toContain('Nothing else in the picture beyond what is described.');
   });
 
   it.each(PICTURE_STYLES.flatMap((s) => (s.variants ?? []).map((v) => [s.id, v.id] as const)))('%s / %s keeps the no-text rule', (style, variant) => {
@@ -61,13 +64,13 @@ describe('picturePrompt', () => {
     expect(parts[0]).toMatch(/^An oil painting in the manner of Willem Claesz\. Heda/);
     expect(parts[1]).toBe('The scene: A low table.');
     expect(parts[2]).toBe('The dish: A loaf.');
-    expect(parts[3]).toBe('Beside the dish, smaller and painted the same way, as in a still life: a banana and two walnuts. Laid loosely next to the dish, not on it. No other objects. Landscape, 4:3.');
+    expect(parts[3]).toBe('Beside the dish, smaller and painted the same way, as in a still life: a banana and two walnuts. Laid loosely next to the dish, not on it. Nothing else in the picture beyond what is described. Landscape, 4:3.');
     expect(parts).toHaveLength(4);
   });
 
   it('leaves the beside sentence out without ingredients', () => {
     const parts = picturePrompt({ style: 'cubism', scene: 'S.', dishLook: 'D.', ingredients: [] }).split('\n\n');
-    expect(parts.at(-1)).toBe('No other objects. Landscape, 4:3.');
+    expect(parts.at(-1)).toBe('Nothing else in the picture beyond what is described. Landscape, 4:3.');
   });
 
   it('keeps the viewpoint and moment only for a variant with a flat ground', () => {
