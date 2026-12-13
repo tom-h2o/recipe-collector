@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
 import { cookButtonLabel } from '@/lib/cookLabel';
-import { PenLine, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion, ChevronRight } from 'lucide-react';
+import { PenLine, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion, ChevronRight, ClipboardCopy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
@@ -34,6 +34,7 @@ import { firstAskQuestion } from '@/lib/askStarters';
 import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { recipePicture } from '../../shared/recipePicture';
+import { recipeForChat } from '@/lib/recipeForChat';
 
 interface Props {
   recipe: Recipe | null;
@@ -577,6 +578,40 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     }
   }
 
+  /**
+   * ⋯ → Copy for an AI chat: the recipe as shown (scaled, translated, °C or
+   * °F) as plain text, to paste into Claude or another assistant and talk
+   * about while cooking. Reads only, so a connected account's recipe has it
+   * too; nothing goes to the server.
+   */
+  async function handleCopyForChat() {
+    if (!recipe) return;
+    setShowMoreOptions(false);
+    try {
+      const text = recipeForChat({
+        title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
+        // As the screen shows it: a translation without one shows none.
+        description: translation ? translation.description : recipe.description,
+        servings: recipe.servings ? scaledServings : null,
+        yieldUnit: recipe.yield_unit,
+        prepMins: recipe.prep_time_mins,
+        cookMins: recipe.cook_time_mins,
+        tags: recipe.tags,
+        ingredients: displayIngredients,
+        instructions: displayInstructions,
+        notes: notesValue,
+        sourceName: recipe.source_name,
+        sourceUrl: recipe.source_url,
+      });
+      // Missing over plain http, refused when the browser does not allow it.
+      // Nothing is awaited before it, so Safari still counts the tap.
+      await navigator.clipboard.writeText(text);
+      toast.success(t('Copied. Paste it into your AI chat.'));
+    } catch {
+      toast.error(t('Could not copy. Your browser did not allow it.'));
+    }
+  }
+
   function handleClose() {
     if (recipe && notesValue !== (recipe.notes || '')) {
       onUpdateRecipe(recipe.id, { notes: notesValue });
@@ -741,6 +776,9 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
 
                       <button onClick={() => { window.print(); setShowMoreOptions(false); }} className={MENU_ITEM}>
                         <Printer className="w-3.5 h-3.5 shrink-0" /> {t('Print or save as PDF')}
+                      </button>
+                      <button onClick={handleCopyForChat} className={MENU_ITEM}>
+                        <ClipboardCopy className="w-3.5 h-3.5 shrink-0" /> {t('Copy for an AI chat')}
                       </button>
 
                       {!isLinked && (

@@ -229,6 +229,9 @@ const admin: Record<string, string> = {
     'Temperaturen stehen im Kochmodus in deiner Einheit (°C oder °F), und ein übersetztes Rezept behält seinen übersetzten Titel.',
   'Scaling handles amounts like ½ TL, 1 1/2 EL and 1,5 kg correctly: before, doubling 1/2 gave 2/4 and doubling 1,5 kg gave 2,10 kg.':
     'Das Umrechnen klappt jetzt auch bei Mengen wie ½ TL, 1 1/2 EL und 1,5 kg: Bisher wurde aus doppelt 1/2 „2/4“ und aus doppelt 1,5 kg „2,10 kg“.',
+  'Talk to an AI while you cook': 'Beim Kochen mit einer KI reden',
+  '⋯ → Copy for an AI chat copies the recipe as you see it, scaled and translated. Paste it into a chat with Claude or another assistant and ask while you cook.':
+    '⋯ → Für KI-Chat kopieren kopiert das Rezept so, wie du es siehst, umgerechnet und übersetzt. Füge es in einen Chat mit Claude oder einer anderen KI ein und frag beim Kochen nach.',
   'Earlier pictures are kept': 'Frühere Bilder bleiben',
   '⋯ → New picture keeps the picture made before among the photos. Tap it there to make it the cover again.':
     '⋯ → Neues Bild behält das bisherige Bild bei den Fotos. Dort kannst du es wieder zum Titelbild machen.',
