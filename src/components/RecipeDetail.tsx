@@ -24,7 +24,7 @@ import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { RecipePrintSheet } from '@/components/RecipePrintSheet';
 import { useRecipeImages } from '@/hooks/useRecipeImages';
 import { useDrawingOn } from '@/hooks/useDrawingOn';
-import { usePictureView } from '@/hooks/usePictureView';
+import { pictureViewOpen, usePictureView } from '@/hooks/usePictureView';
 import { PictureCollageTile } from '@/components/pictures/PictureCollageTile';
 import { PictureOverview } from '@/components/pictures/PictureOverview';
 import { StyleLabel } from '@/components/pictures/StyleLabel';
@@ -320,6 +320,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const view = pictures.view;
   const shownPicture = recipePicture(recipeAsSeen(recipe, view));
   const seenScene = pictures.scenes.find((s) => s.id === view?.scene_id) ?? null;
+  // The gallery's way into the overview whenever the recipe has a scene, seen
+  // or not: an owner does not see a scene a connected account painted until
+  // they choose it there. The newest one with a picture stands in.
+  const collageScene = seenScene ?? pictures.scenes.find((s) => s.pictures.length > 0) ?? pictures.scenes[0] ?? null;
   // Said on the picture only while it is the painting, in the style chosen for this recipe.
   const styleHere = shownPicture?.kind === 'sketch' && view?.recipe_style && view.style === view.recipe_style
     && view.recipe_style !== view.own_style ? view.recipe_style : null;
@@ -501,7 +505,9 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     });
     const ok = await pictures.newScene();
     if (mountedRef.current) return;
-    // Closed in the meantime: the one case worth a notification.
+    // Closed in the meantime: the one case worth a notification. Opened
+    // again since, the collage says it; a failure is said either way.
+    if (ok && pictureViewOpen(made.id)) return;
     if (ok) {
       toast.success(t('The picture for “{title}” is ready.', { title: made.title }), {
         action: onShowRecipe ? { label: t('Show'), onClick: () => onShowRecipe(made.id) } : undefined,
@@ -789,7 +795,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       {/* The first picture of the dish, for anyone who sees the
                           recipe, a connected account too: everything after it
                           (a new scene, another style) is in the overview. */}
-                      {drawingOn && view && !view.scene_id && (
+                      {drawingOn && view && pictures.scenes.length === 0 && (
                         <button
                           onClick={() => { setShowMoreOptions(false); void handleCreatePicture(); }}
                           disabled={pictures.busy !== null}
@@ -1156,7 +1162,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
             {/* Photos. A connected account's recipe shows its photos, if
                 it has any, without the controls: the owner's to change. The
                 pictures of the dish end the grid as one collage. */}
-            {(!isLinked || images.length > 0 || seenScene || painting || (createdFromMenu && pictures.error)) && (
+            {(!isLinked || images.length > 0 || collageScene || painting || (createdFromMenu && pictures.error)) && (
               <div id="recipe-gallery" className="pt-6">
                 <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
                 <RecipeGallery
@@ -1165,8 +1171,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                   busy={galleryBusy}
                   drawing={painting}
                   readOnly={isLinked}
-                  collage={seenScene && (
-                    <PictureCollageTile scene={seenScene} shown={view?.shown} first={view?.style} onOpen={openOverview} />
+                  collage={collageScene && (
+                    <PictureCollageTile
+                      scene={collageScene}
+                      shown={collageScene === seenScene ? view?.shown : null}
+                      first={collageScene === seenScene ? view?.style : view?.wanted_style}
+                      onOpen={openOverview}
+                    />
                   )}
                   onAdd={addImages}
                   onDelete={handleDeleteImage}

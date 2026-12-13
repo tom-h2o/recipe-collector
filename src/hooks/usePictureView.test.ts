@@ -109,6 +109,28 @@ describe('usePictureView', () => {
     expect(recipesWritten).not.toHaveBeenCalled();
   });
 
+  it('keeps the action under way for a recipe opened again while it paints', async () => {
+    const first = await loaded();
+    let finish!: (value: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    let painting!: Promise<boolean>;
+    act(() => { painting = first.result.current.newScene(); });
+    await waitFor(() => expect(first.result.current.busy).toBe('new-scene'));
+    first.unmount();
+
+    // A new instance (the recipe closed and opened again, or drawn anew after an edit).
+    const again = await loaded();
+    expect(again.result.current.busy).toBe('new-scene');
+    await act(async () => { await expect(again.result.current.newScene()).resolves.toBe(false); });
+    rpc.mockClear();
+    finish(answer({ view: VIEW }));
+    await act(async () => { await expect(painting).resolves.toBe(true); });
+    await waitFor(() => expect(again.result.current.busy).toBeNull());
+    expect(actions()).toEqual(['new-scene']);
+    // The new instance reads what the action made.
+    expect(rpc).toHaveBeenCalled();
+  });
+
   it('writes a choice to the person\'s own row and asks it back, with no AI call', async () => {
     const { result } = await loaded();
     await act(async () => { await expect(result.current.useStyleHere('baroque')).resolves.toBe(true); });

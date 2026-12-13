@@ -227,6 +227,73 @@ test("a connected account's recipe without a scene offers Create a picture", asy
   expect(pictures.requests.map((r) => r.action)).toEqual(['new-scene']);
 });
 
+test("the owner whose only scene a connected account painted is led to it, and offered no first picture", async ({ page }) => {
+  // picture_view never makes someone else's scene the owner's default: Anna
+  // sees none until she chooses it, and must not be asked to paint again.
+  const { recipe, pictures } = await openPizza(page, { scenes: [CHARLOTTES], pictures: PICTURES.filter((p) => p.scene_id === 'scene-0'), waiting: [] });
+  await expect(recipe.locator('[data-hero="placeholder"]')).toBeVisible();
+  await expect(collage(page)).toContainText('On a picnic blanket in the sun');
+
+  await recipe.getByTitle('More options').click();
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('button', { name: 'Regenerate tags' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /picture/ })).toHaveCount(0);
+  await recipe.getByTitle('More options').click();
+  await expect(menu).toHaveCount(0);
+
+  const sheet = await openOverview(page);
+  await expect(sheet.getByText(/^Scene:/)).toHaveCount(0);
+  const picnic = sheet.getByRole('region', { name: 'Other scenes' }).getByRole('button', { name: /On a picnic blanket in the sun/ });
+  await expect(picnic).toContainText('by Charlotte');
+  await picnic.click();
+  await expect(sheet.getByText('Scene: On a picnic blanket in the sun')).toBeVisible();
+  expect(pictures.requests.map((r) => r.action)).toEqual(['use-scene']);
+});
+
+test('the style marked is the one wanted: still being painted, it says so, and the picture shown fills the gap', async ({ page }) => {
+  // Cubism is this person's style and still in the batch; the scene has a
+  // Post-Impressionist picture, which the recipe shows meanwhile.
+  const { recipe } = await openPizza(page, { ownStyle: 'cubism' });
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+  await expect(recipe.locator('[data-hero="placeholder"]')).toHaveCount(0);
+  // Nothing was chosen for this recipe, so nothing says "this recipe only".
+  await expect(recipe.getByRole('button', { name: /this recipe only/ })).toHaveCount(0);
+
+  await openOverview(page);
+  const cubism = styles(page).getByRole('button', { name: /Cubism/ });
+  await expect(cubism).toHaveAttribute('aria-current', 'true');
+  await expect(cubism).toContainText('Being painted…');
+  await expect(styles(page).getByRole('button', { name: /Post-Impressionism/ })).not.toHaveAttribute('aria-current', 'true');
+});
+
+test('closed and opened again while the first picture is painted, it still shows it coming and paints once', async ({ page }) => {
+  const { pictures, recipe } = await openPizza(page, { scenes: [], pictures: [], waiting: [] });
+  pictures.hold();
+  await recipe.getByTitle('More options').click();
+  await page.getByRole('menu').getByRole('button', { name: 'Create a picture' }).click();
+  await expect(recipe.getByRole('status').filter({ hasText: 'Creating the picture…' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Opened again: a new instance of the recipe, the request still under way.
+  await page.getByText('Classic Margherita Pizza').first().click();
+  await expect(recipe.getByText('Prepare dough.', { exact: false })).toBeVisible();
+  await expect(recipe.getByRole('status').filter({ hasText: 'Creating the picture…' })).toBeVisible();
+  await recipe.getByTitle('More options').click();
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('button', { name: 'Creating the picture…' })).toBeDisabled();
+  await expect(menu.getByRole('button', { name: 'Create a picture' })).toHaveCount(0);
+  // A tap on it does nothing.
+  await menu.getByRole('button', { name: 'Creating the picture…' }).dispatchEvent('click');
+
+  pictures.release();
+  await expect(collage(page)).toContainText('A new scene');
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-new-1.svg');
+  expect(pictures.requests.filter((r) => r.action === 'new-scene')).toHaveLength(1);
+  // The recipe is open again and shows it: nothing to announce.
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
 test("a picture refused on a connected account's recipe without photos is still said", async ({ page }) => {
   const { recipe } = await openPizza(page, {
     owner: 'someone-else', scenes: [], pictures: [], waiting: [],

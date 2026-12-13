@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { msg, t, translateMessage } from '@/i18n';
@@ -15,7 +15,10 @@ import type { PictureStyleId } from '../../shared/sketchPrompt';
  * is a write to the person's own choice rows and never an AI call. Painting
  * (New scene, Repaint) and choosing a scene or deleting go through
  * /api/account. While one of them runs every other is a no-op, so a second
- * tap cannot paint twice. After each, the recipe in the list is given the
+ * tap cannot paint twice. That is kept per recipe outside the component
+ * (`underWay`): the recipe closed and opened again while it paints, or drawn
+ * anew after an edit, still shows the picture coming and offers nothing that
+ * would paint a second time. After each, the recipe in the list is given the
  * painting the person now sees, locally: `painting` is computed per reader,
  * there is nothing to write.
  */
@@ -81,6 +84,37 @@ async function post(action: string, body: Record<string, unknown>): Promise<Pict
   return asView(data.view);
 }
 
+/**
+ * Actions under way, by recipe id ('choice' for a write of the person's own
+ * row, which shows no progress), and how many have ended, which tells every
+ * open view of the recipe to read again. Module state on purpose: a
+ * component's ref ends with the component, and the request does not.
+ */
+type UnderWay = Exclude<PictureBusy, null> | 'choice';
+const underWay = new Map<string, UnderWay>();
+const ended = new Map<string, number>();
+const watchers = new Set<() => void>();
+const openViews = new Map<string, number>();
+
+function mark(recipeId: string, kind: UnderWay | null) {
+  if (kind) underWay.set(recipeId, kind);
+  else {
+    underWay.delete(recipeId);
+    ended.set(recipeId, (ended.get(recipeId) ?? 0) + 1);
+  }
+  watchers.forEach((watcher) => watcher());
+}
+
+function watch(watcher: () => void) {
+  watchers.add(watcher);
+  return () => { watchers.delete(watcher); };
+}
+
+/** Whether the recipe's pictures are on screen, in any instance (a notification about them would repeat it). */
+export function pictureViewOpen(recipeId: string): boolean {
+  return (openViews.get(recipeId) ?? 0) > 0;
+}
+
 interface Loaded {
   recipeId: string;
   view: PictureView | null;
@@ -94,11 +128,12 @@ const NO_SCENES: SceneWithPictures[] = [];
 export function usePictureView(recipeId: string, enabled: boolean): PictureViewState {
   // Kept with the recipe it belongs to, so another recipe never shows this one's pictures.
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [busy, setBusy] = useState<PictureBusy>(null);
+  const running = useSyncExternalStore(watch, () => underWay.get(recipeId) ?? null);
+  const endedCount = useSyncExternalStore(watch, () => ended.get(recipeId) ?? 0);
+  const busy: PictureBusy = running === 'choice' ? null : running;
   const [failure, setFailure] = useState<{ recipeId: string; message: string } | null>(null);
   const mergeRecipe = useRecipeStore((s) => s.mergeRecipe);
 
-  const running = useRef(false);
   const mounted = useRef(true);
   const waitingRef = useRef(NOTHING);
   const loadSeq = useRef(0);
@@ -108,6 +143,16 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (!enabled || !recipeId) return;
+    openViews.set(recipeId, (openViews.get(recipeId) ?? 0) + 1);
+    return () => {
+      const left = (openViews.get(recipeId) ?? 1) - 1;
+      if (left > 0) openViews.set(recipeId, left);
+      else openViews.delete(recipeId);
+    };
+  }, [recipeId, enabled]);
 
   /**
    * The view shown follows an action at once, and the recipe in the list with
@@ -150,14 +195,15 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
     return run;
   }, [recipeId]);
 
+  // Read on opening, and again whenever an action on this recipe ends, here
+  // or in an instance closed since (its answer is the new scene).
   useEffect(() => {
-    waitingRef.current = NOTHING;
     if (!enabled || !recipeId) {
       loadSeq.current += 1;
       return;
     }
     void load();
-  }, [recipeId, enabled, load]);
+  }, [recipeId, enabled, load, endedCount]);
 
   const refresh = useCallback(async () => {
     if (!enabled || !recipeId) return;
@@ -172,10 +218,9 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
 
   /** Runs one action unless another is running; says what went wrong in `error`. */
   const act = useCallback(async (kind: PictureBusy, work: () => Promise<PictureView | null | void>): Promise<boolean> => {
-    if (running.current || !enabled || !recipeId) return false;
-    running.current = true;
+    if (underWay.has(recipeId) || !enabled || !recipeId) return false;
+    mark(recipeId, kind ?? 'choice');
     setFailure(null);
-    setBusy(kind);
     try {
       const next = await work();
       follow(next ?? null);
@@ -187,8 +232,7 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
       if (mounted.current) setFailure({ recipeId, message: err instanceof PictureError ? err.message : t(NOT_SAVED) });
       return false;
     } finally {
-      running.current = false;
-      if (mounted.current) setBusy(null);
+      mark(recipeId, null);
     }
   }, [enabled, recipeId, follow, load]);
 

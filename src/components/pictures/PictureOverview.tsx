@@ -93,9 +93,12 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
     <Sheet open={open} onClose={close} nested title={t('{title} in every style', { title })} className="sm:max-w-lg">
       <div className="space-y-5">
         {!scene ? (
-          <p className="text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-            {busy === 'new-scene' ? t('Creating the picture…') : t('Not painted yet')}
-          </p>
+          // A scene someone else painted is listed under Other scenes, to choose.
+          scenes.length === 0 && (
+            <p className="text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
+              {busy === 'new-scene' ? t('Creating the picture…') : t('Not painted yet')}
+            </p>
+          )
         ) : (
           <>
             {/* The picture of the style picked, large. */}
@@ -137,19 +140,21 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
               />
             )}
 
-            {/* The seven styles. */}
+            {/* The seven styles. Marked: the style this person wants here
+                (this recipe's, else their own), even while it is still
+                being painted and another picture fills the gap. */}
             <div role="group" aria-label={t('Styles')} className="grid grid-cols-3 gap-2">
               {gridStyles.map((style) => {
                 const own = ofStyle(style);
                 const thumb = own.find((p) => p.id === shownOf(style)) ?? own[0];
-                const seen = style === view?.style;
+                const wanted = style === view?.wanted_style;
                 return (
                   <button
                     key={style}
                     type="button"
                     onClick={() => pick(style)}
                     aria-pressed={style === selected}
-                    aria-current={seen ? 'true' : undefined}
+                    aria-current={wanted ? 'true' : undefined}
                     className={cn(
                       'min-w-0 rounded-xl p-1 text-left ring-2 ring-inset transition-colors',
                       style === selected ? 'ring-sk-primary dark:ring-primary bg-sk-primary-fixed/40 dark:bg-primary/15' : 'ring-transparent hover:bg-sk-surface-low dark:hover:bg-muted',
@@ -163,7 +168,7 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
                           {isWaiting(style) ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                         </span>
                       )}
-                      {seen && (
+                      {wanted && (
                         <span className="absolute top-1 left-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-sk-primary text-white dark:bg-primary dark:text-primary-foreground">
                           <Check className="w-3 h-3" aria-hidden="true" />
                         </span>
