@@ -167,6 +167,18 @@ export const AI_TASKS: AiTaskInfo[] = [
     description: msg('Merging the meal plan into one list and grouping it by aisle. Repetitive and well within a cheap model.'),
     recommended: 'claude-haiku-5-5',
   },
+  {
+    task: 'scene',
+    label: msg('Picture scenes'),
+    description: msg('Writing where and how a dish is seen in a new picture: the viewpoint, the moment, the place. Short writing from a given direction, so it runs on Sonnet.'),
+    recommended: 'claude-sonnet-5-5',
+  },
+  {
+    task: 'surprise',
+    label: msg('Surprise me pictures'),
+    description: msg('Inventing a free, imaginative picture of a dish for the Surprise me style. The one task that needs imagination, so it runs on Opus.'),
+    recommended: 'claude-opus-5-5',
+  },
 ];
 
 /** The recommended assignment as a plain map, used by the "use recommended" button. */

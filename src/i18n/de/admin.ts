@@ -744,6 +744,10 @@ const admin: Record<string, string> = {
   'Making the list from the meals ticked on the shopping page, with the pantry.': 'Die Liste aus den auf der Einkaufsseite angehakten Gerichten, mit dem Vorrat.',
   'The ingredients a person typed and up to 30 of their recipes.': 'Die eingegebenen Zutaten und bis zu 30 der eigenen Rezepte.',
   'Drawing of a dish': 'Zeichnung eines Gerichts',
+  'Scene of a picture': 'Szene eines Bildes',
+  'Before a new scene is painted: where and how the dish is seen, with a title, from a direction picked per recipe.': 'Bevor eine neue Szene gemalt wird: wo und wie das Gericht zu sehen ist, mit Titel, nach einer Richtung, die pro Rezept gewählt wird.',
+  'Surprise me picture': 'Überrasch-mich-Bild',
+  'Before a Surprise me picture is painted: a free picture text for the dish. The fixed ending about text and format is added afterwards.': 'Bevor ein Überrasch-mich-Bild gemalt wird: ein freier Bildtext für das Gericht. Der feste Schluss zu Text und Format wird danach angehängt.',
   'What a recipe makes': 'Was ein Rezept ergibt',
   'Only for Admin → System → Check what recipes make: recipes saved before the unit existed.':
     'Nur für Admin → System → Prüfen, was Rezepte ergeben: Rezepte, die gespeichert wurden, bevor es die Einheit gab.',

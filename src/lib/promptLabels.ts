@@ -66,6 +66,14 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     title: msg('Drawing of a dish'),
     when: msg('Only when the admin has chosen an image model in Admin → System: for a recipe without a photo of the dish, from how the dish looks.'),
   },
+  scene: {
+    title: msg('Scene of a picture'),
+    when: msg('Before a new scene is painted: where and how the dish is seen, with a title, from a direction picked per recipe.'),
+  },
+  surprise: {
+    title: msg('Surprise me picture'),
+    when: msg('Before a Surprise me picture is painted: a free picture text for the dish. The fixed ending about text and format is added afterwards.'),
+  },
   repair: {
     title: msg('JSON repair'),
     when: msg('Only when an answer is not valid JSON: sent once more, to the model that gave it.'),

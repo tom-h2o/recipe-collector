@@ -1,4 +1,4 @@
-import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
+import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, scenePrompt, surprisePrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
 import { pdfPrompt, photoPrompt, textPrompt } from './photoExtraction.js';
 import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
@@ -142,6 +142,18 @@ export function promptCatalog(settings: Settings, { sketchStyle }: { sketchStyle
         dishLook: slot('how the dish looks, written when the recipe is tagged'),
         ingredients: [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')],
       }),
+    },
+    {
+      id: 'scene',
+      endpoints: ['scene'],
+      runs: [run('scene')],
+      text: scenePrompt(slot('title'), slot('how the dish looks'), slot('up to three raw ingredients, or "none"'), slot('a viewpoint; a moment; a place, picked by the recipe\'s id')),
+    },
+    {
+      id: 'surprise',
+      endpoints: ['surprise'],
+      runs: [run('surprise')],
+      text: surprisePrompt(slot('title'), slot('how the dish looks'), slot('a viewpoint; a moment; a place, picked by the recipe\'s id')),
     },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },

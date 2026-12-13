@@ -335,3 +335,51 @@ Return ONLY JSON: {"shows_dish": true} or {"shows_dish": false}.`;
 export function coverCheckPrompt(): string {
   return COVER_CHECK_TEMPLATE;
 }
+
+// ─── Scenes and Surprise me pictures ─────────────────────────────────────────
+
+const SCENE_TEMPLATE = `You write the scene for a painted picture of a dish: where it is, how it is seen and what lies beside it. Another call paints the picture from your text, in a style of its own, so say nothing about paint, medium or style.
+
+Write two to four plain English sentences that say:
+- what is seen and from where (the viewpoint),
+- the moment (what has just happened or is about to),
+- where it is, and what lies beside the dish.
+
+Rules:
+- Keep the dish itself recognisable: it stays the main thing, shown whole and as it is described below.
+- Take the direction as your starting point and make it fit the dish. The place list is a suggestion: pick the one place that suits this dish, or the nearest kitchen-plausible one, and never somewhere a person would not cook or eat this.
+- No people, no hands, no text, no numbers, no labels.
+- No artist names.
+
+Also write a short title for the scene, once in English and once in German ("Fresh from the oven on the windowsill" / "Frisch aus dem Ofen auf der Fensterbank"): at most 60 characters each, one line, no full stop.
+
+Return ONLY a JSON object: { "scene": "...", "title_en": "...", "title_de": "..." }.`;
+
+export function scenePrompt(title: string, dishLook: string, ingredientText: string, direction: string): string {
+  return `${SCENE_TEMPLATE}
+
+Dish: ${title}
+How it looks: ${dishLook}
+Ingredients: ${ingredientText}
+Direction (viewpoint; moment; place): ${direction}`;
+}
+
+const SURPRISE_TEMPLATE = `You invent one free, imaginative picture of a dish, to be painted by an image model.
+
+Write the picture as one paragraph of English, at most 900 characters: what is in it, how it is made and what is around it. Any medium and any world is allowed (a model town, an embroidered cloth, a night sky, a tiled mosaic, a toy theatre), as long as the dish is still plainly recognisable in it.
+
+Rules:
+- Start from the direction and let it lead you; do not make the plain kitchen picture.
+- The dish stays the main thing and keeps the look described below.
+- Do not name or imitate a named artist, and do not name a style of a named artist.
+- No text, letters or numbers in the picture, no people, no hands. Do not write the ending about text or the format: it is added afterwards.
+
+Return ONLY a JSON object: { "picture": "..." }.`;
+
+export function surprisePrompt(title: string, dishLook: string, direction: string): string {
+  return `${SURPRISE_TEMPLATE}
+
+Dish: ${title}
+How it looks: ${dishLook}
+Direction (viewpoint; moment; place): ${direction}`;
+}

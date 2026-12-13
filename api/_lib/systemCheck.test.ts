@@ -61,7 +61,7 @@ describe('reasoning per task', () => {
       { endpoint: 'health-check', model: 'gemini-4-hydrogen', thinking: 'off', call_count: 5 },
       { endpoint: 'find-image', model: 'unsplash', thinking: 'unrecorded', call_count: 9 },
     ]);
-    expect(rows.map((r) => r.task).sort()).toEqual(['ask', 'extract', 'nutrition', 'photo', 'scale', 'shopping', 'suggest', 'tag', 'translate']);
+    expect(rows.map((r) => r.task).sort()).toEqual(['ask', 'extract', 'nutrition', 'photo', 'scale', 'scene', 'shopping', 'suggest', 'surprise', 'tag', 'translate']);
     const byTask = Object.fromEntries(rows.map((r) => [r.task, r]));
     expect(byTask.translate.reasoning).toBe('off');
     expect(byTask.tag).toMatchObject({ reasoning: 'off', model: 'gemini-3.5-flash-lite' });
@@ -81,7 +81,7 @@ describe('reasoning per task', () => {
 
   it('still lists the configuration when the logs cannot be read', () => {
     const rows = reasoningReport(settings, null);
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(11);
     expect(rows.every((r) => r.usage.length === 0)).toBe(true);
   });
 
@@ -93,6 +93,8 @@ describe('reasoning per task', () => {
     expect(taskForEndpoint('nutrition')).toBe('nutrition');
     // Questions about a recipe are logged under their task's own name.
     expect(taskForEndpoint('ask')).toBe('ask');
+    expect(taskForEndpoint('scene')).toBe('scene');
+    expect(taskForEndpoint('surprise')).toBe('surprise');
     expect(taskForEndpoint(HEALTH_ENDPOINT)).toBeNull();
   });
 });

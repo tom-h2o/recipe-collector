@@ -362,3 +362,22 @@ export const translationResultSchema = z.object({
     ),
   ).min(1),
 });
+
+/** How long a scene's text, its titles and a Surprise me text may be. */
+export const MAX_SCENE = 600;
+export const MAX_SCENE_TITLE = 60;
+export const MAX_SURPRISE = 1200;
+
+const oneLineTitle = z.string().trim().min(1).max(MAX_SCENE_TITLE).refine((v) => !/[\r\n]/.test(v), 'A title is one line.');
+
+/** A scene as the model writes it: text for the picture, and a title in each language. */
+export const sceneResultSchema = z.object({
+  scene: z.string().trim().min(1).max(MAX_SCENE),
+  title_en: oneLineTitle,
+  title_de: oneLineTitle,
+});
+
+/** A Surprise me picture's text, without its fixed ending. */
+export const surpriseResultSchema = z.object({
+  picture: z.string().trim().min(1).max(MAX_SURPRISE),
+});

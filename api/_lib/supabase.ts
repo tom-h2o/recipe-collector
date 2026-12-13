@@ -5,10 +5,10 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
  * prompts.ts. They used to be per-user overrides, which silently pinned users to
  * whatever prompt text was current when they last saved.
  */
-export type AiTask = 'extract' | 'photo' | 'tag' | 'nutrition' | 'translate' | 'suggest' | 'scale' | 'shopping' | 'ask';
+export type AiTask = 'extract' | 'photo' | 'tag' | 'nutrition' | 'translate' | 'suggest' | 'scale' | 'shopping' | 'ask' | 'scene' | 'surprise';
 
 /** The same list as a value, for code that walks every task (the System tab). */
-export const AI_TASK_IDS: readonly AiTask[] = ['extract', 'photo', 'tag', 'nutrition', 'translate', 'suggest', 'scale', 'shopping', 'ask'];
+export const AI_TASK_IDS: readonly AiTask[] = ['extract', 'photo', 'tag', 'nutrition', 'translate', 'suggest', 'scale', 'shopping', 'ask', 'scene', 'surprise'];
 
 export interface Settings {
   /** Model for any task without its own entry in `task_models`. */
@@ -41,7 +41,7 @@ export function modelFor(settings: Settings, task: AiTask): string {
  * run in thinking mode — and generateJson then runs it with reasoning on and
  * records `thinking = 'refused'` on that call's gemini_logs row.
  */
-export const REASONING_OFF_TASKS: readonly AiTask[] = ['translate', 'tag', 'nutrition'];
+export const REASONING_OFF_TASKS: readonly AiTask[] = ['translate', 'tag', 'nutrition', 'scene'];
 
 export function thinkingFor(task: AiTask): boolean {
   return !REASONING_OFF_TASKS.includes(task);

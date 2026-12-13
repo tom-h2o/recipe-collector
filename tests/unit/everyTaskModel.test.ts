@@ -14,6 +14,14 @@ describe('0086: every task has its own model', () => {
     const sql = fs.readFileSync(path.join(__dirname, '../../supabase/migrations/0086_every_task_its_model.sql'), 'utf8');
     const list = sql.match(/unnest\(array\[([^\]]+)\]\)/)?.[1] ?? '';
     const tasks = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    expect([...tasks].sort()).toEqual([...AI_TASK_IDS].sort());
+    // Tasks added later get their entry from the migration that adds them.
+    const later = fs.readdirSync(path.join(__dirname, '../../supabase/migrations'))
+      .filter((f) => /^0(08[7-9]|09\d|[1-9]\d\d)_/.test(f))
+      .flatMap((f) => {
+        const text = fs.readFileSync(path.join(__dirname, '../../supabase/migrations', f), 'utf8');
+        const build = text.match(/set task_models\s*=\s*jsonb_build_object\(([^)]*)\)/)?.[1] ?? '';
+        return [...build.matchAll(/'([a-z-]+)'\s*,\s*'(?:claude|gemini)[^']*'/g)].map((m) => m[1]);
+      });
+    expect([...new Set([...tasks, ...later])].sort()).toEqual([...AI_TASK_IDS].sort());
   });
 });
