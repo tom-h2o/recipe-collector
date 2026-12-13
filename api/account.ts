@@ -18,15 +18,12 @@ import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
-import { firstScene } from './_lib/painting.js';
+import { BACKFILL_LIMIT, PicturesNotReadyError, backfillStep, pictureCounts, scenesOfRecipe } from './_lib/pictureAdmin.js';
 import { collectBatches } from './_lib/pictureBatch.js';
 import { newScene, repaint, chooseScene, deletePictures, collectPictures, PictureActionError } from './_lib/pictureActions.js';
 import { newSceneSchema, repaintSchema, useSceneSchema, deletePicturesSchema, collectPicturesSchema } from './_lib/schemas.js';
 import { isPictureStyle, type PictureStyleId } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
-
-/** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
-const SKETCH_WAITING = 'image_url.is.null,cover_shows_dish.is.null,cover_shows_dish.is.false';
 
 const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null,sketch_ingredients.is.null';
 /**
@@ -72,7 +69,11 @@ const sketchModelSchema = z.object({
   model: z.string().nullable().refine((id) => id === null || isSketchModel(id), { message: 'Not an image model this app offers' }),
 }).strict();
 
-/** The style of new pictures of dishes (0092). */
+/**
+ * The default style for everyone who has not chosen one (0092; a person's own
+ * choice since 0093). Surprise me is no one's default: it is written anew for
+ * every scene. Black marker, the first style, is no longer offered.
+ */
 const sketchStyleSchema = z.object({
   style: z.string().refine((id) => isPictureStyle(id) && id !== 'surprise', { message: 'Not a picture style this app offers' }),
 }).strict();
@@ -80,11 +81,11 @@ const sketchStyleSchema = z.object({
 /** One recipe, for drawing it and for deleting it. */
 const recipeIdSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
-/** The drawings backfill: how many recipes this request looks at, and which to leave out. */
+/** The pictures backfill (0093): how much this request does, and which recipes and scenes the run leaves out. */
 const sketchesSchema = z.object({
-  limit: z.number().int().min(0).max(3).default(2),
+  limit: z.number().int().min(1).max(BACKFILL_LIMIT.max).default(BACKFILL_LIMIT.default),
   skip: z.array(z.string().uuid()).max(200).default([]),
-});
+}).strict();
 
 const feedbackStatusSchema = z.object({
   id: z.string().uuid(),
@@ -571,62 +572,47 @@ async function getLogsPage(supabase: SupabaseClient, page: number, pageSize: num
   return { logs, total: count ?? 0 };
 }
 
+/** Answers 503 for the minutes before the migration job has made the pictures' tables. */
+function picturesNotReady(res: VercelResponse, err: unknown) {
+  if (err instanceof PicturesNotReadyError) return res.status(503).json({ error: err.message });
+  throw err;
+}
+
 /**
- * The drawings backfill (migration 0085). Recipes that may need a drawing:
- * none yet, a description of the dish, and a cover that is missing, not looked
- * at, or not the dish. Each request takes a few (firstScene: the cover
- * check where needed, then the drawing; neither from anyone's allowance) and
- * says how many are left. `limit: 0` only counts, and says which model and style are set.
+ * The pictures card's numbers (migration 0093): which image model and default
+ * style are set, the recipes that show a painting and have no scene of their
+ * own, the scenes somebody sees that lack a style, and the jobs waiting in or
+ * failed by Batch mode. Reads only; no AI call (the card collects finished
+ * pictures through collect-pictures itself).
+ */
+async function sketchCountsRoute(res: VercelResponse, auth: string | undefined) {
+  await assertAdmin(auth);
+  const supabase = getServerSupabase();
+  try {
+    const [model, style, counts] = await Promise.all([readSketchModel(supabase), readSketchStyle(supabase), pictureCounts(supabase)]);
+    return res.status(200).json({ model, style, ...counts });
+  } catch (err) {
+    return picturesNotReady(res, err);
+  }
+}
+
+/**
+ * One step of the pictures backfill (pictureAdmin.ts): a scene for a few
+ * recipes, every style of it queued for Batch mode, then the styles seen
+ * scenes lack. Paints nothing at once and takes from nobody's allowance.
  */
 async function sketchesRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
   await assertAdmin(auth);
   const parsed = sketchesSchema.safeParse(input ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
   const supabase = getServerSupabase();
-  const skip = parsed.data.skip.length ? `(${parsed.data.skip.join(',')})` : null;
-  const count = () => {
-    const q = supabase.from('recipes').select('id', { count: 'exact', head: true })
-      .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
-    return skip ? q.not('id', 'in', skip) : q;
-  };
-  const [model, style, before, drawn] = await Promise.all([
-    readSketchModel(supabase),
-    readSketchStyle(supabase),
-    count(),
-    supabase.from('recipes').select('id', { count: 'exact', head: true }).not('sketch_url', 'is', null),
-  ]);
-  if (before.error) {
-    if (before.error.code === '42703' || /sketch_url|cover_shows_dish|dish_look/.test(before.error.message ?? '')) {
-      return res.status(503).json({ error: 'Drawings need the latest database migration. Try again in a few minutes.' });
-    }
-    throw before.error;
-  }
-  // Recipes shown with a picture in another style, for "Paint again in this style".
-  const summary = { model, style, drawn: drawn.count ?? 0, restyle: 0 };
-  if (parsed.data.limit === 0 || (before.count ?? 0) === 0) {
-    return res.status(200).json({ ...summary, results: [], remaining: before.count ?? 0 });
-  }
+  const model = await readSketchModel(supabase);
   if (!model) return res.status(409).json({ error: 'Drawing is off: choose an image model first.' });
-
-  let rows = supabase.from('recipes').select('id, title')
-    .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
-  if (skip) rows = rows.not('id', 'in', skip);
-  const { data: batch, error: batchError } = await rows.order('created_at', { ascending: true }).limit(parsed.data.limit);
-  if (batchError) throw batchError;
-  const results = await Promise.all((batch ?? []).map(async (r) => ({
-    id: r.id as string,
-    title: r.title as string,
-    ...await firstScene(supabase, r.id as string, { model }),
-  })));
-  const after = await count();
-  if (after.error) throw after.error;
-  const failed = results.filter((r) => r.outcome === 'failed').length;
-  return res.status(200).json({
-    ...summary,
-    drawn: summary.drawn + results.filter((r) => r.outcome === 'painted').length,
-    results,
-    remaining: Math.max(0, (after.count ?? 0) - failed),
-  });
+  try {
+    return res.status(200).json(await backfillStep(supabase, { ...parsed.data, model }));
+  } catch (err) {
+    return picturesNotReady(res, err);
+  }
 }
 
 /** Whether the call carries the schedule's secret (compared in constant time). Never true without one set. */
@@ -724,13 +710,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user_email = owner?.user?.email ?? null;
       }
 
-      return res.status(200).json({ recipe: withoutNotes(recipe), user_email });
+      // Its scenes and every picture's prompt (0093); none before the migration job.
+      const scenes = await scenesOfRecipe(supabase, viewRecipeId).catch((err: unknown) => {
+        console.warn('Could not read the recipe\'s scenes:', err instanceof Error ? err.message : String(err));
+        return [];
+      });
+
+      return res.status(200).json({ recipe: withoutNotes(recipe), user_email, scenes });
     }
 
     // ── GET /api/account — admin dashboard, paginated per tab ─────────────────
-    // ── GET /api/account?tab=sketches — admin: the drawings card's numbers ────
+    // ── GET /api/account?tab=sketches — admin: the pictures card's numbers ────
     if (req.method === 'GET' && queryParam(req, 'tab') === 'sketches') {
-      return await sketchesRoute(res, auth, { limit: 0 });
+      return await sketchCountsRoute(res, auth);
     }
 
     if (req.method === 'GET') {
@@ -772,8 +764,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Every prompt the app sends, made by the functions the endpoints call
       // (promptCatalog.ts), with the model each task runs on. Read-only.
       if (tab === 'prompts') {
-        const [settings, sketchStyle] = await Promise.all([getSettings(supabase, adminId), readSketchStyle(supabase)]);
-        return res.status(200).json({ prompts: promptCatalog(settings, { sketchStyle }) });
+        return res.status(200).json({ prompts: promptCatalog(await getSettings(supabase, adminId)) });
       }
 
       if (tab === 'health') {
@@ -1001,9 +992,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ model: parsed.data.model });
     }
 
-    // ── POST /api/account?action=sketch-style — admin: the style of pictures ──
-    // settings.sketch_style (0092) on the global row: every picture made from
-    // now on is in it. Pictures already made keep theirs until drawn again.
+    // ── POST /api/account?action=sketch-style — admin: the default style ──────
+    // settings.sketch_style (0092) on the global row: since 0093 the style of
+    // everyone who has not chosen their own. Every style is painted with each
+    // scene, so switching paints nothing.
     if (req.method === 'POST' && queryParam(req, 'action') === 'sketch-style') {
       await assertAdmin(auth);
       const parsed = sketchStyleSchema.safeParse(req.body ?? {});
@@ -1012,12 +1004,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ style: parsed.data.style });
     }
 
-    // ── POST /api/account?action=sketches — admin: drawings backfill ──────────
-    // Recipes that may need a drawing: none yet, a description of the dish,
-    // and a cover that is missing, not looked at, or not the dish. Each request
-    // takes a few (firstScene: the cover check where needed, then the
-    // drawing; neither from anyone's allowance) and says how many are left.
-    // `limit: 0` only counts, and says which model is set.
+    // ── POST /api/account?action=sketches — admin: pictures backfill ──────────
+    // A scene for each recipe that shows a painting and has none of its own,
+    // every style of it queued for Batch mode, then the styles seen scenes
+    // lack; a few per request, none painted at once, none from an allowance.
     if (req.method === 'POST' && queryParam(req, 'action') === 'sketches') {
       return await sketchesRoute(res, auth, req.body);
     }

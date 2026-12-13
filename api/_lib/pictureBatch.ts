@@ -17,8 +17,8 @@ import { resolveApiKey, userCanReadRecipe } from './supabase.js';
  * gap rule shows another picture).
  */
 
-/** A job is sent at most this many times. */
-const MAX_TRIES = 3;
+/** A job is sent at most this many times; after that its style counts as missing for the admin's backfill. */
+export const MAX_TRIES = 3;
 /** At most this many failed jobs are added to one batch. */
 const MAX_RETRIED = 50;
 /** A waiting job that never got a batch (the function stopped between the two writes) is given up after this. */

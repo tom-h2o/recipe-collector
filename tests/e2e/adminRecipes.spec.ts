@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBackend';
 import { openAdmin } from './support/nav';
-import { legacySetting } from '../../shared/sketchPrompt';
 
 /**
  * Admin → Recipes: the list, and someone's recipe opened from it. The recipe
@@ -24,7 +23,34 @@ const PIZZA = {
   sketch_ingredients: ['a ball of fresh mozzarella', 'two ripe tomatoes'],
 };
 
-async function openRecipes(page: Page, viewport = { width: 1280, height: 900 }) {
+/** A recipe's scenes as the admin route sends them (migration 0093), newest first, each picture with the prompt it was painted with. */
+const SCENES = [
+  {
+    id: 'scene-new', recipe_id: PIZZA.id, kind: 'scene', created_at: '2026-12-13T10:00:00Z', created_by: null,
+    title_en: 'By the window', title_de: 'Am Fenster',
+    direction: 'seen from above; just finished and still steaming; on a marble pastry slab',
+    scene: 'A round pizza on a marble slab by an open window, steam rising, a knife beside it.',
+    pictures: [
+      {
+        id: 'pic-cezanne', scene_id: 'scene-new', style: 'cezanne', variant: null, url: 'https://pictures.test/cezanne.png',
+        created_at: '2026-12-13T10:01:00Z', created_by: null,
+        prompt: "An oil painting in the manner of Paul Cézanne's still lifes.\n\nThe scene: A round pizza on a marble slab.",
+      },
+      {
+        id: 'pic-pop', scene_id: 'scene-new', style: 'pop', variant: 'screen-print', url: 'https://pictures.test/pop.png',
+        created_at: '2026-12-13T12:00:00Z', created_by: null,
+        prompt: 'A screen print in flat, bright colours.\n\nThe scene: A round pizza on a marble slab.',
+      },
+    ],
+  },
+  {
+    id: 'scene-old', recipe_id: PIZZA.id, kind: 'legacy', created_at: '2026-12-10T10:00:00Z', created_by: null,
+    title_en: 'Earlier picture', title_de: 'Früheres Bild', direction: null, scene: '',
+    pictures: [{ id: 'pic-marker', scene_id: 'scene-old', style: 'marker', variant: null, url: 'https://pictures.test/marker.png', created_at: '2026-12-10T10:00:00Z', created_by: null, prompt: null }],
+  },
+];
+
+async function openRecipes(page: Page, viewport = { width: 1280, height: 900 }, scenes: unknown[] = SCENES) {
   await page.setViewportSize(viewport);
   await installMockBackend(page);
   const patches: Record<string, unknown>[] = [];
@@ -49,7 +75,7 @@ async function openRecipes(page: Page, viewport = { width: 1280, height: 900 }) 
       patches.push(body);
       current = { ...current, ...body };
     }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ recipe: current, user_email: OWNER }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ recipe: current, user_email: OWNER, scenes }) });
   });
   await page.route((u) => u.pathname === '/api/tag', async (route) => {
     tagCalls.push(route.request().postDataJSON() as Record<string, unknown>);
@@ -125,38 +151,44 @@ test('regenerating the tags shows the new ones', async ({ page }) => {
   expect(tagCalls[0]).toMatchObject({ recipeId: PIZZA.id, title: PIZZA.title });
 });
 
-test('shows how the dish looks, what is drawn beside it, and copies the drawing prompt made from both', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('shows how the dish looks and what is drawn beside it, with no prompt of its own to copy', async ({ page }) => {
   const { list } = await openRecipes(page);
   await list.getByRole('button', { name: /Classic Margherita Pizza/ }).click();
   const look = page.getByRole('dialog').getByRole('region', { name: 'How the dish looks' });
   await expect(look).toContainText(PIZZA.dish_look);
   await expect(look.getByTestId('sketch-ingredients')).toHaveText('Drawn beside it: a ball of fresh mozzarella · two ripe tomatoes');
-
-  await look.getByRole('button', { name: 'Copy drawing prompt' }).click();
-  await expect(look.getByRole('button', { name: 'Copied' })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  // The style (the default, nothing chosen), then this dish, where it stands (picked by its id), then what lies beside it.
-  expect(copied.startsWith("An oil painting in the manner of Paul Cézanne's still lifes.")).toBe(true);
-  expect(copied).toContain(`\n\nThe dish: ${PIZZA.dish_look}\n\n${legacySetting(PIZZA.id)}\n\n`);
-  expect(copied).toContain('as in a still life: a ball of fresh mozzarella and two ripe tomatoes. Laid loosely next to the dish, not on it.');
-  expect(copied.endsWith('No other objects. Landscape, 4:3.')).toBe(true);
+  // Each picture carries the prompt it was painted with; there is no other to copy.
+  await expect(page.getByRole('button', { name: 'Copy drawing prompt' })).toHaveCount(0);
 });
 
-test('copies the drawing prompt in the style the admin chose', async ({ page, context }) => {
+test('shows every scene with its direction and text, and copies a picture\'s stored prompt', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { list } = await openRecipes(page);
-  // Migration 0092: the style of every new picture, read from the global row
-  // when the recipe opens. After the mock backend, whose catch-all would win.
-  await page.route((url) => url.pathname.endsWith('/rest/v1/settings') && (url.searchParams.get('select') ?? '') === 'sketch_style', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_style: 'baroque' }) }));
   await list.getByRole('button', { name: /Classic Margherita Pizza/ }).click();
-  const look = page.getByRole('dialog').getByRole('region', { name: 'How the dish looks' });
-  await look.getByRole('button', { name: 'Copy drawing prompt' }).click();
-  await expect(look.getByRole('button', { name: 'Copied' })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied.startsWith("An oil painting in the manner of Willem Claesz. Heda's")).toBe(true);
-  expect(copied).toContain('painted the same way, as in a still life: a ball of fresh mozzarella and two ripe tomatoes.');
+  const scenes = page.getByRole('dialog').getByRole('region', { name: 'Scenes' });
+  const newest = scenes.getByRole('listitem').filter({ hasText: 'By the window' }).first();
+  await expect(newest).toContainText(SCENES[0].direction!);
+  await expect(newest).toContainText(SCENES[0].scene);
+
+  // Per picture its style, by epoch and variant, and the prompt it was painted with.
+  const pop = newest.getByRole('listitem').filter({ hasText: 'Pop Art · Screen print' });
+  await pop.getByRole('button', { name: 'Copy prompt' }).click();
+  await expect(pop.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SCENES[0].pictures[1].prompt);
+  await expect(newest.getByRole('listitem').filter({ hasText: 'Post-Impressionism' }).getByRole('button', { name: 'Copy prompt' })).toBeVisible();
+
+  // An earlier drawing kept no prompt: nothing to copy, and it says so.
+  const old = scenes.getByRole('listitem').filter({ hasText: 'Earlier picture' }).first();
+  await expect(old.getByRole('listitem').filter({ hasText: 'Marker' })).toContainText('Its prompt was not kept.');
+  await expect(old.getByRole('button', { name: 'Copy prompt' })).toHaveCount(0);
+  // A style is named by its epoch, never by a painter.
+  await expect(scenes.getByRole('listitem').filter({ hasText: 'Post-Impressionism' }).first()).not.toContainText('Cézanne');
+});
+
+test('a recipe without scenes says so', async ({ page }) => {
+  const { list } = await openRecipes(page, undefined, []);
+  await list.getByRole('button', { name: /Classic Margherita Pizza/ }).click();
+  await expect(page.getByRole('dialog').getByRole('region', { name: 'Scenes' })).toContainText('No scenes yet.');
 });
 
 test('the list and the recipe fit a phone without scrolling sideways', async ({ page }) => {

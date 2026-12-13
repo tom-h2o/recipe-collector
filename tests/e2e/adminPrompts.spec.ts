@@ -23,6 +23,18 @@ const PROMPTS = [
     text: 'You are a recipe categorisation assistant.\n\nRecipe:\nTitle: «title»',
   },
   { id: 'repair', endpoints: [], runs: [], text: 'Repair the following invalid JSON and return only valid JSON.\n\nInvalid JSON:\n«the answer that was not valid JSON»' },
+  {
+    id: 'scene',
+    endpoints: ['scene'],
+    runs: [{ task: 'scene', model: 'claude-sonnet-5-5', reasoning: 'on' }],
+    text: 'Write the scene of a picture of a dish.\n\nDish: «title»\nDirection: «a viewpoint; a moment; a place, picked by the recipe\'s id»',
+  },
+  {
+    id: 'picture-pop-screen-print',
+    endpoints: ['sketch', 'sketch-batch'],
+    runs: [],
+    text: 'A screen print in flat, bright colours.\n\nThe scene: «the scene, written for each picture»\n\nThe dish: «how the dish looks»',
+  },
 ];
 
 async function openPrompts(page: Page, viewport = { width: 1280, height: 900 }) {
@@ -60,6 +72,17 @@ test('lists every prompt with its task and model, and opens one to its full text
   await web.getByRole('button', { name: 'Copy' }).click();
   await expect(web.getByRole('button', { name: 'Copied' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(PROMPTS[0].text);
+});
+
+test('lists the scene prompt and a picture prompt per style and variant, named by epoch', async ({ page }) => {
+  const panel = await openPrompts(page);
+  await expect(panel.getByRole('region', { name: 'Scene of a picture' })).toContainText('Picture scenes · Claude Sonnet');
+  const pop = panel.getByRole('region', { name: 'Picture: Pop Art · Screen print' });
+  // Sent to the image model the admin chose in System, not to a task's model.
+  await expect(pop).toContainText('Image model');
+  await pop.getByRole('button', { name: /Picture: Pop Art · Screen print/ }).click();
+  await expect(pop.locator('mark')).toHaveText(['«the scene, written for each picture»', '«how the dish looks»']);
+  await expect(pop).toContainText('sketch, sketch-batch');
 });
 
 test('fits a phone, opened prompt included', async ({ page }) => {

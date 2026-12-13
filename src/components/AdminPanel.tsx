@@ -5,7 +5,7 @@ import { apiFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { AdminRecipeView } from '@/components/AdminRecipeView';
 import { RecipeForm } from '@/components/RecipeForm';
-import type { AdminUser, AdminStats, AdminLog, AdminRecipe, Recipe } from '@/types';
+import type { AdminUser, AdminStats, AdminLog, AdminRecipe, AdminScene, Recipe } from '@/types';
 import { ReasoningTag } from '@/components/ReasoningTag';
 import { SystemCheck } from '@/components/SystemCheck';
 import { AdminUsage } from '@/components/AdminUsage';
@@ -91,7 +91,7 @@ export function AdminPanel() {
 
   // Recipe viewer/editor — `recipe` stays null while the full row is fetched
   const [viewingRecipe, setViewingRecipe] = useState<
-    { id: string; title: string; imageUrl: string | null; ownerEmail: string | null; recipe: Recipe | null } | null
+    { id: string; title: string; imageUrl: string | null; ownerEmail: string | null; recipe: Recipe | null; scenes: AdminScene[] | null } | null
   >(null);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [rerunning, setRerunning] = useState<'tag' | 'nutrition' | null>(null);
@@ -220,14 +220,14 @@ export function AdminPanel() {
   }
 
   async function openRecipe(r: AdminRecipe) {
-    setViewingRecipe({ id: r.id, title: r.title, imageUrl: r.image_url ?? null, ownerEmail: r.user_email, recipe: null });
+    setViewingRecipe({ id: r.id, title: r.title, imageUrl: r.image_url ?? null, ownerEmail: r.user_email, recipe: null, scenes: null });
     try {
       const res = await apiFetch(`/api/account?recipeId=${r.id}`);
       if (!res.ok) throw new Error(await readError(res));
       const body = await res.json();
       setViewingRecipe((prev) =>
         prev && prev.id === r.id
-          ? { ...prev, recipe: body.recipe, ownerEmail: body.user_email ?? prev.ownerEmail }
+          ? { ...prev, recipe: body.recipe, ownerEmail: body.user_email ?? prev.ownerEmail, scenes: Array.isArray(body.scenes) ? body.scenes : [] }
           : prev,
       );
     } catch (err) {
@@ -578,6 +578,7 @@ export function AdminPanel() {
           title={viewingRecipe.title}
           imageUrl={viewingRecipe.imageUrl}
           ownerEmail={viewingRecipe.ownerEmail}
+          scenes={viewingRecipe.scenes}
           onClose={() => { setEditingRecipe(null); setViewingRecipe(null); }}
           onEdit={setEditingRecipe}
           onRegenerate={rerun}

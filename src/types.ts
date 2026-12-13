@@ -213,6 +213,18 @@ export interface SceneWithPictures extends RecipeScene {
 }
 
 /**
+ * A scene as Admin → Recipes shows it (GET /api/account?recipeId=, migration
+ * 0093): with its text for the image model, the direction it was written
+ * from, and each picture with the prompt it was painted with (null for a
+ * drawing made before scenes existed). Newest scene first.
+ */
+export interface AdminScene extends RecipeScene {
+  scene: string;
+  direction: string | null;
+  pictures: (ScenePicture & { prompt: string | null })[];
+}
+
+/**
  * A standing, mutual link between two accounts. Either side sees the other's
  * recipes read-only; writes stay owner-only, enforced by RLS rather than the UI.
  */

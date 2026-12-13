@@ -195,10 +195,10 @@ export async function paintNow(
  * write a scene, store it, paint one style now, then queue the other styles.
  * A failure before the picture exists deletes the empty scene and throws, so
  * no scene without pictures stays behind. `createdBy` is whose scene it is
- * (null: the owner's default, for the automatic one). The bridge, the
- * recipe's own `sketch_url` that the public link falls back on, is written
- * only when `bridge` is true: only the owner's painting may become it.
- * `paint` is injectable for the route's tests.
+ * (null: the owner's default, for the automatic one). The recipe's own
+ * `sketch_url` is no longer written: every reader takes the painting from the
+ * scenes (picture_view), and the column only keeps the drawing made before
+ * them. `paint` is injectable for the route's tests.
  */
 export async function createScene(
   supabase: SupabaseClient,
@@ -210,7 +210,6 @@ export async function createScene(
     model: string;
     userId: string | null;
     chooseFor?: string | null;
-    bridge: boolean;
     client?: GoogleGenAI;
     paint?: typeof paintNow;
   },
@@ -248,10 +247,6 @@ export async function createScene(
     throw err;
   }
 
-  if (input.bridge) {
-    const { error: bridgeError } = await supabase.from('recipes').update({ sketch_url: picture.url }).eq('id', recipe.id).is('sketch_url', null);
-    if (bridgeError) console.warn('Could not set recipes.sketch_url:', bridgeError.message);
-  }
   try {
     await queueStyles(supabase, { scene, styles: PICTURE_STYLE_IDS.filter((s) => s !== input.style), model: input.model, userId: input.userId, client: input.client });
   } catch (err) {
@@ -264,11 +259,11 @@ export async function createScene(
 export type FirstSceneOutcome = 'painted' | 'off' | 'missing' | 'has-scene' | 'no-look' | 'cover-shows-dish' | 'failed';
 
 /** The recipe columns a first scene depends on. */
-const FIRST_SCENE_COLUMNS = 'id, user_id, title, image_url, cover_shows_dish, sketch_url, dish_look, sketch_ingredients';
+const FIRST_SCENE_COLUMNS = 'id, user_id, title, image_url, cover_shows_dish, dish_look, sketch_ingredients';
 
 type RecipeRow = {
   id: string; user_id: string | null; title: string; image_url: string | null; cover_shows_dish: boolean | null;
-  sketch_url: string | null; dish_look: string | null; sketch_ingredients?: string[] | null;
+  dish_look: string | null; sketch_ingredients?: string[] | null;
 };
 
 /** The owner's own style, as picture_view() decides it (the one place that rule lives). */
@@ -339,7 +334,7 @@ export async function firstScene(
     // Automatic, not a person's tap: created_by stays null (the owner's default).
     const { picture } = await createScene(supabase, {
       recipe: { id: recipeId, title: row.title, dish_look: row.dish_look, sketch_ingredients: row.sketch_ingredients },
-      createdBy: null, style, model, userId: null, bridge: true, client: options.client,
+      createdBy: null, style, model, userId: null, client: options.client,
     });
     return { outcome: 'painted', url: picture.url, image_url: row.image_url };
   } catch (err) {

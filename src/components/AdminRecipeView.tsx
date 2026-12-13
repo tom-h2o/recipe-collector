@@ -3,9 +3,8 @@ import { Check, Copy, Pencil, RefreshCw, Loader2, ShieldCheck, X } from 'lucide-
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
-import type { Recipe } from '@/types';
-import { DEFAULT_SKETCH_STYLE, isPictureStyle, legacySetting, picturePrompt, variantFor, type PictureStyleId } from '../../shared/sketchPrompt';
-import { useSketchStyle } from '@/hooks/useSketchStyle';
+import type { AdminScene, Recipe } from '@/types';
+import { sceneTitle, styleAndVariant } from '@/lib/pictureStyles';
 import { useT, tn, dateLocale } from '@/i18n';
 import { rich } from '@/i18n/rich';
 import { recipePicture } from '../../shared/recipePicture';
@@ -22,6 +21,8 @@ interface Props {
   title: string;
   imageUrl?: string | null;
   ownerEmail: string | null;
+  /** Its scenes with every picture's prompt (migration 0093); null while they are on their way. */
+  scenes?: AdminScene[] | null;
   onClose: () => void;
   onEdit: (recipe: Recipe) => void;
   onRegenerate: (kind: 'tag' | 'nutrition') => void;
@@ -53,7 +54,7 @@ function addedOn(iso: string | null | undefined): string | null {
  * Not shown: the owner's private notes, their ratings and the photo gallery.
  * This view is for checking and fixing a recipe, which needs none of them.
  */
-export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, onEdit, onRegenerate, regenerating, nestedDialogs }: Props) {
+export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, scenes, onClose, onEdit, onRegenerate, regenerating, nestedDialogs }: Props) {
   const t = useT();
   const ingredients = recipe ? parseIngredients(recipe.ingredients) : [];
   const steps = (recipe?.instructions ?? '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
@@ -166,7 +167,8 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
                   </div>
                 </div>
 
-                <DishLook recipeId={recipe.id} look={recipe.dish_look} beside={recipe.sketch_ingredients} />
+                <DishLook look={recipe.dish_look} beside={recipe.sketch_ingredients} />
+                {scenes && <Scenes scenes={scenes} />}
               </>
             ) : (
               <div role="status" className="flex items-center justify-center py-16 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
@@ -182,46 +184,26 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, onClose, 
 }
 
 /**
- * How the dish looks (migration 0084), what is drawn beside it (0091) and the
- * drawing prompt made from both, in the style the admin chose (0092) and with
- * the setting the recipe's id picks, with Copy, to try it in an image model
- * by hand: the very text the server sends.
+ * How the dish looks (migration 0084) and what is drawn beside it (0091): what
+ * every scene and picture of the dish is written from. The prompts are with
+ * each picture below, as they were sent.
  */
-function DishLook({ recipeId, look, beside }: { recipeId: string; look: string | null | undefined; beside: string[] | null | undefined }) {
+function DishLook({ look, beside }: { look: string | null | undefined; beside: string[] | null | undefined }) {
   const t = useT();
-  const style = useSketchStyle();
-  const [copied, setCopied] = useState(false);
   const text = look?.trim() ?? '';
-
-  const copy = async () => {
-    try {
-      const styleId: PictureStyleId = isPictureStyle(style) && style !== 'surprise' ? style : DEFAULT_SKETCH_STYLE;
-      await navigator.clipboard.writeText(picturePrompt({ style: styleId, variant: variantFor(styleId, recipeId), scene: legacySetting(recipeId), dishLook: text, ingredients: beside }));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard refused: the description is on screen to select.
-    }
-  };
 
   return (
     <section aria-label={t('How the dish looks')} className="pt-2">
       <p className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground mb-3">{t('How the dish looks')}</p>
       {text ? (
-        <div className="flex flex-col sm:flex-row sm:items-start gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="font-serif italic text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{text}</p>
-            <p data-testid="sketch-ingredients" className="mt-2 text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-              <span className="font-semibold">{t('Drawn beside it:')}</span>{' '}
-              {beside == null
-                ? t('not chosen yet')
-                : beside.length === 0 ? t('nothing') : beside.join(' · ')}
-            </p>
-          </div>
-          <button type="button" onClick={copy} className={`${ACTION} self-start shrink-0`}>
-            {copied ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
-            {copied ? t('Copied') : t('Copy drawing prompt')}
-          </button>
+        <div>
+          <p className="font-serif italic text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{text}</p>
+          <p data-testid="sketch-ingredients" className="mt-2 text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">
+            <span className="font-semibold">{t('Drawn beside it:')}</span>{' '}
+            {beside == null
+              ? t('not chosen yet')
+              : beside.length === 0 ? t('nothing') : beside.join(' · ')}
+          </p>
         </div>
       ) : (
         <p className="text-xs font-sans text-sk-outline dark:text-muted-foreground">
@@ -229,5 +211,83 @@ function DishLook({ recipeId, look, beside }: { recipeId: string; look: string |
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * The recipe's scenes (migration 0093), newest first: the title, the
+ * direction it was written from and the full scene text, which only the admin
+ * sees (it is long, English and written for the image model). Under each,
+ * its pictures by style and variant, with **Copy prompt**: the text as it was
+ * sent, to try in an image model by hand.
+ */
+function Scenes({ scenes }: { scenes: AdminScene[] }) {
+  const t = useT();
+  return (
+    <section aria-label={t('Scenes')} className="pt-6">
+      <p className="font-sans text-[10px] font-semibold uppercase tracking-widest text-sk-outline dark:text-muted-foreground mb-3">{t('Scenes')}</p>
+      {scenes.length === 0 ? (
+        <p className="text-xs font-sans text-sk-outline dark:text-muted-foreground">{t('No scenes yet.')}</p>
+      ) : (
+        <ul className="space-y-5">
+          {scenes.map((scene) => (
+            <li key={scene.id} className="space-y-1.5">
+              <p className="font-serif text-sm font-semibold text-sk-on-surface dark:text-foreground">
+                {sceneTitle(scene)}
+                <span className="ml-2 font-sans text-xs font-normal text-sk-outline dark:text-muted-foreground">{addedOn(scene.created_at)}</span>
+              </p>
+              {scene.direction && (
+                <p className="text-xs font-sans text-sk-on-surface-variant dark:text-muted-foreground">
+                  <span className="font-semibold">{t('Direction:')}</span> {scene.direction}
+                </p>
+              )}
+              {scene.scene.trim() ? (
+                <p className="font-serif italic text-sm text-sk-on-surface-variant dark:text-muted-foreground leading-relaxed">{scene.scene}</p>
+              ) : (
+                <p className="text-xs font-sans text-sk-outline dark:text-muted-foreground">{t('A drawing made before scenes existed: its setting was picked by the recipe\'s id.')}</p>
+              )}
+              <ul className="divide-y divide-sk-outline-variant/40 dark:divide-white/10">
+                {scene.pictures.map((picture) => <PictureRow key={picture.id} picture={picture} />)}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PictureRow({ picture }: { picture: AdminScene['pictures'][number] }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    if (!picture.prompt) return;
+    try {
+      await navigator.clipboard.writeText(picture.prompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard refused: nothing to show instead; the prompt is in the log row too.
+    }
+  };
+
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <img src={picture.url} alt="" loading="lazy" className="w-12 h-9 shrink-0 rounded-md object-cover bg-sk-surface-low dark:bg-white/5" />
+      <div className="flex-1 min-w-0 font-sans">
+        <p className="text-sm text-sk-on-surface dark:text-foreground">{styleAndVariant(picture.style, picture.variant)}</p>
+        <p className="text-xs text-sk-outline dark:text-muted-foreground">
+          {addedOn(picture.created_at)}
+          {!picture.prompt && <> · {t('Its prompt was not kept.')}</>}
+        </p>
+      </div>
+      {picture.prompt && (
+        <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold font-sans transition-colors bg-sk-primary-fixed/40 text-sk-primary hover:bg-sk-primary-fixed/70 dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/25">
+          {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+          {copied ? t('Copied') : t('Copy prompt')}
+        </button>
+      )}
+    </li>
   );
 }

@@ -44,34 +44,54 @@ test('without a painting yet, the card is still shown, and a photo of the dish a
   await expect(card.locator('[data-card-picture="photo"] img')).toHaveAttribute('src', CARD);
 });
 
-async function openSystem(page: Page, sketches: { model: string | null; style?: string; drawn: number; restyle?: number; remaining: number }) {
+interface Counts { model: string | null; style?: string; candidates: number; missing: number; waiting: number; failed: number }
+
+/**
+ * Admin → System → Pictures of dishes (migration 0093). The counts are what
+ * GET ?tab=sketches answers, kept in `state.counts` so a test can change what
+ * the next reading says.
+ */
+async function openSystem(page: Page, counts: Counts) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installMockBackend(page);
-  const calls: string[] = [];
+  const state = { counts: { ...counts } as Partial<Counts>, calls: [] as string[], collected: [] as unknown[] };
   // The rest of the System tab is not what this file is about.
   await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('tab') === 'health', (route) =>
     route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Request failed.' }) }));
   await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('tab') === 'sketches', (route) => {
-    calls.push(`${route.request().method()} tab=sketches`);
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...sketches, results: [] }) });
+    state.calls.push(`${route.request().method()} tab=sketches`);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.counts) });
+  });
+  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'collect-pictures', (route) => {
+    state.calls.push('POST collect-pictures');
+    state.collected.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ done: 0, failed: 0, waiting: state.counts.waiting ?? 0 }) });
   });
   await page.goto('/');
   await expect(page.getByText('Classic Margherita Pizza')).toBeVisible();
   await openAdmin(page);
   await page.getByRole('tab', { name: 'System' }).click();
-  const card = page.getByRole('region', { name: 'Drawings of dishes' });
+  const card = page.getByRole('region', { name: 'Pictures of dishes' });
   await expect(card).toBeVisible();
-  return { card, calls };
+  return { card, state };
 }
 
-test('the drawings card opens off, by counting only, and cannot draw until a model is chosen', async ({ page }) => {
-  const { card, calls } = await openSystem(page, { model: null, drawn: 0, remaining: 14 });
-  await expect(card.getByRole('status')).toHaveText('0 drawn so far, 14 recipes to look at.');
+const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+test('the pictures card counts and collects once on opening, and cannot paint until a model is chosen', async ({ page }) => {
+  const { card, state } = await openSystem(page, { model: null, style: 'cezanne', candidates: 27, missing: 0, waiting: 0, failed: 0 });
+  await expect(card.getByRole('status').first()).toHaveText('27 recipes without a scene · 0 pictures waiting · 0 failed');
   await expect(card.getByLabel('Image model')).toHaveValue('');
-  await expect(card.getByRole('button', { name: 'Draw missing pictures' })).toBeDisabled();
-  // Counting only: a GET (twice in development, where React runs effects twice).
-  expect(calls.length).toBeGreaterThan(0);
-  expect(new Set(calls)).toEqual(new Set(['GET tab=sketches']));
+  await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeDisabled();
+  await expect(card.getByRole('button', { name: 'Collect finished pictures' })).toBeEnabled();
+  // Every style is painted with each scene: nothing is offered to paint again.
+  await expect(card.getByRole('button', { name: 'Paint again in this style' })).toHaveCount(0);
+  await expect(card.getByText('in another style', { exact: false })).toHaveCount(0);
+  // Counting, and collecting what Batch mode finished, once; no other call
+  // (the count twice in development, where React runs effects twice).
+  await expect.poll(() => state.calls.filter((c) => c === 'POST collect-pictures').length).toBe(1);
+  expect(new Set(state.calls)).toEqual(new Set(['GET tab=sketches', 'POST collect-pictures']));
+  expect(state.collected).toEqual([{}]);
 
   const posted: unknown[] = [];
   await page.route((url) => url.searchParams.get('action') === 'sketch-model', (route) => {
@@ -79,19 +99,16 @@ test('the drawings card opens off, by counting only, and cannot draw until a mod
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ model: 'gemini-nano-banana-3' }) });
   });
   await card.getByLabel('Image model').selectOption('gemini-nano-banana-3');
-  await expect(card.getByRole('button', { name: 'Draw missing pictures' })).toBeEnabled();
+  await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeEnabled();
   expect(posted).toEqual([{ model: 'gemini-nano-banana-3' }]);
 });
 
-// Migration 0092: the style every new picture is made in, chosen beside the model.
-test('the style of new pictures is chosen in the same card, and a refusal is said', async ({ page }) => {
-  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 3, remaining: 0 });
-  // The styles are offered in order; Surprise me comes later.
-  await expect(card.getByLabel('Picture style').locator('option')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern']);
-  const style = card.getByLabel('Picture style');
-  await expect(style).toHaveValue('cezanne');
-  await expect(style.locator('option:checked')).toHaveText('Post-Impressionism');
-  await expect(card.getByText('New pictures are made in this style, each dish in a setting of its own.', { exact: false })).toBeVisible();
+test('the default style for everyone is one of the styles by its epoch, and a refusal is said', async ({ page }) => {
+  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', candidates: 0, missing: 0, waiting: 0, failed: 0 });
+  const styles = card.getByRole('group', { name: 'Default style for everyone who has not chosen' });
+  // Surprise me is no one's default: it is written anew for every scene.
+  await expect(styles.getByRole('button')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern']);
+  await expect(styles.getByRole('button', { name: 'Post-Impressionism' })).toHaveAttribute('aria-pressed', 'true');
 
   const posted: unknown[] = [];
   let refuse = false;
@@ -99,82 +116,68 @@ test('the style of new pictures is chosen in the same card, and a refusal is sai
     posted.push(route.request().postDataJSON());
     return refuse
       ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Forbidden' }) })
-      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ style: 'baroque' }) });
+      : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ style: 'cubism' }) });
   });
-  await style.selectOption({ label: 'Baroque' });
-  await expect(style).toHaveValue('baroque');
-  await expect(style).toBeEnabled();
-  expect(posted).toEqual([{ style: 'baroque' }]);
+  await styles.getByRole('button', { name: 'Cubism' }).click();
+  await expect(styles.getByRole('button', { name: 'Cubism' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(styles.getByRole('button', { name: 'Post-Impressionism' })).toHaveAttribute('aria-pressed', 'false');
+  expect(posted).toEqual([{ style: 'cubism' }]);
 
   refuse = true;
-  await style.selectOption('cezanne');
+  await styles.getByRole('button', { name: 'Baroque' }).click();
   await expect(card.getByRole('alert')).toBeVisible();
-  // Not saved: the menu goes back to what is stored.
-  await expect(style).toHaveValue('baroque');
+  // Not saved: the choice stays on what is stored.
+  await expect(styles.getByRole('button', { name: 'Cubism' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('a card answered before migration 0092 shows the default, the still life', async ({ page }) => {
-  const { card } = await openSystem(page, { model: null, drawn: 0, remaining: 0 });
-  await expect(card.getByLabel('Picture style')).toHaveValue('cezanne');
+test('a card answered before migration 0092 shows the default, Post-Impressionism', async ({ page }) => {
+  const { card } = await openSystem(page, { model: null, candidates: 0, missing: 0, waiting: 0, failed: 0 });
+  await expect(card.getByRole('group', { name: 'Default style for everyone who has not chosen' }).getByRole('button', { name: 'Post-Impressionism' }))
+    .toHaveAttribute('aria-pressed', 'true');
 });
 
-test('drawing runs until none are left, and a refused drawing is said, the recipe keeping its photo', async ({ page }) => {
-  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', drawn: 0, remaining: 3 });
+test('painting scenes runs in batches until none are left, a failure said and left out of the rest of the run', async ({ page }) => {
+  const { card, state } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 3, missing: 1, waiting: 0, failed: 0 });
+  await expect(card.getByRole('status').first()).toHaveText('3 recipes without a scene · 0 pictures waiting · 0 failed · 1 scene lacking a style');
   const answers = [
-    { model: 'gemini-nano-banana-3', drawn: 1, remaining: 1, results: [
-      { id: '00000000-0000-4000-8000-000000000001', title: 'Pizza', outcome: 'drawn' },
-      { id: '00000000-0000-4000-8000-000000000002', title: 'Omas Kuchen', outcome: 'failed', error: 'Billing required' },
-    ] },
-    { model: 'gemini-nano-banana-3', drawn: 1, remaining: 0, results: [
-      { id: '00000000-0000-4000-8000-000000000003', title: 'Soup', outcome: 'cover-shows-dish' },
-    ] },
+    { results: [
+      { id: ID(1), title: 'Pizza', outcome: 'queued' },
+      { id: ID(2), title: 'Omas Kuchen', outcome: 'failed', error: 'Billing required' },
+    ], remaining: 2 },
+    { results: [
+      { id: ID(3), title: 'Soup', outcome: 'queued' },
+      { id: ID(4), title: 'Nussecken', outcome: 'queued' },
+    ], remaining: 0 },
   ];
   const bodies: unknown[] = [];
   await page.route((url) => url.searchParams.get('action') === 'sketches', (route) => {
     bodies.push(route.request().postDataJSON());
+    if (answers.length === 1) state.counts = { ...state.counts, candidates: 1, missing: 0, waiting: 22 };
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers.shift()) });
   });
-  await card.getByRole('button', { name: 'Draw missing pictures' }).click();
-  await expect(card.getByRole('status')).toHaveText('1 drawn so far, 0 recipes to look at. 1 new in this run.');
-  await expect(card.getByRole('alert')).toContainText('1 could not be drawn; they keep their photo.');
+  await card.getByRole('button', { name: 'Paint scenes in every style (batch)' }).click();
+  await expect(card.getByRole('status').first()).toHaveText('1 recipe without a scene · 22 pictures waiting · 0 failed');
+  await expect(card.getByText('3 queued in this run.')).toBeVisible();
+  await expect(card.getByRole('alert')).toContainText('1 could not be queued; the recipe keeps the picture it shows.');
   await expect(card.getByRole('alert')).toContainText('Omas Kuchen: Billing required');
   // The failed recipe is left out of the rest of the run.
-  expect(bodies).toEqual([{ limit: 2, skip: [] }, { limit: 2, skip: ['00000000-0000-4000-8000-000000000002'] }]);
+  expect(bodies).toEqual([{ limit: 5, skip: [] }, { limit: 5, skip: [ID(2)] }]);
+  await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeEnabled();
 });
 
-// Recipes whose picture is a drawing in another style are painted again in the
-// chosen one, the old picture staying among their photos.
-test('recipes shown with a picture in another style can be painted again, until none are left', async ({ page }) => {
-  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 11, restyle: 3, remaining: 0 });
-  await expect(card.getByText('3 recipes show a picture in another style.', { exact: false })).toBeVisible();
-  const answers = [
-    { results: [
-      { id: '00000000-0000-4000-8000-000000000001', title: 'Nussecken', outcome: 'drawn' },
-      { id: '00000000-0000-4000-8000-000000000002', title: 'Mousse', outcome: 'failed', error: 'IMAGE_SAFETY' },
-    ], remaining: 2 },
-    // The server counts without the recipes this run skips.
-    { results: [{ id: '00000000-0000-4000-8000-000000000003', title: 'Zimtsterne', outcome: 'drawn' }], remaining: 0 },
-  ];
-  const bodies: unknown[] = [];
-  await page.route((url) => url.searchParams.get('action') === 'restyle', (route) => {
-    bodies.push(route.request().postDataJSON());
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers.shift()) });
+test('collecting finished pictures says what came back and counts again', async ({ page }) => {
+  const { card, state } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 0, missing: 0, waiting: 14, failed: 0 });
+  await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene · 14 pictures waiting · 0 failed');
+  await expect.poll(() => state.collected.length).toBe(1);
+  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'collect-pictures', (route) => {
+    state.collected.push(route.request().postDataJSON());
+    state.counts = { ...state.counts, waiting: 6, failed: 1 };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ done: 7, failed: 1, waiting: 6 }) });
   });
-  await card.getByRole('button', { name: 'Paint again in this style' }).click();
-  await expect(card.getByRole('status').filter({ hasText: '2 new in this run.' })).toBeVisible();
-  await expect(card.getByText('in another style', { exact: false })).toHaveCount(0);
-  await expect(card.getByRole('alert')).toContainText('1 could not be painted again; they keep their picture.');
-  await expect(card.getByRole('alert')).toContainText('Mousse: IMAGE_SAFETY');
-  // The failed recipe is left out of the rest of the run.
-  expect(bodies).toEqual([{ limit: 2, skip: [] }, { limit: 2, skip: ['00000000-0000-4000-8000-000000000002'] }]);
-  await expect(card.getByRole('button', { name: 'Paint again in this style' })).toHaveCount(0);
-});
-
-test('with every picture in the chosen style, nothing is offered to paint again', async ({ page }) => {
-  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', drawn: 11, restyle: 0, remaining: 0 });
-  await expect(card.getByLabel('Picture style')).toHaveValue('cezanne');
-  await expect(card.getByRole('button', { name: 'Paint again in this style' })).toHaveCount(0);
-  await expect(card.getByText('in another style', { exact: false })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Collect finished pictures' }).click();
+  await expect(card.getByText('7 collected, 1 failed, 6 still waiting.')).toBeVisible();
+  await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene · 6 pictures waiting · 1 failed');
+  expect(state.collected).toEqual([{}, {}]);
 });
 
 const PAINTED = 'https://pictures.test/p-new-1.svg';

@@ -165,18 +165,12 @@ describe('POST /api/account?action=new-scene', () => {
     expect(h.db.recipe_scenes.at(-1)).toMatchObject({ created_by: 'me', direction: 'from the side' });
   });
 
-  it('writes the recipe\'s own sketch_url when the owner paints and it is empty, and never overwrites one', async () => {
+  it('never writes the recipe\'s own sketch_url: every reader takes the painting from the scenes', async () => {
     await call('new-scene', { recipeId: RECIPE });
-    expect(h.db.recipes[0].sketch_url).toBe('https://x/new.png');
-    h.db.recipes[0].sketch_url = 'https://x/earlier.png';
-    await call('new-scene', { recipeId: RECIPE });
-    expect(h.db.recipes[0].sketch_url).toBe('https://x/earlier.png');
-  });
-
-  it('never lets a connected account\'s picture become the owner\'s sketch_url', async () => {
+    expect(h.db.recipes[0].sketch_url).toBeNull();
+    // A connected account's picture neither.
     h.db.recipes[0].user_id = 'owner';
-    const res = await call('new-scene', { recipeId: RECIPE });
-    expect(res.statusCode).toBe(200);
+    expect((await call('new-scene', { recipeId: RECIPE })).statusCode).toBe(200);
     expect(h.db.recipes[0].sketch_url).toBeNull();
   });
 

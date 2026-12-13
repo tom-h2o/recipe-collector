@@ -64,7 +64,7 @@ test('everyone else sees the model per task, and nothing to change it with', asy
   await expect(list.getByRole('listitem').filter({ hasText: 'Tagging' })).toContainText('Claude Haiku');
   // A task without its own entry runs on the main model (Sonnet here).
   await expect(list.getByRole('listitem').filter({ hasText: 'Questions about a recipe' })).toContainText('Claude Sonnet');
-  await expect(list.getByRole('listitem')).toHaveCount(9);
+  await expect(list.getByRole('listitem')).toHaveCount(11);
 
   await expect(page.getByLabel(/^Model for /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use recommended' })).toHaveCount(0);

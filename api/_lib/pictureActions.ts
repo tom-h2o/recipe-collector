@@ -132,8 +132,6 @@ export async function newScene(
     created = await createScene(supabase, {
       recipe: { id: recipeId, title: recipe.title, dish_look: recipe.dish_look, sketch_ingredients: recipe.sketch_ingredients },
       avoid, createdBy: userId, style, model, userId, chooseFor: userId,
-      // Only the owner's painting may become the recipe's own column.
-      bridge: recipe.user_id === userId,
       client: options.client, paint: paintNow,
     });
   } catch (err) {

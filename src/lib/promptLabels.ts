@@ -5,6 +5,9 @@ import { msg } from '../i18n';
  * and when it is sent. Keyed by the catalog's ids; tests/unit/promptCatalog.test.ts
  * holds the two lists equal.
  */
+/** When every picture prompt is sent; one text for all of them. */
+const PICTURE_WHEN = msg('Only when the admin has chosen an image model in Admin → System: one style of a scene at once, when a person waits for it, and the other styles through Batch mode.');
+
 export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
   page: {
     title: msg('Recipe from a web page'),
@@ -62,10 +65,16 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     title: msg('Does the cover show the dish?'),
     when: msg('Before a drawing is made: sent with a recipe\'s own photo, which may be a cookbook page or a handwritten card.'),
   },
-  sketch: {
-    title: msg('Drawing of a dish'),
-    when: msg('Only when the admin has chosen an image model in Admin → System: for a recipe without a photo of the dish, from how the dish looks.'),
-  },
+  // One per style and variant of a picture (0093), named by the epoch, never by a painter.
+  'picture-baroque': { title: msg('Picture: Baroque'), when: PICTURE_WHEN },
+  'picture-impressionism': { title: msg('Picture: Impressionism'), when: PICTURE_WHEN },
+  'picture-cezanne': { title: msg('Picture: Post-Impressionism'), when: PICTURE_WHEN },
+  'picture-cubism': { title: msg('Picture: Cubism'), when: PICTURE_WHEN },
+  'picture-pop-frosting': { title: msg('Picture: Pop Art · Frosting'), when: PICTURE_WHEN },
+  'picture-pop-screen-print': { title: msg('Picture: Pop Art · Screen print'), when: PICTURE_WHEN },
+  'picture-pop-sculpture': { title: msg('Picture: Pop Art · Sculpture'), when: PICTURE_WHEN },
+  'picture-modern-abstract': { title: msg('Picture: Modern · Abstract'), when: PICTURE_WHEN },
+  'picture-modern-illustration': { title: msg('Picture: Modern · Illustration'), when: PICTURE_WHEN },
   scene: {
     title: msg('Scene of a picture'),
     when: msg('Before a new scene is painted: where and how the dish is seen, with a title, from a direction picked per recipe.'),
