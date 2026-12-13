@@ -69,7 +69,13 @@ Scene: Fresh from the oven on the windowsill
 Earlier scenes  ▸
 ```
 
-**For this recipe.** Choosing a style here applies to this recipe and to this person only.
+**For this recipe.** Choosing a style here applies to this recipe and to this person only. **It must be plain that a recipe differs from one's own style** (the owner, 2026-12-13), in three places:
+
+- **In the recipe**, a small label on the picture: "Baroque · this recipe only". Tapping it opens the overview.
+- **In the overview**, under the styles: "Differs from your style (Post-Impressionism)" with **Back to my style**.
+- **In Settings**, under "Style of your pictures": "3 recipes show another style" with **Show** (the recipe list filtered to them) and **Use my style everywhere**.
+
+Recipe cards in the list carry no marker: a card has no room to spare, and the label in the recipe and the count in Settings say it. (My call.)
 
 **Create a picture** (a recipe that shows a photo): paints the scene in the person's own style at once and hands the other styles to a batch (within 24 hours); the gallery shows the existing "Creating the picture…" tile until the first is ready. The photo stays the cover until someone chooses the collage as cover; from then on everyone sees the painted picture, each in their own style.
 
@@ -88,7 +94,7 @@ Earlier scenes  ▸
 - **Surprise me** gets its own call (the model the admin chooses for it, Opus to start with), which invents scene **and** look in one, also given a random direction; its text is stored with its picture.
 - **Repaint only this picture replaces** that one picture (a failed picture is not worth keeping); New scene keeps everything.
 - **The public page and the link preview** show what the recipe's owner sees (their style, their choice for this recipe).
-- **Existing pictures**: the 27 recipes get a new scene in every style from the admin backfill. **Every** drawing a recipe has today (each `recipe_images` row with `source = 'sketch'`, not only `sketch_url`: drawing again and restyling kept the old ones) becomes an earlier scene of its own, kind `legacy`, with its one picture; it leaves the gallery, where the collage now stands. Nothing is lost. **The 7 recipes where someone chose a drawing as the cover over their photos** (each has one to three photos; Margret's Marmorkuchen, Shakshuka, Dan Dan Nudeln twice, and others, on 2026-12-13) get the new scene as their cover, so everyone sees it in their own style; the drawing that was the cover becomes an earlier scene (decided by the owner, 2026-12-13). The admin's "Paint again in this style" (restyle) goes, since every style exists.
+- **Existing pictures**: the 27 recipes that show a painted picture (only these, decided by the owner, 2026-12-13; the 31 with a photo as cover get scenes only when someone taps Create a picture) get a new scene in every style from the admin backfill. **Every** drawing a recipe has today (each `recipe_images` row with `source = 'sketch'`, not only `sketch_url`: drawing again and restyling kept the old ones) becomes an earlier scene of its own, kind `legacy`, with its one picture; it leaves the gallery, where the collage now stands. Nothing is lost. **The 7 recipes where someone chose a drawing as the cover over their photos** (each has one to three photos; Margret's Marmorkuchen, Shakshuka, Dan Dan Nudeln twice, and others, on 2026-12-13) get the new scene as their cover, so everyone sees it in their own style; the drawing that was the cover becomes an earlier scene (decided by the owner, 2026-12-13). The admin's "Paint again in this style" (restyle) goes, since every style exists.
 - **Choosing a legacy scene again** (owner only): it is painted in the missing styles first, like New scene (the owner's style at once, the rest through a batch; one unit of the allowance), from the stored `dish_look` and ingredients plus the old setting as its scene text. Until it is complete the recipe keeps showing its current scene. Viewers never trigger this.
 - **When a person's style has no picture for the scene shown** (still being painted, failed or refused, or a style added later): the scene in the admin's default style, else in the owner's style, else any style the scene has; a scene with no picture at all is not shown (the recipe keeps the previous scene or the photo). Switching style never fills a gap.
 - **A new scene becomes the shown one as soon as its first picture is stored** (the owner's own style, painted first); the other styles follow from the batch, within 24 hours, and until then the rule above applies.
