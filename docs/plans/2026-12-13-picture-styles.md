@@ -457,6 +457,8 @@ Copy: "Style of your pictures" / „Stil deiner Bilder“, one chip per style (e
 ## Rollout (after the PR is merged, with the owner)
 
 1. The migration job applies 0093; the System tab shows schema 0093.
-2. `CRON_SECRET` set in Vercel (the owner, Project → Settings → Environment Variables), then a redeploy.
-3. Admin → System → Drawings of dishes: **Paint scenes in every style (batch)** for the 27 recipes (about 3.20 dollars), then **Collect finished pictures** the next day if the daily call has not.
-4. A first look together at the new pictures; style texts tuned in a follow-up if needed.
+2. `CRON_SECRET` set in Vercel (the owner, Project → Settings → Environment Variables), then a redeploy. The System tab's configuration lists it as set.
+3. Once the new build is live: `select public.scenes_from_drawings();` once more in the SQL editor (as the service role or postgres). It is idempotent. A drawing the old server made between the migration and the deploy otherwise stays a gallery row with no scene, and nothing says so.
+4. Check that the schedule reaches the handler with its query string: `vercel schedules invoke collect-pictures`, or its history (`vercel schedules executions list collect-pictures --since 7d`, or Project → Schedules), shows 200, not 401. A 401 means the secret or the query string did not arrive, and pictures are then collected only when an overview or the admin card is opened.
+5. Admin → System → Pictures of dishes: **Paint scenes in every style (batch)** for the 27 recipes (about 3.20 dollars), then **Collect finished pictures** the next day if the daily call has not.
+6. A first look together at the new pictures; style texts tuned in a follow-up if needed.

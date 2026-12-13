@@ -47,6 +47,16 @@ describe('configuration', () => {
     expect(missingGemini['gemini-key'].status).toBe('fail');
     expect(configReport({ ...secrets, GEMINI_API_KEY_1: '', GEMINI_API_KEY: 'x' }).find((r) => r.id === 'gemini-key')?.detail).toBe('Set (GEMINI_API_KEY).');
   });
+
+  it('reports the schedule secret by name, set or missing, never its value', () => {
+    const missing = configReport({ ...secrets }).find((r) => r.id === 'cron-secret');
+    expect(missing).toMatchObject({ label: 'Schedule secret', status: 'warn' });
+    expect(missing?.detail).toMatch(/^CRON_SECRET is not set\. The daily schedule is refused/);
+
+    const items = configReport({ ...secrets, CRON_SECRET: 'cron-secret-value' });
+    expect(items.find((r) => r.id === 'cron-secret')).toMatchObject({ status: 'ok', detail: 'Set (CRON_SECRET).' });
+    expect(JSON.stringify(items)).not.toContain('cron-secret-value');
+  });
 });
 
 describe('reasoning per task', () => {

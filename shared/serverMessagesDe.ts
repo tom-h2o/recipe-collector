@@ -204,6 +204,7 @@ const server: Record<string, string> = {
   'Sentry, server': 'Sentry, Server',
   'Sentry, browser': 'Sentry, Browser',
   'Sentry, source maps': 'Sentry, Source Maps',
+  'Schedule secret': 'Geheimnis für den Zeitplan',
   'Allowed origin (CORS)': 'Erlaubte Herkunft (CORS)',
   'Set ({name}).': 'Gesetzt ({name}).',
   '{names} is not set. Nothing can reach the database.':
@@ -225,6 +226,8 @@ const server: Record<string, string> = {
     '{names} ist nicht gesetzt. Fehler in der App selbst werden nirgends gemeldet.',
   '{names} is not set. Errors from the app arrive, but their stack traces show minified code.':
     '{names} ist nicht gesetzt. Fehler aus der App kommen an, aber ihre Stack-Traces zeigen minifizierten Code.',
+  "{names} is not set. The daily schedule is refused, so finished pictures are collected only when a recipe's pictures or the pictures card are opened.":
+    '{names} ist nicht gesetzt. Der tägliche Zeitplan wird abgewiesen, also werden fertige Bilder nur abgeholt, wenn die Bilder eines Rezepts oder die Karte zu den Bildern geöffnet werden.',
   '{names} is not set. Any website may call the API. Sign-in still protects it, because the token travels in a header rather than a cookie.':
     '{names} ist nicht gesetzt. Jede Website darf die API aufrufen. Die Anmeldung schützt sie trotzdem, weil das Token in einem Header reist und nicht in einem Cookie.',
 

@@ -69,6 +69,8 @@ const CONFIG: ConfigItem[] = [
   { id: 'sentry-server', label: 'Sentry, server', names: ['SENTRY_DSN'], required: false, missing: 'Errors in the server functions are not reported anywhere.' },
   { id: 'sentry-browser', label: 'Sentry, browser', names: ['VITE_SENTRY_DSN'], required: false, missing: 'Errors in the app itself are not reported anywhere.' },
   { id: 'sentry-sourcemaps', label: 'Sentry, source maps', names: ['SENTRY_AUTH_TOKEN'], required: false, missing: 'Errors from the app arrive, but their stack traces show minified code.' },
+  // Vercel sends it to the daily schedule (vercel.json), which refuses every call without it.
+  { id: 'cron-secret', label: 'Schedule secret', names: ['CRON_SECRET'], required: false, missing: "The daily schedule is refused, so finished pictures are collected only when a recipe's pictures or the pictures card are opened." },
   { id: 'allowed-origin', label: 'Allowed origin (CORS)', names: ['ALLOWED_ORIGIN'], required: false, missing: 'Any website may call the API. Sign-in still protects it, because the token travels in a header rather than a cookie.' },
 ];
 
