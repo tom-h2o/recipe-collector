@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-27',
+    date: '2026-12-13',
+    title: msg('Talk to an AI while you cook'),
+    items: [
+      msg('⋯ → Copy for an AI chat copies the recipe as you see it, scaled and translated. Paste it into a chat with Claude or another assistant and ask while you cook.'),
+    ],
+  },
+  {
     id: '2027-01-26',
     date: '2026-12-12',
     title: msg('Earlier pictures are kept'),
