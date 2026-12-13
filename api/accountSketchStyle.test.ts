@@ -39,8 +39,6 @@ vi.mock('./_lib/sketch.js', () => ({
   saveSketchModel: vi.fn(),
   readSketchStyle: () => h.readStyle(),
   saveSketchStyle: (...args: unknown[]) => h.saveStyle(...args),
-  restyleCandidates: async () => [],
-  illustrateRecipe: vi.fn(),
 }));
 vi.mock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
 

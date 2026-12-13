@@ -16,7 +16,8 @@ import { checkRateLimit } from './_lib/rateLimit.js';
 import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
-import { illustrateRecipe, readSketchModel, readSketchStyle, restyleCandidates, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
+import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
+import { firstScene } from './_lib/painting.js';
 import { isPictureStyle } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
 
@@ -495,7 +496,7 @@ async function getLogsPage(supabase: SupabaseClient, page: number, pageSize: num
 /**
  * The drawings backfill (migration 0085). Recipes that may need a drawing:
  * none yet, a description of the dish, and a cover that is missing, not looked
- * at, or not the dish. Each request takes a few (illustrateRecipe: the cover
+ * at, or not the dish. Each request takes a few (firstScene: the cover
  * check where needed, then the drawing; neither from anyone's allowance) and
  * says how many are left. `limit: 0` only counts, and says which model and style are set.
  */
@@ -523,7 +524,7 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
     throw before.error;
   }
   // Recipes shown with a picture in another style, for "Paint again in this style".
-  const summary = { model, style, drawn: drawn.count ?? 0, restyle: (await restyleCandidates(supabase, style)).length };
+  const summary = { model, style, drawn: drawn.count ?? 0, restyle: 0 };
   if (parsed.data.limit === 0 || (before.count ?? 0) === 0) {
     return res.status(200).json({ ...summary, results: [], remaining: before.count ?? 0 });
   }
@@ -537,48 +538,17 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
   const results = await Promise.all((batch ?? []).map(async (r) => ({
     id: r.id as string,
     title: r.title as string,
-    ...await illustrateRecipe(supabase, r.id as string, { model, style }),
+    ...await firstScene(supabase, r.id as string, { model }),
   })));
   const after = await count();
   if (after.error) throw after.error;
   const failed = results.filter((r) => r.outcome === 'failed').length;
   return res.status(200).json({
     ...summary,
-    drawn: summary.drawn + results.filter((r) => r.outcome === 'drawn').length,
+    drawn: summary.drawn + results.filter((r) => r.outcome === 'painted').length,
     results,
     remaining: Math.max(0, (after.count ?? 0) - failed),
   });
-}
-
-/**
- * "Paint again in this style" (Admin → System → Drawings of dishes): recipes
- * shown with a picture the app made in another style (restyleCandidates) get
- * a new one in the chosen style, as if their owner had chosen New picture:
- * the old picture stays among the photos and the new one takes its place on
- * screen. A few per request, from no one's allowance; `skip` leaves out what
- * failed earlier in the run. `limit: 0` only counts.
- */
-async function restyleRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
-  await assertAdmin(auth);
-  const parsed = sketchesSchema.safeParse(input ?? {});
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
-  const supabase = getServerSupabase();
-  const [model, style] = await Promise.all([readSketchModel(supabase), readSketchStyle(supabase)]);
-  const skip = new Set(parsed.data.skip);
-  const waiting = async () => (await restyleCandidates(supabase, style)).filter((r) => !skip.has(r.id));
-  const before = await waiting();
-  if (parsed.data.limit === 0 || before.length === 0) {
-    return res.status(200).json({ model, style, results: [], remaining: before.length });
-  }
-  if (!model) return res.status(409).json({ error: 'Drawing is off: choose an image model first.' });
-
-  const results = await Promise.all(before.slice(0, parsed.data.limit).map(async (r) => ({
-    id: r.id,
-    title: r.title,
-    ...await illustrateRecipe(supabase, r.id, { model, style, force: true }),
-  })));
-  for (const r of results) if (r.outcome === 'failed') skip.add(r.id);
-  return res.status(200).json({ model, style, results, remaining: (await waiting()).length });
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -886,14 +856,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!model) return res.status(409).json({ error: 'Pictures are not switched on.' });
       const rl = await checkRateLimit(supabase, userId);
       if (!rl.allowed) return res.status(429).json({ error: new DailyLimitError(rl.limit).message });
-      const result = await illustrateRecipe(supabase, parsed.data.recipeId, { model, force: true });
+      const result = await firstScene(supabase, parsed.data.recipeId, { model });
       if (result.outcome === 'no-look') {
         return res.status(422).json({ error: 'This recipe has no description of the dish yet. Regenerate its tags first.' });
       }
-      if (result.outcome !== 'drawn') {
+      if (result.outcome !== 'painted') {
         return res.status(502).json({ error: 'The picture could not be created. The recipe stays as it was.' });
       }
-      return res.status(200).json({ sketch_url: result.sketch_url, image_url: result.image_url });
+      return res.status(200).json({ sketch_url: result.url, image_url: null });
     }
 
     // ── POST /api/account?action=delete-recipe — a person: delete a recipe ────
@@ -937,18 +907,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // ── POST /api/account?action=sketches — admin: drawings backfill ──────────
     // Recipes that may need a drawing: none yet, a description of the dish,
     // and a cover that is missing, not looked at, or not the dish. Each request
-    // takes a few (illustrateRecipe: the cover check where needed, then the
+    // takes a few (firstScene: the cover check where needed, then the
     // drawing; neither from anyone's allowance) and says how many are left.
     // `limit: 0` only counts, and says which model is set.
     if (req.method === 'POST' && queryParam(req, 'action') === 'sketches') {
       return await sketchesRoute(res, auth, req.body);
-    }
-
-    // ── POST /api/account?action=restyle — admin: paint again in this style ───
-    // Recipes shown with a picture in another style get one in the chosen
-    // style; the old one stays among the photos. `limit: 0` only counts.
-    if (req.method === 'POST' && queryParam(req, 'action') === 'restyle') {
-      return await restyleRoute(res, auth, req.body);
     }
 
     // ── POST /api/account?action=feedback-status — admin: new / seen / done ───

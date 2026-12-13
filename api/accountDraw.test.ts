@@ -26,7 +26,9 @@ vi.mock('./_lib/supabase.js', async (importOriginal) => ({
 vi.mock('./_lib/sketch.js', () => ({
   readSketchModel: () => h.model(),
   saveSketchModel: vi.fn(),
-  illustrateRecipe: (supabase: unknown, id: string, options: unknown) => h.illustrate(supabase, id, options),
+}));
+vi.mock('./_lib/painting.js', () => ({
+  firstScene: (supabase: unknown, id: string, options: unknown) => h.illustrate(supabase, id, options),
 }));
 vi.mock('./_lib/rateLimit.js', () => ({ checkRateLimit: () => h.allowed() }));
 vi.mock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
@@ -52,15 +54,15 @@ beforeEach(() => {
   h.canEdit.mockResolvedValue(true);
   h.model.mockResolvedValue('gemini-nano-banana-3');
   h.allowed.mockResolvedValue({ allowed: true, limit: 100 });
-  h.illustrate.mockResolvedValue({ outcome: 'drawn', sketch_url: 'https://x/s.png', image_url: null });
+  h.illustrate.mockResolvedValue({ outcome: 'painted', url: 'https://x/s.png' });
 });
 
 describe('POST /api/account?action=draw', () => {
-  it('draws the person\'s own recipe, replacing any drawing, and answers with the new picture', async () => {
+  it('draws the person\'s own recipe, and answers with the new picture', async () => {
     const res = await draw();
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ sketch_url: 'https://x/s.png', image_url: null });
-    expect(h.illustrate).toHaveBeenCalledWith(expect.anything(), RECIPE, { model: 'gemini-nano-banana-3', force: true });
+    expect(h.illustrate).toHaveBeenCalledWith(expect.anything(), RECIPE, { model: 'gemini-nano-banana-3' });
   });
 
   it('refuses someone who is not signed in, or a recipe that is not theirs, before anything is spent', async () => {
