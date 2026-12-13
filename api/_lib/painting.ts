@@ -140,7 +140,11 @@ export async function storePicture(
 /** Paints one style of a scene with the image model and stores it. Throws on failure; logs one row either way. */
 export async function paintNow(
   supabase: SupabaseClient,
-  input: { scene: SceneRow; style: PictureStyleId; variant?: string | null; model: string; userId: string | null; client?: GoogleGenAI },
+  input: {
+    scene: SceneRow; style: PictureStyleId; variant?: string | null; model: string; userId: string | null; client?: GoogleGenAI;
+    /** A person's tap: their scene choice (on the scene's first picture) and, with `pick`, their picture of this style. */
+    chooseFor?: string | null; pick?: boolean;
+  },
 ): Promise<ScenePicture> {
   const { prompt, variant } = await promptFor(supabase, input.scene, input.style, input.variant, input.userId);
   const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
@@ -161,7 +165,9 @@ export async function paintNow(
     modelVersion = value.modelVersion;
     const picture = pictureFromAnswer(value);
     output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
-    return await storePicture(supabase, { scene: input.scene, style: input.style, variant, prompt, picture, userId: input.userId });
+    return await storePicture(supabase, {
+      scene: input.scene, style: input.style, variant, prompt, picture, userId: input.userId, chooseFor: input.chooseFor, pick: input.pick,
+    });
   } catch (err) {
     errorMessage = err instanceof Error ? err.message : String(err);
     throw err;

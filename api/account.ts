@@ -5,22 +5,23 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { setCorsHeaders } from './_lib/cors.js';
 import {
-  getServerSupabase, getUserId, getSettings, canEditRecipe, userOwnsRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
+  getServerSupabase, getUserId, getSettings, userOwnsRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
   AI_TASK_IDS, OFFERED_MODELS, type AiTask,
 } from './_lib/supabase.js';
 import { captureException } from './_lib/sentry.js';
 import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
-import { addSearchWordsAndQuestions, addYieldUnit, DailyLimitError } from './_lib/enrich.js';
-import { checkRateLimit } from './_lib/rateLimit.js';
+import { addSearchWordsAndQuestions, addYieldUnit } from './_lib/enrich.js';
 import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
 import { firstScene } from './_lib/painting.js';
 import { collectBatches } from './_lib/pictureBatch.js';
-import { isPictureStyle } from '../shared/sketchPrompt.js';
+import { newScene, repaint, chooseScene, deletePictures, collectPictures, PictureActionError } from './_lib/pictureActions.js';
+import { newSceneSchema, repaintSchema, useSceneSchema, deletePicturesSchema, collectPicturesSchema } from './_lib/schemas.js';
+import { isPictureStyle, type PictureStyleId } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
 
 /** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
@@ -75,7 +76,6 @@ const sketchStyleSchema = z.object({
   style: z.string().refine((id) => isPictureStyle(id) && id !== 'surprise', { message: 'Not a picture style this app offers' }),
 }).strict();
 
-/** A person's own "Create a drawing". */
 /** One recipe, for drawing it and for deleting it. */
 const recipeIdSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
@@ -860,30 +860,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ done: results.length - failed.length, changed, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
     }
 
-    // ── POST /api/account?action=draw — a person: draw one of their recipes ───
-    // "Create a drawing" / "Draw again" in the recipe's ⋯ menu, own
-    // recipes only, while the admin has drawing on (0085). One unit of the
-    // person's allowance, taken before the call. The drawing goes into the
-    // gallery; a failure leaves the recipe as it was.
-    if (req.method === 'POST' && queryParam(req, 'action') === 'draw') {
+    // ── Pictures (0093): a person's taps on a recipe's scenes ────────────────
+    // new-scene (also Create a picture), repaint, use-scene, delete-pictures,
+    // collect-pictures; the logic and the order of checks are in
+    // _lib/pictureActions.ts. `draw` is the same as new-scene, kept for a
+    // browser on the previous build, which also wants the two columns back.
+    const pictureAction = req.method === 'POST' ? queryParam(req, 'action') : undefined;
+    if (pictureAction && ['draw', 'new-scene', 'repaint', 'use-scene', 'delete-pictures', 'collect-pictures'].includes(pictureAction)) {
       const userId = await getUserId(auth);
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-      const parsed = recipeIdSchema.safeParse(req.body ?? {});
-      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
       const supabase = getServerSupabase();
-      if (!await canEditRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
-      const model = await readSketchModel(supabase);
-      if (!model) return res.status(409).json({ error: 'Pictures are not switched on.' });
-      const rl = await checkRateLimit(supabase, userId);
-      if (!rl.allowed) return res.status(429).json({ error: new DailyLimitError(rl.limit).message });
-      const result = await firstScene(supabase, parsed.data.recipeId, { model });
-      if (result.outcome === 'no-look') {
-        return res.status(422).json({ error: 'This recipe has no description of the dish yet. Regenerate its tags first.' });
+      const body = req.body ?? {};
+      if (pictureAction === 'draw' || pictureAction === 'new-scene') {
+        const parsed = (pictureAction === 'draw' ? recipeIdSchema : newSceneSchema).safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        const done = await newScene(supabase, { recipeId: parsed.data.recipeId, userId });
+        if (pictureAction === 'new-scene') return res.status(200).json({ view: done.view });
+        return res.status(200).json({ sketch_url: done.picture.url, image_url: done.imageUrl, view: done.view });
       }
-      if (result.outcome !== 'painted') {
-        return res.status(502).json({ error: 'The picture could not be created. The recipe stays as it was.' });
+      if (pictureAction === 'repaint') {
+        const parsed = repaintSchema.safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        return res.status(200).json(await repaint(supabase, { ...parsed.data, style: parsed.data.style as PictureStyleId, userId }));
       }
-      return res.status(200).json({ sketch_url: result.url, image_url: result.image_url ?? null });
+      if (pictureAction === 'use-scene') {
+        const parsed = useSceneSchema.safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        return res.status(200).json(await chooseScene(supabase, { ...parsed.data, userId }));
+      }
+      if (pictureAction === 'delete-pictures') {
+        const parsed = deletePicturesSchema.safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        return res.status(200).json(await deletePictures(supabase, { ...parsed.data, userId }));
+      }
+      const parsed = collectPicturesSchema.safeParse(body);
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+      return res.status(200).json(await collectPictures(supabase, { ...parsed.data, userId }));
     }
 
     // ── POST /api/account?action=delete-recipe — a person: delete a recipe ────
@@ -1030,7 +1042,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
-    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof HttpError || err instanceof PictureActionError) return res.status(err.status).json({ error: err.message });
     captureException(err);
     console.error('Account error:', err);
     // Never the raw message: a database error names tables and constraints.

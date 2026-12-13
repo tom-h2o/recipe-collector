@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { YIELD_UNITS } from '../../shared/yieldUnits.js';
+import { PICTURE_STYLES, isPictureStyle } from '../../shared/sketchPrompt.js';
 
 /**
  * Upper bounds on what a request may ask the AI to read. Every endpoint is
@@ -381,3 +382,31 @@ export const sceneResultSchema = z.object({
 export const surpriseResultSchema = z.object({
   picture: z.string().trim().min(1).max(MAX_SURPRISE),
 });
+
+// ── Pictures: a person's actions on scenes (Task 7 of the picture styles) ──
+const pictureStyleField = z.string().refine((id) => isPictureStyle(id), { message: 'Not a picture style this app offers' });
+
+export const newSceneSchema = z.object({ recipeId: z.string().uuid() }).strict();
+
+export const repaintSchema = z.object({
+  recipeId: z.string().uuid(),
+  sceneId: z.string().uuid(),
+  style: pictureStyleField,
+  variant: z.string().min(1).max(40).optional(),
+}).strict().superRefine((value, ctx) => {
+  if (value.variant === undefined) return;
+  const variants = PICTURE_STYLES.find((s) => s.id === value.style)?.variants ?? [];
+  if (!variants.some((v) => v.id === value.variant)) {
+    ctx.addIssue({ code: 'custom', path: ['variant'], message: 'Not a variant of this style' });
+  }
+});
+
+export const useSceneSchema = z.object({ recipeId: z.string().uuid(), sceneId: z.string().uuid() }).strict();
+
+export const deletePicturesSchema = z.object({
+  recipeId: z.string().uuid(),
+  sceneId: z.string().uuid(),
+  pictureId: z.string().uuid().optional(),
+}).strict();
+
+export const collectPicturesSchema = z.object({ recipeId: z.string().uuid().optional() }).strict();
