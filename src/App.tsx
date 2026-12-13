@@ -321,8 +321,9 @@ export default function App() {
       forgetRecipe(deleteTarget.id);
       setDeleteTarget(null);
       setSelectedRecipe(null);
-    } catch {
-      // error toast handled in hook or shown from component
+    } catch (err) {
+      // Nothing else says it: the confirmation stays open and the recipe too.
+      toast.error(err instanceof Error ? translateMessage(err.message) : t('Could not delete the recipe.'));
     }
   }
 
