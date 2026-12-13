@@ -7,7 +7,7 @@ import { DEFAULT_SKETCH_STYLE } from '../../shared/sketchPrompt';
 export interface PictureCounts {
   /** Recipes that show a painting and have no scene of their own. */
   candidates: number;
-  /** Scenes somebody sees that lack a style. */
+  /** Scenes of their own that lack a style: no picture and no job waiting for it. */
   missing: number;
   /** Pictures in Batch mode, waiting to be collected. */
   waiting: number;
@@ -50,6 +50,8 @@ export function usePictureBackfill() {
   const [running, setRunning] = useState(false);
   const [queuedNow, setQueuedNow] = useState(0);
   const [failures, setFailures] = useState<BackfillResult[]>([]);
+  /** Why Batch mode refused every batch of the step that stopped the run. */
+  const [refused, setRefused] = useState<string | null>(null);
   const [collecting, setCollecting] = useState(false);
   const [collected, setCollected] = useState<Collected | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -115,21 +117,28 @@ export function usePictureBackfill() {
     }
   }
 
-  /** Scenes and their styles, a few per request, until none are left; a failure is left out of the rest of the run. */
+  /**
+   * Scenes and their styles, a few per request, until none are left; a
+   * failure is left out of the rest of the run. A step whose every batch Batch
+   * mode refused ends the run: going on would only write scenes for a refusing
+   * API. What it left is sent again by the next run.
+   */
   async function run() {
     stop.current = false;
     setRunning(true);
     setError(null);
+    setRefused(null);
     setQueuedNow(0);
     setFailures([]);
     const skip: string[] = [];
     try {
       for (;;) {
-        const step = await send<{ results: BackfillResult[]; remaining: number }>('/api/account?action=sketches', { limit: PER_REQUEST, skip });
+        const step = await send<{ results: BackfillResult[]; remaining: number; refused?: string }>('/api/account?action=sketches', { limit: PER_REQUEST, skip });
         const failed = step.results.filter((r) => r.outcome === 'failed');
         skip.push(...failed.map((r) => r.id));
         setFailures((list) => [...list, ...failed]);
         setQueuedNow((n) => n + step.results.filter((r) => r.outcome === 'queued').length);
+        if (step.refused) { setRefused(step.refused); break; }
         if (step.remaining === 0 || step.results.length === 0 || skip.length >= MAX_SKIPPED || stop.current) break;
       }
     } catch (err) {
@@ -141,7 +150,7 @@ export function usePictureBackfill() {
   }
 
   return {
-    counts, model, style, savingModel, savingStyle, running, queuedNow, failures, collecting, collected, error,
+    counts, model, style, savingModel, savingStyle, running, queuedNow, failures, refused, collecting, collected, error,
     chooseModel, chooseStyle, run, collect: () => collect(false), stop: () => { stop.current = true; },
   };
 }

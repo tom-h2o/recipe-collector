@@ -797,6 +797,7 @@ const admin: Record<string, string> = {
   '{done} collected, {failed} failed, {waiting} still waiting.': '{done} abgeholt, {failed} fehlgeschlagen, {waiting} warten noch.',
   '{n} could not be queued; the recipe keeps the picture it shows.': '{n} konnte nicht in Auftrag gegeben werden; das Rezept behält sein Bild.',
   '{n} could not be queued; the recipes keep the pictures they show.': '{n} konnten nicht in Auftrag gegeben werden; die Rezepte behalten ihre Bilder.',
+  'Batch mode refused every batch, so the run stopped: {error}': 'Der Batch-Modus hat jeden Batch abgelehnt, deshalb wurde der Lauf angehalten: {error}',
   'Baroque': 'Barock',
   'Impressionism': 'Impressionismus',
   'Post-Impressionism': 'Postimpressionismus',

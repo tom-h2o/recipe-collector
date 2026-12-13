@@ -6,9 +6,10 @@ import { DailyLimitError } from './enrich.js';
 import { readSketchModel } from './sketch.js';
 import { paintNow, createScene, type SceneRow, type ScenePicture } from './painting.js';
 import { queueStyles, collectBatches } from './pictureBatch.js';
+import { sceneNeeds, type JobState } from './styleNeeds.js';
 import { removeUnusedFiles } from './recipeFiles.js';
 import { captureException } from './sentry.js';
-import { DEFAULT_SKETCH_STYLE, PICTURE_STYLE_IDS, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt.js';
+import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt.js';
 
 /**
  * What a person's taps do to a recipe's pictures (migration 0093): a new scene,
@@ -85,13 +86,17 @@ async function stylesOf(supabase: SupabaseClient, sceneId: string): Promise<Set<
   return new Set(((data ?? []) as { style: string }[]).map((p) => p.style));
 }
 
-/** Styles with no picture in the scene and no job waiting for them; the waiting jobs are read right before. */
+/**
+ * Styles that need a new job (styleNeeds.ts): no picture in the scene, no job
+ * waiting, and no failed job that the next batch sends again anyway. Read
+ * right before queueing.
+ */
 async function stylesToQueue(supabase: SupabaseClient, sceneId: string, except: string[] = []): Promise<PictureStyleId[]> {
   const have = await stylesOf(supabase, sceneId);
-  const { data, error } = await supabase.from('picture_jobs').select('style').eq('scene_id', sceneId).eq('status', 'waiting');
+  const { data, error } = await supabase.from('picture_jobs').select('style, status, tries').eq('scene_id', sceneId);
   if (error) throw error;
-  const waiting = new Set(((data ?? []) as { style: string }[]).map((j) => j.style));
-  return PICTURE_STYLE_IDS.filter((s) => !have.has(s) && !waiting.has(s) && !except.includes(s));
+  const { fresh } = sceneNeeds(have, (data ?? []) as JobState[]);
+  return fresh.filter((s) => !except.includes(s));
 }
 
 function wantedStyleOf(view: PictureView): PictureStyleId {

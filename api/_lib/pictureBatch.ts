@@ -6,19 +6,19 @@ import { IMAGE_CONFIG, promptFor, storePicture, type SceneRow } from './painting
 import { pictureFromAnswer } from './sketch.js';
 import { captureException } from './sentry.js';
 import { resolveApiKey, userCanReadRecipe } from './supabase.js';
+import { MAX_TRIES, styleNeed } from './styleNeeds.js';
 
 /**
  * The other styles of a scene go to Gemini's Batch mode (cheaper, finished
  * within hours) and are collected later: when someone opens the overview, when
  * the admin card opens, and once a day by the schedule. A job is a
  * picture_jobs row: waiting, then done or failed. A failed job is sent again
- * with the next batch, until it has been sent MAX_TRIES times. Nothing here
- * takes from the allowance; nobody's view changes while a job is waiting (the
- * gap rule shows another picture).
+ * with the next batch, until it has been sent MAX_TRIES times, and only while
+ * its style still needs it (styleNeeds.ts). Nothing here takes from the
+ * allowance; nobody's view changes while a job is waiting (the gap rule shows
+ * another picture).
  */
 
-/** A job is sent at most this many times; after that its style counts as missing for the admin's backfill. */
-export const MAX_TRIES = 3;
 /** At most this many failed jobs are added to one batch. */
 const MAX_RETRIED = 50;
 /** A waiting job that never got a batch (the function stopped between the two writes) is given up after this. */
@@ -41,15 +41,71 @@ async function markFailed(supabase: SupabaseClient, ids: string[], error: string
   if (updateError) throw updateError;
 }
 
+const keyOf = (row: { scene_id: string; style: string }) => `${row.scene_id}:${row.style}`;
+
+/** Failed jobs that may still be tried: the scene's own first, so the limit never leaves them out, then any others. */
+async function retriableJobs(supabase: SupabaseClient, sceneId: string): Promise<JobRow[]> {
+  const read = async (own: boolean) => {
+    let query = supabase.from('picture_jobs').select().eq('status', 'failed').lt('tries', MAX_TRIES);
+    if (own) query = query.eq('scene_id', sceneId);
+    const { data, error } = await query.order('requested_at', { ascending: false }).limit(MAX_RETRIED);
+    if (error) throw error;
+    return (data ?? []) as JobRow[];
+  };
+  const [own, others] = await Promise.all([read(true), read(false)]);
+  return [...new Map([...own, ...others].map((job) => [job.id, job])).values()].slice(0, MAX_RETRIED);
+}
+
 /**
- * Queues the given styles of a scene and sends them, with every failed job that
- * may still be tried, as one batch. Never throws: a refused batch marks its
- * jobs failed and returns `queued: 0`.
+ * The failed jobs to send again: one per style of a scene, and only while the
+ * style still needs it (no picture, no job waiting for it, which includes the
+ * jobs just made). The others are marked as tried out so they stop coming
+ * back; their style has its picture, or a job on its way.
+ */
+async function stillToResend(supabase: SupabaseClient, failed: JobRow[]): Promise<JobRow[]> {
+  if (failed.length === 0) return [];
+  const sceneIds = [...new Set(failed.map((job) => job.scene_id))];
+  const [pictures, waiting] = await Promise.all([
+    supabase.from('scene_pictures').select('scene_id, style').in('scene_id', sceneIds),
+    supabase.from('picture_jobs').select('scene_id, style, status, tries').in('scene_id', sceneIds).eq('status', 'waiting'),
+  ]);
+  if (pictures.error) throw pictures.error;
+  if (waiting.error) throw waiting.error;
+  const pictured = new Set(((pictures.data ?? []) as { scene_id: string; style: string }[]).map(keyOf));
+  const onItsWay = new Set(((waiting.data ?? []) as { scene_id: string; style: string }[]).map(keyOf));
+
+  const resend: JobRow[] = [];
+  const dropped: string[] = [];
+  const taken = new Set<string>();
+  for (const job of failed) {
+    const key = keyOf(job);
+    const need = styleNeed(pictured.has(key), onItsWay.has(key) ? [{ status: 'waiting', tries: 0 }, job] : [job]);
+    if (need === 'resend' && !taken.has(key)) {
+      taken.add(key);
+      resend.push(job);
+    } else {
+      dropped.push(job.id);
+    }
+  }
+  if (dropped.length > 0) {
+    const { error } = await supabase.from('picture_jobs').update({ tries: MAX_TRIES }).in('id', dropped);
+    // Not worth losing the batch over: they are left out again next time.
+    if (error) captureException(error);
+  }
+  return resend;
+}
+
+/**
+ * Queues the given styles of a scene and sends them, with the failed jobs that
+ * may still be tried (stillToResend), as one batch. Callers pass the styles
+ * that need a new job (styleNeeds.ts). Never throws: a refused batch marks its
+ * jobs failed and returns `queued: 0` with the reason in `error`; nothing to
+ * send returns `error: null`.
  */
 export async function queueStyles(
   supabase: SupabaseClient,
   input: { scene: SceneRow; styles: PictureStyleId[]; model: string; userId: string | null; client?: GoogleGenAI },
-): Promise<{ batchName: string | null; queued: number }> {
+): Promise<{ batchName: string | null; queued: number; error: string | null }> {
   const created: JobRow[] = [];
   try {
     const rows: Record<string, unknown>[] = [];
@@ -69,10 +125,8 @@ export async function queueStyles(
       created.push(...((data ?? []) as JobRow[]));
     }
 
-    const { data: failedBefore, error: failedError } = await supabase.from('picture_jobs').select().eq('status', 'failed').lt('tries', MAX_TRIES).limit(MAX_RETRIED);
-    if (failedError) throw failedError;
-    const jobs = [...created, ...((failedBefore ?? []) as JobRow[])];
-    if (jobs.length === 0) return { batchName: null, queued: 0 };
+    const jobs = [...created, ...await stillToResend(supabase, await retriableJobs(supabase, input.scene.id))];
+    if (jobs.length === 0) return { batchName: null, queued: 0, error: null };
 
     try {
       const client = input.client ?? getGeminiClient(resolveApiKey({ gemini_model: '', task_models: {}, temperature_unit: 'C' }));
@@ -91,18 +145,18 @@ export async function queueStyles(
           .update({ batch_name: batch.name, status: 'waiting', error: null, tries: job.tries + 1 }).eq('id', job.id);
         if (error) throw error;
       }
-      return { batchName: batch.name, queued: jobs.length };
+      return { batchName: batch.name, queued: jobs.length, error: null };
     } catch (err) {
       // Refused (or not recorded): sent again with the next batch, up to the limit.
       await Promise.all(jobs.map((job) => markFailed(supabase, [job.id], messageOf(err), job.tries + 1)));
       captureException(err);
-      return { batchName: null, queued: 0 };
+      return { batchName: null, queued: 0, error: messageOf(err) };
     }
   } catch (err) {
     // Whatever went wrong before the batch: no job stays waiting without one.
     try { await markFailed(supabase, created.map((j) => j.id), messageOf(err), 1); } catch { /* the original error is the one to report */ }
     captureException(err);
-    return { batchName: null, queued: 0 };
+    return { batchName: null, queued: 0, error: messageOf(err) };
   }
 }
 

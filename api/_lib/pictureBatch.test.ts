@@ -102,7 +102,7 @@ describe('queueStyles', () => {
     const db = fakeDatabase({ recipes: [{ ...recipe }], picture_jobs: [] });
     const { client, create } = batchClient();
     const out = await queueStyles(db.supabase, { scene, styles: [...six], model: MODEL, userId: 'u1', client });
-    expect(out).toEqual({ batchName: 'batches/new', queued: 6 });
+    expect(out).toEqual({ batchName: 'batches/new', queued: 6, error: null });
     expect(create).toHaveBeenCalledTimes(1);
     const call = create.mock.calls[0][0] as { model: string; src: { metadata: { job_id: string }; config: { imageConfig: unknown } }[]; config: { displayName: string } };
     expect(call.model).toBe(MODEL);
@@ -134,7 +134,7 @@ describe('queueStyles', () => {
     const db = fakeDatabase({ recipes: [{ ...recipe }], picture_jobs: [] });
     const { client } = batchClient({ createError: new Error('quota exhausted') });
     const out = await queueStyles(db.supabase, { scene, styles: ['baroque', 'pop'], model: MODEL, userId: null, client });
-    expect(out).toEqual({ batchName: null, queued: 0 });
+    expect(out).toEqual({ batchName: null, queued: 0, error: 'quota exhausted' });
     expect(db.tables.picture_jobs).toHaveLength(2);
     for (const j of db.tables.picture_jobs) expect(j).toMatchObject({ status: 'failed', error: 'quota exhausted', tries: 1 });
   });
@@ -154,11 +154,49 @@ describe('queueStyles', () => {
   });
 
   it('adds at most 50 failed jobs to a batch', async () => {
-    const failed = Array.from({ length: 70 }, (_, i) => job({ id: `f${i}`, status: 'failed', tries: 1 }));
+    const failed = Array.from({ length: 70 }, (_, i) => job({ id: `f${i}`, scene_id: `other-${i}`, status: 'failed', tries: 1 }));
     const db = fakeDatabase({ recipes: [{ ...recipe }], picture_jobs: failed });
     const { client, create } = batchClient();
     await queueStyles(db.supabase, { scene, styles: [], model: MODEL, userId: null, client });
     expect((create.mock.calls[0][0] as { src: unknown[] }).src).toHaveLength(50);
+  });
+
+  it('sends the scene\'s own failed jobs first, however many others have failed', async () => {
+    const others = Array.from({ length: 60 }, (_, i) => job({ id: `f${i}`, scene_id: `other-${i}`, status: 'failed', tries: 1 }));
+    const own = [job({ id: 'own-cubism', style: 'cubism', status: 'failed', tries: 2 }), job({ id: 'own-pop', style: 'pop', status: 'failed', tries: 1 })];
+    const db = fakeDatabase({ recipes: [{ ...recipe }], picture_jobs: [...others, ...own] });
+    const { client, create } = batchClient();
+    await queueStyles(db.supabase, { scene, styles: [], model: MODEL, userId: null, client });
+    const ids = (create.mock.calls[0][0] as { src: { metadata: { job_id: string } }[] }).src.map((r) => r.metadata.job_id);
+    expect(ids).toHaveLength(50);
+    expect(ids.slice(0, 2)).toEqual(['own-cubism', 'own-pop']);
+  });
+
+  it('never sends a style twice: not where it has a picture or a job waiting, not beside a new job, and one failed job per style', async () => {
+    const db = fakeDatabase({
+      recipes: [{ ...recipe }],
+      scene_pictures: [{ id: 'p1', scene_id: 's1', style: 'cubism' }],
+      picture_jobs: [
+        job({ id: 'pictured', style: 'cubism', status: 'failed', tries: 1 }),
+        job({ id: 'on-its-way', style: 'pop', status: 'waiting', tries: 1 }),
+        job({ id: 'beside-waiting', style: 'pop', status: 'failed', tries: 1 }),
+        job({ id: 'beside-new', style: 'baroque', status: 'failed', tries: 1 }),
+        job({ id: 'modern-1', style: 'modern', status: 'failed', tries: 1 }),
+        job({ id: 'modern-2', style: 'modern', status: 'failed', tries: 2 }),
+        job({ id: 'elsewhere', scene_id: 's2', style: 'modern', status: 'failed', tries: 2 }),
+      ],
+    });
+    const { client, create } = batchClient();
+    // A caller asking for baroque although a failed job of it may still be tried.
+    await queueStyles(db.supabase, { scene, styles: ['baroque'], model: MODEL, userId: null, client });
+    const ids = (create.mock.calls[0][0] as { src: { metadata: { job_id: string } }[] }).src.map((r) => r.metadata.job_id);
+    const fresh = db.tables.picture_jobs.find((j) => j.style === 'baroque' && j.tries === 1 && j.status === 'waiting' && j.id !== 'beside-new');
+    expect(ids).toEqual([fresh?.id, 'modern-1', 'elsewhere']);
+    // Left out for good: the style has its picture or its job.
+    for (const id of ['pictured', 'beside-waiting', 'beside-new', 'modern-2']) {
+      expect(db.tables.picture_jobs.find((j) => j.id === id), id).toMatchObject({ status: 'failed', tries: 3 });
+    }
+    expect(db.tables.picture_jobs.find((j) => j.id === 'on-its-way')).toMatchObject({ status: 'waiting', batch_name: 'batches/a' });
   });
 });
 

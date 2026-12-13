@@ -21,9 +21,12 @@ const DEFAULT_STYLES = PICTURE_STYLE_IDS.filter((id) => id !== 'surprise');
  * **Paint scenes in every style (batch)** gives each recipe that shows a
  * painting and has no scene of its own a scene, and queues all seven styles
  * of it for Gemini's Batch mode (half the price, finished within a day); then
- * the styles that scenes somebody sees lack. Nothing is painted at once and
- * nothing is taken from anyone's allowance. **Collect finished pictures**
- * brings in what the batches have finished; opening the card does it once.
+ * the styles that scenes of their own lack. Nothing is painted at once and
+ * nothing is taken from anyone's allowance. A scene whose pictures failed
+ * or were never queued counts as lacking a style and is sent again. A step
+ * in which Batch mode refused every batch stops the run and says why.
+ * **Collect finished pictures** brings in what the batches have finished;
+ * opening the card does it once.
  */
 export function SketchBackfill() {
   const t = useT();
@@ -118,6 +121,9 @@ export function SketchBackfill() {
 
       {b.failures.length > 0 && (
         <div role="alert" className="text-sm text-red-700 dark:text-red-400 space-y-1">
+          {b.refused && (
+            <p>{t('Batch mode refused every batch, so the run stopped: {error}', { error: translateMessage(b.refused) })}</p>
+          )}
           <p>
             {tn(
               b.failures.length,

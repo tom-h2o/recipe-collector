@@ -298,6 +298,24 @@ describe('POST /api/account?action=use-scene', () => {
     expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ['pop'] }));
   });
 
+  it('sends no new job beside a failed one still to be sent again, and one for a style tried three times', async () => {
+    h.db.scene_pictures = ALL.filter((s) => s !== 'cubism' && s !== 'pop' && s !== 'modern').map((s) => picture(s));
+    h.db.picture_jobs = [
+      { scene_id: SCENE, style: 'cubism', status: 'failed', tries: 1 },
+      { scene_id: SCENE, style: 'pop', status: 'failed', tries: 3 },
+    ];
+    await call('use-scene', body);
+    expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ['pop', 'modern'] }));
+  });
+
+  it('a scene whose only lacking style has a failed job still to be sent again costs nothing', async () => {
+    h.db.scene_pictures = ALL.filter((s) => s !== 'cubism').map((s) => picture(s));
+    h.db.picture_jobs = [{ scene_id: SCENE, style: 'cubism', status: 'failed', tries: 2 }];
+    await call('use-scene', body);
+    expect(h.allowed).not.toHaveBeenCalled();
+    expect(h.queue).not.toHaveBeenCalled();
+  });
+
   it('a scene whose styles are all there or waiting costs nothing', async () => {
     h.db.scene_pictures = ALL.filter((s) => s !== 'cubism').map((s) => picture(s));
     h.db.picture_jobs = [{ scene_id: SCENE, style: 'cubism', status: 'waiting' }];

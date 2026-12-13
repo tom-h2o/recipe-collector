@@ -1,9 +1,10 @@
 import type { GoogleGenAI } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { writeScene } from './scenes.js';
-import { MAX_TRIES, queueStyles } from './pictureBatch.js';
+import { queueStyles } from './pictureBatch.js';
 import type { SceneRow } from './painting.js';
 import { captureException } from './sentry.js';
+import { sceneNeeds, type JobState } from './styleNeeds.js';
 import { PICTURE_STYLE_IDS, type PictureStyleId } from '../../shared/sketchPrompt.js';
 
 /**
@@ -15,13 +16,19 @@ import { PICTURE_STYLE_IDS, type PictureStyleId } from '../../shared/sketchPromp
  * owner chose it over the photo, or there is no photo of the dish) and has no
  * scene of its own gets one, written by one text call, and all seven styles of
  * it go to Gemini's Batch mode; the card's Collect, its opening and the daily
- * schedule bring the pictures in. A scene somebody sees that lacks a style (a
- * style added later, or a picture that failed MAX_TRIES times) has that style
- * queued. An earlier drawing (kind `legacy`) is not given new styles: it is
- * seen only until the new scene has a picture. Nothing here takes from
- * anyone's allowance, and every AI call leaves its own gemini_logs row where
- * it is made (scenes.ts). The scenes are the owner's default: created_by,
- * choose_for and the log rows' user all stay null.
+ * schedule bring the pictures in. Any scene of its own (kind `scene`, seen or
+ * not, with pictures or none) that lacks a style, no picture of it and no job
+ * waiting for it, is work too (styleNeeds.ts): its failed job is sent again
+ * while it may still be tried, else the style gets a new job. So a picture
+ * that failed in the batch, or a scene whose function stopped before its
+ * batch, is left for the next run and never stranded. An earlier drawing (kind
+ * `legacy`) is not given new styles: it is seen only until the new scene has a
+ * picture. A step in which Batch mode refused every batch says so, and the
+ * card's run stops there, rather than writing a scene for every recipe against
+ * a refusing API. Nothing here takes from anyone's allowance, and every AI
+ * call leaves its own gemini_logs row where it is made (scenes.ts). The scenes
+ * are the owner's default: created_by, choose_for and the log rows' user all
+ * stay null.
  *
  * Counted from rows read in pages of PAGE, never from one request: the API
  * stops at 1000 rows without saying so.
@@ -30,8 +37,6 @@ import { PICTURE_STYLE_IDS, type PictureStyleId } from '../../shared/sketchPromp
 const PAGE = 1000;
 /** Ids per `in (…)` filter, to keep the address of a request short. */
 const IDS_PER_REQUEST = 100;
-/** pictures_in_use() calls at a time. */
-const VIEWS_AT_ONCE = 10;
 
 export const BACKFILL_LIMIT = { default: 5, max: 10 } as const;
 
@@ -47,7 +52,7 @@ type DbError = { message?: string; code?: string };
 
 function fail(error: DbError): never {
   const missing = ['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code ?? '')
-    || /recipe_scenes|scene_pictures|picture_jobs|pictures_in_use|painting_over_photo/.test(error.message ?? '');
+    || /recipe_scenes|scene_pictures|picture_jobs|painting_over_photo/.test(error.message ?? '');
   if (missing) throw new PicturesNotReadyError();
   throw error;
 }
@@ -83,7 +88,8 @@ const RECIPE_COLUMNS = 'id, title, created_at, image_url, cover_shows_dish, dish
 const noPhotoOfDish = (r: RecipeRow) => !r.image_url?.trim() || r.cover_shows_dish === false;
 
 export interface Candidate { id: string; title: string; dish_look: string; sketch_ingredients: string[] | null }
-export interface MissingScene { scene: SceneRow; title: string; styles: PictureStyleId[] }
+/** A scene of its own lacking styles: `fresh` need a new job, `resend` have a failed job the next batch sends again. */
+export interface MissingScene { scene: SceneRow; title: string; fresh: PictureStyleId[]; resend: PictureStyleId[] }
 
 /** What the backfill has left, without what this run skips (recipe ids and scene ids). */
 async function readWork(supabase: SupabaseClient, skip: ReadonlySet<string>): Promise<{ candidates: Candidate[]; missing: MissingScene[] }> {
@@ -102,38 +108,27 @@ async function readWork(supabase: SupabaseClient, skip: ReadonlySet<string>): Pr
     .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
     .map((r) => ({ id: r.id, title: r.title, dish_look: r.dish_look!.trim(), sketch_ingredients: r.sketch_ingredients ?? null }));
 
-  // The scenes somebody sees: the owner's, and any a connected account chose.
-  const seen = new Set<string>();
-  for (const group of inGroups([...new Set(own.filter((s) => !skip.has(s.id)).map((s) => s.recipe_id))], VIEWS_AT_ONCE)) {
-    const answers = await Promise.all(group.map((recipeId) => supabase.rpc('pictures_in_use', { p_recipe: recipeId })));
-    for (const { data, error } of answers) {
-      if (error) fail(error);
-      for (const row of (data ?? []) as { scene_id: string }[]) seen.add(row.scene_id);
-    }
-  }
-  const seenScenes = own.filter((s) => seen.has(s.id) && !skip.has(s.id));
-
-  // A style is there when it has a picture or a job still to come: waiting,
-  // or failed and sent again with the next batch.
-  const present = new Map<string, Set<string>>();
-  const mark = (sceneId: string, style: string) => present.set(sceneId, (present.get(sceneId) ?? new Set()).add(style));
-  for (const group of inGroups(seenScenes.map((s) => s.id), IDS_PER_REQUEST)) {
+  // Every scene of its own, seen or not: what each style still needs.
+  const open = own.filter((s) => !skip.has(s.id));
+  const picturesOf = new Map<string, string[]>();
+  const jobsOf = new Map<string, JobState[]>();
+  for (const group of inGroups(open.map((s) => s.id), IDS_PER_REQUEST)) {
     const [pictures, jobs] = await Promise.all([
       readAll<{ scene_id: string; style: string }>((a, b) => supabase.from('scene_pictures').select('id, scene_id, style')
         .in('scene_id', group).order('id', { ascending: true }).range(a, b)),
-      readAll<{ scene_id: string; style: string; status: string; tries: number }>((a, b) => supabase.from('picture_jobs')
+      readAll<JobState & { scene_id: string }>((a, b) => supabase.from('picture_jobs')
         .select('id, scene_id, style, status, tries').in('scene_id', group).order('id', { ascending: true }).range(a, b)),
     ]);
-    for (const p of pictures) mark(p.scene_id, p.style);
-    for (const j of jobs) if (j.status === 'waiting' || (j.status === 'failed' && j.tries < MAX_TRIES)) mark(j.scene_id, j.style);
+    for (const p of pictures) picturesOf.set(p.scene_id, [...(picturesOf.get(p.scene_id) ?? []), p.style]);
+    for (const j of jobs) jobsOf.set(j.scene_id, [...(jobsOf.get(j.scene_id) ?? []), j]);
   }
-  const missing = seenScenes
+  const missing = open
     .map((scene) => ({
       scene,
       title: byId.get(scene.recipe_id)?.title ?? '',
-      styles: PICTURE_STYLE_IDS.filter((style) => !present.get(scene.id)?.has(style)),
+      ...sceneNeeds(picturesOf.get(scene.id) ?? [], jobsOf.get(scene.id) ?? []),
     }))
-    .filter((m) => m.styles.length > 0);
+    .filter((m) => m.fresh.length + m.resend.length > 0);
 
   return { candidates, missing };
 }
@@ -180,38 +175,50 @@ async function writeOwnersScene(supabase: SupabaseClient, recipe: Candidate): Pr
   return data as SceneRow;
 }
 
+/** A scene's outcome, and whether a batch was tried for it at all. */
+type Sent = Pick<BackfillResult, 'outcome' | 'error'> & { tried: boolean };
+
+/** Whether every style of a scene has its picture or a job on its way (styleNeeds.ts). */
+async function nothingLacking(supabase: SupabaseClient, sceneId: string): Promise<boolean> {
+  const [pictures, jobs] = await Promise.all([
+    supabase.from('scene_pictures').select('style').eq('scene_id', sceneId),
+    supabase.from('picture_jobs').select('style, status, tries').eq('scene_id', sceneId),
+  ]);
+  if (pictures.error || jobs.error) return false;
+  const { fresh, resend } = sceneNeeds(((pictures.data ?? []) as { style: string }[]).map((p) => p.style), (jobs.data ?? []) as JobState[]);
+  return fresh.length + resend.length === 0;
+}
+
 /**
- * Queues styles of a scene. A refused batch leaves its jobs failed, to be sent
- * again with the next one; a new scene with no job at all (no prompt could be
- * made) is deleted, so the recipe stays a candidate.
+ * Queues the styles of a scene that need a new job; queueStyles sends its
+ * failed jobs that may still be tried with them. A refused batch leaves the
+ * jobs failed, to be sent again with the next one. Nothing sent may mean an
+ * earlier batch of the step already carried this scene's failed jobs.
  */
 async function queueScene(
   supabase: SupabaseClient,
   scene: SceneRow,
   styles: readonly PictureStyleId[],
   input: { model: string; client?: GoogleGenAI },
-  isNew: boolean,
-): Promise<Pick<BackfillResult, 'outcome' | 'error'>> {
-  const { batchName } = await queueStyles(supabase, { scene, styles: [...styles], model: input.model, userId: null, client: input.client });
-  if (batchName) return { outcome: 'queued' };
-  const { data, error } = await supabase.from('picture_jobs').select('error').eq('scene_id', scene.id).limit(1);
-  const job = error ? undefined : ((data ?? []) as { error: string | null }[])[0];
-  if (isNew && !error && !job) {
-    await supabase.from('recipe_scenes').delete().eq('id', scene.id);
-    return { outcome: 'failed', error: 'No picture of this scene could be queued.' };
-  }
-  return { outcome: 'failed', error: job?.error ?? 'The batch was refused; its pictures are sent again with the next one.' };
+): Promise<Sent> {
+  const out = await queueStyles(supabase, { scene, styles: [...styles], model: input.model, userId: null, client: input.client });
+  if (out.batchName) return { outcome: 'queued', tried: true };
+  if (out.error) return { outcome: 'failed', error: out.error, tried: true };
+  if (await nothingLacking(supabase, scene.id)) return { outcome: 'queued', tried: false };
+  return { outcome: 'failed', error: 'No picture of this scene could be queued.', tried: false };
 }
 
 /**
  * One step of the backfill: at most `limit` items, recipes without a scene
- * first (oldest first), then seen scenes lacking a style. `remaining` is what
- * is left after it, without the skipped ids.
+ * first (oldest first), then scenes of their own lacking a style. `remaining`
+ * is what is left after it, without the skipped ids. When Batch mode refused
+ * every batch the step tried, `refused` says why, and the card's run stops:
+ * the next step would only write more scenes for a refusing API.
  */
 export async function backfillStep(
   supabase: SupabaseClient,
   input: { limit: number; skip: string[]; model: string; client?: GoogleGenAI },
-): Promise<{ results: BackfillResult[]; remaining: number }> {
+): Promise<{ results: BackfillResult[]; remaining: number; refused?: string }> {
   const work = await readWork(supabase, new Set(input.skip));
   const recipes = work.candidates.slice(0, input.limit);
   const scenes = work.missing.slice(0, Math.max(0, input.limit - recipes.length));
@@ -225,19 +232,26 @@ export async function backfillStep(
   // …and queued one after another: each batch also carries the failed jobs
   // still to be sent again, which two batches at once would both send.
   const results: BackfillResult[] = [];
+  const sent: Sent[] = [];
+  const add = (id: string, title: string, { tried, ...outcome }: Sent) => {
+    results.push({ id, title, ...outcome });
+    sent.push({ tried, ...outcome });
+  };
   for (const [i, recipe] of recipes.entries()) {
     const done = written[i];
-    results.push('error' in done
-      ? { id: recipe.id, title: recipe.title, outcome: 'failed', error: done.error }
-      : { id: recipe.id, title: recipe.title, ...await queueScene(supabase, done.scene, PICTURE_STYLE_IDS, input, true) });
+    if ('error' in done) add(recipe.id, recipe.title, { outcome: 'failed', error: done.error, tried: false });
+    else add(recipe.id, recipe.title, await queueScene(supabase, done.scene, PICTURE_STYLE_IDS, input));
   }
   for (const missing of scenes) {
-    results.push({ id: missing.scene.id, title: missing.title, ...await queueScene(supabase, missing.scene, missing.styles, input, false) });
+    add(missing.scene.id, missing.title, await queueScene(supabase, missing.scene, missing.fresh, input));
   }
 
+  const tried = sent.filter((s) => s.tried);
+  const refused = tried.length > 0 && tried.every((s) => s.outcome === 'failed') ? tried[0].error : undefined;
   return {
     results,
     remaining: work.candidates.length - recipes.length + work.missing.length - scenes.length,
+    ...(refused ? { refused } : {}),
   };
 }
 

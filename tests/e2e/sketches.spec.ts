@@ -165,6 +165,31 @@ test('painting scenes runs in batches until none are left, a failure said and le
   await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeEnabled();
 });
 
+test('a step in which Batch mode refused every batch stops the run and says why', async ({ page }) => {
+  const { card, state } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 27, missing: 0, waiting: 0, failed: 0 });
+  const bodies: unknown[] = [];
+  await page.route((url) => url.searchParams.get('action') === 'sketches', (route) => {
+    bodies.push(route.request().postDataJSON());
+    // The scenes are written; their pictures failed and are sent again by the next run.
+    state.counts = { ...state.counts, candidates: 25, missing: 2, failed: 14 };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      results: [
+        { id: ID(1), title: 'Pizza', outcome: 'failed', error: 'Billing required' },
+        { id: ID(2), title: 'Soup', outcome: 'failed', error: 'Billing required' },
+      ],
+      remaining: 27,
+      refused: 'Billing required',
+    }) });
+  });
+  await card.getByRole('button', { name: 'Paint scenes in every style (batch)' }).click();
+  await expect(card.getByRole('alert')).toContainText('Batch mode refused every batch, so the run stopped: Billing required');
+  await expect(card.getByRole('alert')).toContainText('2 could not be queued; the recipes keep the pictures they show.');
+  await expect(card.getByRole('status').first()).toHaveText('25 recipes without a scene · 0 pictures waiting · 14 failed · 2 scenes lacking a style');
+  // One step only, although 27 were left.
+  expect(bodies).toEqual([{ limit: 5, skip: [] }]);
+  await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeEnabled();
+});
+
 test('collecting finished pictures says what came back and counts again', async ({ page }) => {
   const { card, state } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 0, missing: 0, waiting: 14, failed: 0 });
   await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene · 14 pictures waiting · 0 failed');

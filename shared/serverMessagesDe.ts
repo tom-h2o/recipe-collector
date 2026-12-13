@@ -349,7 +349,6 @@ const server: Record<string, string> = {
   'Pictures need the latest database migration. Try again in a few minutes.': 'Bilder brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',
   'Not a picture style this app offers': 'Kein Bildstil, den diese App anbietet',
   'No picture of this scene could be queued.': 'Für diese Szene konnte kein Bild in Auftrag gegeben werden.',
-  'The batch was refused; its pictures are sent again with the next one.': 'Der Batch wurde abgelehnt; seine Bilder werden mit dem nächsten noch einmal geschickt.',
   'Pictures are not switched on.': 'Bilder sind nicht eingeschaltet.',
   'This recipe has no description of the dish yet. Regenerate its tags first.': 'Zu diesem Rezept gibt es noch keine Beschreibung des Gerichts. Erzeuge zuerst die Tags neu.',
   'The picture could not be created. The recipe stays as it was.': 'Das Bild konnte nicht erstellt werden. Das Rezept bleibt, wie es war.',
