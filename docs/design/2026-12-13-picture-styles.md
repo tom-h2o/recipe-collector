@@ -16,6 +16,7 @@ Success, for the owner: each person sees the recipes in the style they like and 
 2. A **scene** per recipe (what is shown: viewpoint, moment, place) kept apart from the **style** (how it is painted), so that recipes differ from each other.
 3. A new scene on demand, with the earlier scenes kept.
 4. For any one recipe, a person may choose another style for themselves.
+5. **Everyone who sees a recipe can do everything with its pictures, for themselves** (the owner, 2026-12-13): a connected account looking at another person's recipe can paint a new scene, repaint a picture, choose another picture of a style or another scene. What they choose changes only what they see; what they paint is stored with the recipe, so the owner (and anyone else who sees it) can choose it later.
 
 ## Non-goals
 
@@ -27,7 +28,7 @@ Success, for the owner: each person sees the recipes in the style they like and 
 
 - **Switching style must never call an AI.** The owner does not want every recipe run through the AI each time someone changes their mind; that is why every style is painted ahead.
 - A dish no longer recognisable (a risk for abstract styles and for Surprise me).
-- One person's choice changing what another person sees: their style, their style for one recipe, which scene their own copy shows.
+- One person's choice changing what another person sees: their style, their style for one recipe, the scene and the picture of a style they see, also on a connected account's recipe. (Only the owner's choices reach others, as the default for anyone who has not chosen.)
 - Losing pictures: an earlier scene stays (the owner's rule of 2026-12-12, that drawing again keeps the old picture).
 - Painter names in the release notes (the owner's standing rule about Cézanne, applied to every painter), and in prompts the names of artists whose work is still protected (Warhol, Thiebaud, anyone living or recently dead): such styles are described in words.
 
@@ -64,9 +65,9 @@ Scene: Fresh from the oven on the windowsill
 
    [ Use for this recipe ]      ← this style, for me only
    Back to my style
-   [ New scene ]                ← owner only
-   Repaint only this picture    ← owner only, small
-Earlier scenes  ▸
+   [ New scene ]
+   Repaint only this picture    ← small
+Other scenes  ▸
 ```
 
 **For this recipe.** Choosing a style here applies to this recipe and to this person only. **It must be plain that a recipe differs from one's own style** (the owner, 2026-12-13), in three places:
@@ -77,11 +78,11 @@ Earlier scenes  ▸
 
 Recipe cards in the list carry no sign of it: a card has no room to spare, and the label in the recipe and the count in Settings say it. (My call.)
 
-**Create a picture** (a recipe that shows a photo): paints the scene in the person's own style at once and hands the other styles to a batch (within 24 hours); the gallery shows the existing "Creating the picture…" tile until the first is ready. The photo stays the cover until someone chooses the collage as cover; from then on everyone sees the painted picture, each in their own style.
+**Create a picture** (a recipe that shows a photo; anyone who sees it): paints the scene in the person's own style at once and hands the other styles to a batch (within 24 hours); the gallery shows the existing "Creating the picture…" tile until the first is ready. The photo stays what a person sees until they choose the collage instead (for the owner, as the cover, which is what everyone without a choice of their own sees; for anyone else, for themselves).
 
-**New scene** (owner of the recipe; on a copy, its owner): a new scene is written, with a different direction from the last, and painted in the owner's style at once, the other styles through a batch (about 14 cents). The earlier scene moves to "Earlier scenes" and can be chosen again. **Repaint only this picture**: the same scene in the one style looked at, for a failed picture (text in it, the wrong dish), 3.4 cents. On Pop Art and Modern it asks which variant: "Repaint as: Frosting · Screen print · Sculpture" (Modern: Abstract · Illustration), so a variant can be chosen on purpose; the variant shown is named under the picture ("Pop Art · Screen print"). There is no setting for variants ("always screen print"): mixing at random is the point. On Surprise me, New scene also brings a new idea.
+**New scene** (anyone who sees the recipe): a new scene is written, with a different direction from the last, and painted in the style of the person who asked at once, the other styles through a batch (about 14 cents). From then on that person sees the new scene; the scene they saw before moves to "Other scenes" and can be chosen again. "Other scenes" lists every scene of the recipe but the one the person sees, newest first, each made by someone else named ("by Charlotte"). **Repaint only this picture**: the same scene in the one style looked at, for a failed picture (text in it, the wrong dish), 3.4 cents. On Pop Art and Modern it asks which variant: "Repaint as: Frosting · Screen print · Sculpture" (Modern: Abstract · Illustration), so a variant can be chosen on purpose; the variant shown is named under the picture ("Pop Art · Screen print"). There is no setting for variants ("always screen print"): mixing at random is the point. On Surprise me, New scene also brings a new idea.
 
-**Every picture is kept** (the owner, 2026-12-13: each was paid for). A scene can therefore hold **several pictures of one style**: the first, every repaint, every variant painted on purpose. In the overview a style with more than one carries a small count on its tile; tapping it shows that style's pictures in this scene as a row, the one shown marked, and the owner can show another (**Show this one**). Everyone who sees the recipe in that style sees the one the owner chose, as with the scene itself. Repainting never removes the previous picture; it only becomes the one shown.
+**Every picture is kept** (the owner, 2026-12-13: each was paid for). A scene can therefore hold **several pictures of one style**: the first, every repaint, every variant painted on purpose. In the overview a style with more than one carries a small count on its tile; tapping it shows that style's pictures in this scene as a row, the one the person sees marked, and they can see another instead (**Show this one**). Repainting never removes the previous picture; the new one becomes the one shown to the person who repainted it.
 
 ```
 Pop Art · 3 pictures in this scene
@@ -90,9 +91,11 @@ Pop Art · 3 pictures in this scene
    Repaint as: (Frosting) (Screen print) (Sculpture)
 ```
 
-**The scene's title** is shown under the collage, under the full view of a picture and in the list of earlier scenes. The full scene text is long, English and written for the image model, so only Admin shows it (with the prompt, as Admin → Recipes does today).
+**The scene's title** is shown under the collage, under the full view of a picture and in the list of other scenes. The full scene text is long, English and written for the image model, so only Admin shows it (with the prompt, as Admin → Recipes does today).
 
-**Shared recipes.** Sending a recipe or a collection makes copies, as today; a copy takes the original's scenes and pictures as they are when accepted and then goes its own way. Connected accounts (none in production yet) look into another person's recipes: they see the owner's scenes in their own style and cannot paint.
+**Whose choice counts.** Every choice about a recipe's pictures is a person's own: their style for it, the scene, which picture of a style, whether they see the painting or the photo. **Until a person chooses, they see what the owner chose**, and an owner who has not chosen either sees the scene made last by the owner or the admin backfill and, of each style, the first picture painted in that scene. So a connected account follows the owner's changes until it makes a choice of its own, and a scene or picture someone else painted never becomes the owner's by itself: the owner finds it under "Other scenes" or in a style's row and can choose it. The public link and the link preview show the owner's view.
+
+**Shared recipes.** Sending a recipe or a collection makes copies, as today; a copy takes the original's scenes and pictures as they are when accepted and then goes its own way, with its recipient as owner. Connected accounts (`account_links`; none in production yet) look into another person's recipe itself, without a copy, and can do everything above, for themselves (goal 5).
 
 **Surprise me** is a style like the others: chosen as one's own style, it shows every recipe as its own invented picture. (My call; the owner did not object.)
 
@@ -101,22 +104,25 @@ Pop Art · 3 pictures in this scene
 - **The scene is written by a call of its own** (task `scene`, model chosen by the admin like every task, in Admin → Prompts), not inside the tagging call as first floated: New scene needs it without tagging again. Input: title, `dish_look`, `sketch_ingredients`, and a **direction** the app picks at random from lists (viewpoint × moment × place, e.g. "from directly above", "just cut, a knife beside it", "on a windowsill"), because a language model left alone favours the same few. Output: `scene` (two to four English sentences: what is seen, from where, where, what lies beside it) and a short title in English and German. The scene must fit the dish (chili in a pot on a stove, not on a picnic blanket) and keep it recognisable.
 - **A style says only how a picture is painted.** The setting lists of the painted styles go; the scene replaces them. A variant on a flat or empty ground (the screen print, the abstraction, the illustration, the gallery) keeps the scene's viewpoint and moment and leave out the place.
 - **Surprise me** gets its own call (the model the admin chooses for it, Opus to start with), which invents scene **and** look in one, also given a random direction; its text is stored with its picture.
-- **Which picture of a style is shown** is the owner's choice per scene, like the scene. "Everyone" here means everyone who sees **this** recipe without owning it: a connected account (`account_links`; none in production yet) and the public link. A sent recipe is a copy its recipient owns, with its own choices. Someone looking at a connected account's recipe still sees it in their own style, and may pick a style for that one recipe for themselves, but not which picture of a style is shown. (My call.)
+- **Choices fall back to the owner's** (see "Whose choice counts"): one rule for scene, picture of a style and painting-or-photo, so a connected account that never chooses sees what the owner sees, in its own style. (My call, from the owner's goal 5.)
+- **A tap by someone who does not own the recipe costs their own allowance** (one unit, as for the owner), never the owner's.
 - **The public page and the link preview** show what the recipe's owner sees (their style, their choice for this recipe).
 - **Existing pictures**: the 27 recipes that show a painted picture (only these, decided by the owner, 2026-12-13; the 31 with a photo as cover get scenes only when someone taps Create a picture) get a new scene in every style from the admin backfill. **Every** drawing a recipe has today (each `recipe_images` row with `source = 'sketch'`, not only `sketch_url`: drawing again and restyling kept the old ones) becomes an earlier scene of its own, kind `legacy`, with its one picture; it leaves the gallery, where the collage now stands. Nothing is lost. **The 7 recipes where someone chose a drawing as the cover over their photos** (each has one to three photos; Margret's Marmorkuchen, Shakshuka, Dan Dan Nudeln twice, and others, on 2026-12-13) get the new scene as their cover, so everyone sees it in their own style; the drawing that was the cover becomes an earlier scene (decided by the owner, 2026-12-13). The admin's "Paint again in this style" (restyle) goes, since every style exists.
-- **Choosing a legacy scene again** (owner only): it is painted in the missing styles first, like New scene (the owner's style at once, the rest through a batch; one unit of the allowance), from the stored `dish_look` and ingredients plus the old setting as its scene text. Until it is complete the recipe keeps showing its current scene. Viewers never trigger this.
+- **Choosing a legacy scene again** (anyone who sees the recipe): it is painted in the missing styles first, like New scene (the chooser's style at once, the rest through a batch; one unit of the chooser's allowance), from the stored `dish_look` and ingredients plus the old setting as its scene text. Until it is complete the person keeps seeing their current scene.
 - **When a person's style has no picture for the scene shown** (still being painted, failed or refused, or a style added later): the scene in the admin's default style, else in the owner's style, else any style the scene has; a scene with no picture at all is not shown (the recipe keeps the previous scene or the photo). Switching style never fills a gap.
 - **A new scene becomes the shown one as soon as its first picture is stored** (the owner's own style, painted first); the other styles follow from the batch, within 24 hours, and until then the rule above applies.
-- **A style added later** is painted for each recipe's **current** scene only, by the admin backfill; earlier scenes keep the styles they have.
-- **Deleting** (owner only, in the overview): an earlier scene can be deleted as a whole. The current scene can be deleted only when it is not the cover and there is nothing else it should fall back to but the photo: that is how a mistaken Create a picture on a recipe with a photo is undone. A picture that is not the one shown for its style may be deleted on its own (a failed one with text in it, say); the one shown cannot be, so no gap opens. Nothing is ever deleted except by the owner's tap. Files go through the server with the same "still used elsewhere" check as deleting a recipe, since copies made by sharing point at the same files.
+- **A style added later** is painted, by the admin backfill, only for the scenes someone currently sees (the owner's, and any a connected account has chosen); other scenes keep the styles they have.
+- **Deleting stays with the owner** (in the overview), because it takes a picture from everyone: a scene can be deleted as a whole, and a single picture on its own (a failed one with text in it, say), but **only what nobody sees**: not the owner's own scene or pictures, and not what a connected account has chosen (the overview says "Someone else shows this"), so no gap opens for anyone. A mistaken Create a picture on a recipe with a photo is undone this way, as long as nobody has chosen to see it. Nothing is ever deleted except by the owner's tap. Files go through the server with the same "still used elsewhere" check as deleting a recipe, since copies made by sharing point at the same files. (My call: the owner asked that everyone may do everything for themselves; deleting cannot be for oneself only.)
+- **When a connection ends** a person's choices for the other's recipes go with it; the scenes and pictures they painted stay with the recipe. When an account is deleted its choices go and its scenes keep their pictures (`created_by` cleared).
 
 ## Suggested data shape (the builder may refine it)
 
 - `recipe_scenes`: id, recipe_id, scene text, title_en, title_de, direction, kind (`scene`, or `legacy` for a drawing made before), created_at, created_by.
-- `scene_pictures`: scene_id, style, variant (for Pop Art and Modern), url, prompt as sent, created_at; any number per scene and style, one of them marked as shown (`shown`, or a pointer per scene and style).
-- `recipes.scene_id`: the scene the recipe shows (the owner's choice).
+- `scene_pictures`: id, scene_id, style, variant (for Pop Art and Modern), url, prompt as sent, created_at, created_by; any number per scene and style.
+- `recipe_picture_choices`: user_id, recipe_id, scene_id (null: as the owner), style (null: one's own style), painting_over_photo (null: as the owner). The owner's row is the default for everyone else; the cover stays `recipes.image_url` for the owner.
+- `scene_picture_choices`: user_id, scene_id, style, picture_id (none: as the owner, else the first painted).
 - The person's own style: `settings.sketch_style` on their own row (the column exists since 0092 and RLS lets a person update their row).
-- `recipe_style_choices`: user_id, recipe_id, style.
+- Scenes and pictures are written by the server only (service key), after `userCanReadRecipe()`, which widens to connected accounts; `draw` today is owner only and must widen the same way. The choice tables are a person's own rows, readable and writable only for recipes they can read.
 - Everything that today knows about a recipe's files must know these: `filesOfRecipe()` / `filesStillUsed()` (deleting a recipe), `photosOnlyTheyUse()` (deleting an account), `copyOfRecipe()` and the collection copy (sharing), `recipePicture()`. RLS and pgTAP cases for every new table; `EXPECTED_SCHEMA` raised.
 
 ## Style texts
