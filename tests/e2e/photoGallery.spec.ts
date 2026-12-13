@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBackend';
+import type { PictureFixture } from './support/mockPictures';
 
 /**
  * A recipe's photos on a phone.
@@ -10,6 +11,9 @@ import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBacke
  * thumbnail only opens the photo, full screen, and the two actions are a bar
  * of labelled buttons under it; deleting asks in the same bar. A sideways
  * swipe turns to the next photo.
+ *
+ * Paintings of the dish are not among the photos (migration 0093): they end
+ * the grid as one collage (pictureStyles.spec.ts).
  */
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -21,7 +25,7 @@ const svg = (label: string, fill: string, w: number, h: number) =>
 const PHOTOS = [
   { id: 'img-1', url: 'https://photos.test/1.svg', storage_path: 'one.jpg', source: 'upload', picture: svg('1', '#7a4b2a', 800, 600) },
   { id: 'img-2', url: 'https://photos.test/2.svg', storage_path: null, source: 'website', picture: svg('2', '#2a5d7a', 600, 900) },
-  { id: 'img-3', url: 'https://photos.test/3.svg', storage_path: 'sketches/three.png', source: 'sketch', picture: svg('3', '#3d7a2a', 800, 600) },
+  { id: 'img-3', url: 'https://photos.test/3.svg', storage_path: 'three.jpg', source: 'upload', picture: svg('3', '#3d7a2a', 800, 600) },
 ].map((p, i) => ({ ...p, recipe_id: 'recipe-a', user_id: MOCK_USER.id, sort_order: i, created_at: '2026-12-01T10:00:00Z' }));
 
 interface Backend {
@@ -33,9 +37,14 @@ interface Backend {
 
 async function openRecipe(
   page: Page,
-  { owner = MOCK_USER.id, gallery = PHOTOS, fields = {} }: { owner?: string; gallery?: typeof PHOTOS; fields?: Record<string, unknown> } = {},
+  { owner = MOCK_USER.id, gallery = PHOTOS, fields = {}, pictures }: {
+    owner?: string; gallery?: typeof PHOTOS; fields?: Record<string, unknown>;
+    /** Scenes of paintings; the recipe row below still answers for the recipe. */
+    pictures?: PictureFixture;
+  } = {},
 ): Promise<Backend> {
-  await installMockBackend(page);
+  if (pictures) await installMockBackend(page, { pictures });
+  else await installMockBackend(page);
   const backend: Backend = { patches: [], deleted: [] };
   let photos = gallery.map((p) => ({ ...p, picture: undefined }));
   const recipe = { ...MOCK_RECIPES[0], user_id: owner, image_url: gallery[0].url, ...fields };
@@ -138,34 +147,24 @@ test('deleting the cover says so', async ({ page }) => {
   await expect(viewer(page).getByText('cannot be recovered')).toBeVisible();
 });
 
-test('deleting the newest made picture puts the one before it back, as the cover too', async ({ page }) => {
-  // "New picture" keeps the old one in the gallery; the new one took its
-  // place as the cover.
-  const newer = { ...PHOTOS[2], id: 'img-4', url: 'https://photos.test/4.svg', storage_path: 'sketches/four.png', picture: svg('4', '#7a2a5d', 800, 600), sort_order: 3 };
-  const backend = await openRecipe(page, { gallery: [...PHOTOS, newer], fields: { image_url: newer.url, sketch_url: newer.url } });
-  await page.getByRole('button', { name: 'View photo 4 of 4' }).click();
-  await expect(viewer(page).getByText('This is the cover')).toBeVisible();
+test('the paintings end the grid as one collage, and the photo viewer turns through photos only', async ({ page }) => {
+  const at = '2026-12-13T10:00:00Z';
+  await page.route('https://pictures.test/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg('P', '#5d2a7a', 800, 600) }));
+  await openRecipe(page, {
+    pictures: {
+      scenes: [{ id: 'scene-1', recipe_id: 'recipe-a', title_en: 'On the windowsill', title_de: 'Auf der Fensterbank', created_at: at }],
+      pictures: ['cezanne', 'baroque'].map((style) => ({ id: `p-${style}`, scene_id: 'scene-1', style, url: `https://pictures.test/${style}.svg`, created_at: at })),
+    },
+  });
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  // Add photo, one per photo, and the collage, last; no tile per painting.
+  await expect(gallery.getByRole('button')).toHaveCount(2 + PHOTOS.length);
+  await expect(gallery.getByRole('button').last()).toHaveAccessibleName(/Pictures in every style/);
 
-  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
-  await expect(viewer(page).getByText('the previous picture takes its place')).toBeVisible();
-  await expect(viewer(page).getByText('pick another one afterwards')).toHaveCount(0);
-  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
-
-  await expect.poll(() => backend.deleted).toEqual(['img-4']);
-  await expect.poll(() => backend.patches).toEqual([{ sketch_url: PHOTOS[2].url, image_url: PHOTOS[2].url }]);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog').locator('[data-hero="photo"] img')).toHaveAttribute('src', PHOTOS[2].url);
-});
-
-test('deleting an older made picture changes nothing on the recipe', async ({ page }) => {
-  const newer = { ...PHOTOS[2], id: 'img-4', url: 'https://photos.test/4.svg', storage_path: 'sketches/four.png', picture: svg('4', '#7a2a5d', 800, 600), sort_order: 3 };
-  const backend = await openRecipe(page, { gallery: [...PHOTOS, newer], fields: { sketch_url: newer.url } });
-  await page.getByRole('button', { name: 'View photo 3 of 4' }).click();
-  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
-  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect.poll(() => backend.deleted).toEqual(['img-3']);
-  await expect(counter(page)).toHaveText('3 / 3');
-  expect(backend.patches).toEqual([]);
+  await page.getByRole('button', { name: `View photo ${PHOTOS.length} of ${PHOTOS.length}` }).click();
+  await expect(counter(page)).toHaveText(`${PHOTOS.length} / ${PHOTOS.length}`);
 });
 
 /** A finger dragged sideways across the photo, through the browser's own touch input. */

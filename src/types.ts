@@ -159,6 +159,59 @@ export interface RecipeImage {
 }
 
 /**
+ * What one person sees of a recipe's pictures: the answer of
+ * `my_picture_view` (migration 0093), where the rules live (`picture_view`).
+ * Null fields: nothing of that kind (no scene with a picture yet, no style
+ * chosen for this recipe, no choice of painting or photo).
+ */
+export interface PictureView {
+  /** The scene seen: the person's choice, else the owner's, else the newest the owner or the server made. */
+  scene_id: string | null;
+  /** The style shown: the wanted one if the scene has it, else the admin's default, the owner's, any. */
+  style: string | null;
+  /** The style for this recipe if one was chosen, else the person's own. */
+  wanted_style: string | null;
+  own_style: string | null;
+  /** A style chosen for this recipe only; null: the person's own. */
+  recipe_style: string | null;
+  picture_id: string | null;
+  url: string | null;
+  variant: string | null;
+  /** Of every style the scene has, the picture this person sees. */
+  shown: Record<string, string> | null;
+  painting_over_photo: boolean | null;
+}
+
+/** One picture of a scene in one style (`scene_pictures`); a style may have several. */
+export interface ScenePicture {
+  id: string;
+  scene_id: string;
+  /** A style id from shared/sketchPrompt.ts, or 'marker' for a drawing made before. */
+  style: string;
+  variant: string | null;
+  url: string;
+  created_at: string;
+  created_by: string | null;
+}
+
+/** What a picture of the dish shows (`recipe_scenes`); its text for the image model is not read here. */
+export interface RecipeScene {
+  id: string;
+  recipe_id: string;
+  title_en: string;
+  title_de: string;
+  kind: 'scene' | 'legacy';
+  created_at: string;
+  /** Who asked for it; null: the server. May name an account that no longer exists. */
+  created_by: string | null;
+}
+
+/** A scene with its pictures, oldest first. */
+export interface SceneWithPictures extends RecipeScene {
+  pictures: ScenePicture[];
+}
+
+/**
  * A standing, mutual link between two accounts. Either side sees the other's
  * recipes read-only; writes stay owner-only, enforced by RLS rather than the UI.
  */

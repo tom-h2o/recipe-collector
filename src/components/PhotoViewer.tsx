@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Star, Trash2, X, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SOURCE_LABEL } from '@/lib/photoSources';
-import { drawingInPlaceOf } from '@/lib/pictureAfterDelete';
 import type { RecipeImage } from '@/types';
 import { useT } from '@/i18n';
 
@@ -14,8 +13,6 @@ interface Props {
   /** The photo shown, or null when the viewer is closed. */
   index: number | null;
   coverUrl: string | null;
-  /** The picture the app made that the recipe shows (recipes.sketch_url). */
-  sketchUrl?: string | null;
   busy?: boolean;
   /** A connected account's recipe: look, never change. */
   readOnly?: boolean;
@@ -38,7 +35,7 @@ interface Props {
  * the recipe, and as a portal it is not positioned by the recipe sheet's own
  * `translate`, which a fixed element inside the sheet would be.
  */
-export function PhotoViewer({ images, index, coverUrl, sketchUrl = null, busy, readOnly, onIndexChange, onClose, onDelete, onSetCover }: Props) {
+export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexChange, onClose, onDelete, onSetCover }: Props) {
   const t = useT();
   const open = index !== null && images.length > 0;
   const current = open ? Math.min(index, images.length - 1) : 0;
@@ -110,9 +107,6 @@ export function PhotoViewer({ images, index, coverUrl, sketchUrl = null, busy, r
   }
 
   const isCover = !!shown && !!coverUrl && shown.url === coverUrl;
-  // Deleting the cover that is the recipe's newest made picture puts the
-  // one before it back (afterDeletingPicture), so there is nothing to pick.
-  const coverComesBack = isCover && !!shown && shown.url === sketchUrl && drawingInPlaceOf(images, shown) !== null;
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
@@ -207,9 +201,7 @@ export function PhotoViewer({ images, index, coverUrl, sketchUrl = null, busy, r
                       {shown.storage_path
                         ? t('The file is removed permanently and cannot be recovered.')
                         : t('This removes the link from the gallery. The original stays on the website it came from.')}
-                      {coverComesBack
-                        ? ` ${t('It is currently the recipe image; the previous picture takes its place.')}`
-                        : isCover && ` ${t('It is currently the recipe image, so pick another one afterwards.')}`}
+                      {isCover && ` ${t('It is currently the recipe image, so pick another one afterwards.')}`}
                     </p>
                   </div>
                   <div className="flex gap-2">

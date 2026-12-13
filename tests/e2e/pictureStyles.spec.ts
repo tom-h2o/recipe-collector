@@ -1,0 +1,302 @@
+import { test, expect, type Page } from '@playwright/test';
+import { installMockBackend, MOCK_USER } from './support/mockBackend';
+import type { MockPicture, MockScene, PictureFixture } from './support/mockPictures';
+
+/**
+ * Pictures of dishes in every style (migration 0093). A recipe's gallery ends
+ * with one collage of the scene the person sees, never a tile per style; it
+ * opens an overview of every style and scene, where switching a style or a
+ * picture is a choice of the person's own, written to their own rows, never
+ * an AI call. Painting (New scene, Repaint) goes through /api/account, once
+ * per tap. A recipe shown in a style other than the person's own says so on
+ * its picture.
+ */
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 13, 10, minute)).toISOString();
+
+const SCENE: MockScene = {
+  id: 'scene-1', recipe_id: 'recipe-a', kind: 'scene', created_at: at(30), created_by: null,
+  title_en: 'Fresh from the oven on the windowsill', title_de: 'Frisch aus dem Ofen auf der Fensterbank',
+};
+const CHARLOTTES: MockScene = {
+  id: 'scene-0', recipe_id: 'recipe-a', kind: 'scene', created_at: at(10), created_by: 'charlotte-id',
+  title_en: 'On a picnic blanket in the sun', title_de: 'Auf einer Picknickdecke in der Sonne',
+};
+
+const picture = (id: string, scene: string, style: string, minute: number, variant: string | null = null): MockPicture => ({
+  id, scene_id: scene, style, variant, url: `https://pictures.test/${id}.svg`, created_at: at(minute), created_by: null,
+});
+const PICTURES: MockPicture[] = [
+  picture('p-cezanne', 'scene-1', 'cezanne', 31),
+  picture('p-baroque', 'scene-1', 'baroque', 32),
+  picture('p-impressionism', 'scene-1', 'impressionism', 33),
+  picture('p-pop-1', 'scene-1', 'pop', 34, 'frosting'),
+  picture('p-pop-2', 'scene-1', 'pop', 35, 'screen-print'),
+  picture('p-pop-3', 'scene-1', 'pop', 36, 'sculpture'),
+  picture('p-modern', 'scene-1', 'modern', 37, 'abstract'),
+  picture('p-picnic', 'scene-0', 'cezanne', 11),
+];
+
+const CHARLOTTE = { id: 'charlotte-id', name: 'Charlotte', email: 'charlotte@example.com' };
+
+/** A picture that says which one it is, so nothing needs the network. */
+const svg = (label: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="100%" height="100%" fill="#7a4b2a"/>` +
+  `<text x="50%" y="50%" font-size="80" fill="white" text-anchor="middle">${label}</text></svg>`;
+
+async function openPizza(page: Page, fixture: Partial<PictureFixture> = {}) {
+  const pictures = await installMockBackend(page, {
+    pictures: {
+      scenes: [SCENE, CHARLOTTES],
+      pictures: PICTURES,
+      // Cubism is still in the batch; Surprise me was never asked for.
+      waiting: [{ scene_id: 'scene-1', style: 'cubism' }],
+      drawingOn: true,
+      people: [CHARLOTTE],
+      ...fixture,
+    },
+  });
+  await page.route('https://pictures.test/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(new URL(route.request().url()).pathname) }));
+  await page.goto('/');
+  await page.getByText('Classic Margherita Pizza').first().click();
+  const recipe = page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true });
+  await expect(recipe.getByText('Prepare dough.', { exact: false })).toBeVisible();
+  return { pictures, recipe };
+}
+
+const collage = (page: Page) => page.locator('#recipe-gallery').getByRole('button', { name: /Pictures in every style/ });
+const overview = (page: Page) => page.getByRole('dialog', { name: 'Classic Margherita Pizza in every style' });
+const styles = (page: Page) => overview(page).getByRole('group', { name: 'Styles' });
+
+async function openOverview(page: Page) {
+  await collage(page).click();
+  await expect(overview(page)).toBeVisible();
+  return overview(page);
+}
+
+test('the gallery shows one collage of the scene seen, not a tile per style', async ({ page }) => {
+  const { recipe } = await openPizza(page);
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  // Add photo and the collage; no tile of its own for any style.
+  await expect(gallery.getByRole('button')).toHaveCount(2);
+  await expect(collage(page)).toHaveCount(1);
+  await expect(collage(page)).toContainText('Fresh from the oven on the windowsill');
+  await expect(collage(page).locator('img')).toHaveCount(4);
+  // The style seen comes first.
+  await expect(collage(page).locator('img').first()).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+});
+
+test('the overview marks the style seen, says which one is still being painted, and collects once per opening', async ({ page }) => {
+  const { pictures } = await openPizza(page);
+  const sheet = await openOverview(page);
+  await expect(sheet.getByText('Scene: Fresh from the oven on the windowsill')).toBeVisible();
+
+  await expect(styles(page).getByRole('button')).toHaveCount(7);
+  await expect(styles(page).getByRole('button', { name: /Post-Impressionism/ })).toHaveAttribute('aria-current', 'true');
+  await expect(styles(page).getByRole('button', { name: /Baroque/ })).not.toHaveAttribute('aria-current', 'true');
+  await expect(styles(page).getByRole('button', { name: /Cubism/ })).toContainText('Being painted…');
+  await expect(styles(page).getByRole('button', { name: /Surprise me/ })).not.toContainText('Being painted…');
+
+  // A job is waiting: finished batches are collected when the overview opens, once.
+  const collected = () => pictures.requests.filter((r) => r.action === 'collect-pictures').length;
+  await expect.poll(collected).toBe(1);
+  expect(pictures.requests.find((r) => r.action === 'collect-pictures')?.body).toEqual({ recipeId: 'recipe-a' });
+  await page.waitForTimeout(500);
+  expect(collected()).toBe(1);
+
+  await page.keyboard.press('Escape');
+  await expect(overview(page)).toHaveCount(0);
+  await openOverview(page);
+  await expect.poll(collected).toBe(2);
+});
+
+test('Use for this recipe shows the style on the recipe, and Back to my style takes it away, with no AI call', async ({ page }) => {
+  const { pictures, recipe } = await openPizza(page);
+  const sheet = await openOverview(page);
+
+  await styles(page).getByRole('button', { name: /Baroque/ }).click();
+  await sheet.getByRole('button', { name: 'Use for this recipe' }).click();
+  await expect(styles(page).getByRole('button', { name: /Baroque/ })).toHaveAttribute('aria-current', 'true');
+  await expect(sheet.getByText('Differs from your style (Post-Impressionism)')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Use for this recipe' })).toHaveCount(0);
+  expect(pictures.writes).toEqual([{ table: 'recipe_picture_choices', row: { user_id: MOCK_USER.id, recipe_id: 'recipe-a', style: 'baroque' } }]);
+
+  await page.keyboard.press('Escape');
+  await expect(overview(page)).toHaveCount(0);
+  const label = recipe.getByRole('button', { name: 'Baroque · this recipe only' });
+  await expect(label).toBeVisible();
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-baroque.svg');
+
+  // The label opens the overview.
+  await label.click();
+  await expect(overview(page)).toBeVisible();
+  await overview(page).getByRole('button', { name: 'Back to my style' }).click();
+  await expect(overview(page).getByText('Differs from your style', { exact: false })).toHaveCount(0);
+  await expect(overview(page).getByRole('button', { name: 'Back to my style' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(recipe.getByRole('button', { name: 'Baroque · this recipe only' })).toHaveCount(0);
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+
+  // Choosing is never painting: no route but the collection was called.
+  expect(pictures.requests.map((r) => r.action)).toEqual(['collect-pictures', 'collect-pictures']);
+  expect(pictures.writes.at(-1)).toEqual({ table: 'recipe_picture_choices', row: { user_id: MOCK_USER.id, recipe_id: 'recipe-a', style: null } });
+});
+
+test('a style with three pictures shows the count, and Show this one shows another', async ({ page }) => {
+  const { pictures } = await openPizza(page);
+  const sheet = await openOverview(page);
+  const pop = styles(page).getByRole('button', { name: /Pop Art/ });
+  await expect(pop).toContainText('3');
+  await expect(styles(page).getByRole('button', { name: /Baroque/ })).not.toContainText(/\d/);
+
+  await pop.click();
+  const row = sheet.getByRole('group', { name: 'Pop Art · 3 pictures in this scene' });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Frosting' })).toHaveAttribute('aria-current', 'true');
+  await expect(sheet.getByText('Pop Art · Frosting')).toBeVisible();
+
+  await row.getByRole('button', { name: 'Screen print' }).click();
+  await row.getByRole('button', { name: 'Show this one' }).click();
+  await expect(row.getByRole('button', { name: 'Screen print' })).toHaveAttribute('aria-current', 'true');
+  await expect(row.getByRole('button', { name: 'Frosting' })).not.toHaveAttribute('aria-current', 'true');
+  await expect(sheet.getByText('Pop Art · Screen print')).toBeVisible();
+  expect(pictures.writes).toEqual([{ table: 'scene_picture_choices', row: { user_id: MOCK_USER.id, scene_id: 'scene-1', style: 'pop', picture_id: 'p-pop-2' } }]);
+
+  // Pop Art can be painted again as a variant chosen on purpose.
+  await expect(sheet.getByRole('group', { name: 'Repaint as:' }).getByRole('button')).toHaveText(['Frosting', 'Screen print', 'Sculpture']);
+});
+
+test('New scene tapped twice quickly sends one request, and the scene before moves to Other scenes', async ({ page }) => {
+  const { pictures } = await openPizza(page);
+  const sheet = await openOverview(page);
+  pictures.hold();
+  await sheet.getByRole('button', { name: 'New scene' }).dblclick();
+  await expect(sheet.getByRole('button', { name: /New scene|Creating the picture…/ })).toBeDisabled();
+  // The gallery shows the picture coming, behind the sheet (which keeps the
+  // recipe out of the accessibility tree while it is open).
+  await expect(page.locator('#recipe-gallery').getByRole('status', { includeHidden: true })).toContainText('Creating the picture…');
+  pictures.release();
+
+  await expect(sheet.getByText('Scene: A new scene')).toBeVisible();
+  expect(pictures.requests.filter((r) => r.action === 'new-scene')).toEqual([{ action: 'new-scene', body: { recipeId: 'recipe-a' } }]);
+  const others = sheet.getByRole('region', { name: 'Other scenes' });
+  await expect(others.getByRole('button', { name: /Fresh from the oven on the windowsill/ })).toBeVisible();
+  // Newest first.
+  await expect(others.getByRole('listitem').first()).toContainText('Fresh from the oven on the windowsill');
+});
+
+test('Other scenes name who made a scene, and choosing one shows it', async ({ page }) => {
+  const { pictures } = await openPizza(page);
+  const sheet = await openOverview(page);
+  const others = sheet.getByRole('region', { name: 'Other scenes' });
+  const picnic = others.getByRole('button', { name: /On a picnic blanket in the sun/ });
+  await expect(picnic).toContainText('by Charlotte');
+  // Only the other scene is listed; the one seen is above.
+  await expect(others.getByRole('listitem')).toHaveCount(1);
+
+  await picnic.click();
+  await expect(sheet.getByText('Scene: On a picnic blanket in the sun')).toBeVisible();
+  expect(pictures.requests.find((r) => r.action === 'use-scene')?.body).toEqual({ recipeId: 'recipe-a', sceneId: 'scene-0' });
+  // The scene seen before is now among the others, made by nobody named.
+  const before = others.getByRole('listitem').filter({ hasText: 'Fresh from the oven on the windowsill' });
+  await expect(before).toBeVisible();
+  await expect(before).not.toContainText('by ');
+});
+
+test("a connected account's recipe offers New scene, and Create a picture while it has no scene", async ({ page }) => {
+  await openPizza(page, { owner: 'someone-else' });
+  const sheet = await openOverview(page);
+  await expect(sheet.getByRole('button', { name: 'New scene' })).toBeEnabled();
+  // Deleting takes a picture from everyone, so it is the owner's alone.
+  await styles(page).getByRole('button', { name: /Pop Art/ }).click();
+  const row = sheet.getByRole('group', { name: 'Pop Art · 3 pictures in this scene' });
+  await row.getByRole('button', { name: 'Screen print' }).click();
+  await expect(row.getByRole('button', { name: 'Show this one' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: /Delete/ })).toHaveCount(0);
+});
+
+test("a connected account's recipe without a scene offers Create a picture", async ({ page }) => {
+  const { pictures, recipe } = await openPizza(page, { owner: 'someone-else', scenes: [], pictures: [], waiting: [] });
+  await recipe.getByTitle('More options').click();
+  await page.getByRole('menu').getByRole('button', { name: 'Create a picture' }).click();
+  await expect(collage(page)).toBeVisible();
+  expect(pictures.requests.map((r) => r.action)).toEqual(['new-scene']);
+});
+
+test("a picture refused on a connected account's recipe without photos is still said", async ({ page }) => {
+  const { recipe } = await openPizza(page, {
+    owner: 'someone-else', scenes: [], pictures: [], waiting: [],
+    refuse: { 'new-scene': { status: 502, error: 'The picture could not be created. The recipe stays as it was.' } },
+  });
+  await recipe.getByTitle('More options').click();
+  await page.getByRole('menu').getByRole('button', { name: 'Create a picture' }).click();
+  await expect(recipe.locator('#recipe-gallery').getByRole('alert')).toHaveText('The picture could not be created. The recipe stays as it was.');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
+test("the owner's Delete on a picture someone else shows is refused, and the picture stays", async ({ page }) => {
+  const { pictures } = await openPizza(page, { shownElsewhere: ['p-pop-2'] });
+  const sheet = await openOverview(page);
+  await styles(page).getByRole('button', { name: /Pop Art/ }).click();
+  const row = sheet.getByRole('group', { name: 'Pop Art · 3 pictures in this scene' });
+  await row.getByRole('button', { name: 'Screen print' }).click();
+  await row.getByRole('button', { name: 'Delete this picture' }).click();
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect(sheet.getByRole('alert')).toHaveText('Someone else shows this.');
+  await expect(sheet.getByRole('group', { name: 'Pop Art · 3 pictures in this scene' })).toBeVisible();
+  expect(pictures.requests.find((r) => r.action === 'delete-pictures')?.body).toEqual({ recipeId: 'recipe-a', sceneId: 'scene-1', pictureId: 'p-pop-2' });
+  // Said in the sheet, never in a notification.
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
+test('a used-up allowance is said in the sheet', async ({ page }) => {
+  await openPizza(page, { refuse: { 'new-scene': { status: 429, error: 'Daily AI call limit reached (100 calls/day). Resets at midnight UTC.' } } });
+  const sheet = await openOverview(page);
+  await sheet.getByRole('button', { name: 'New scene' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Daily AI call limit reached (100 calls/day). Resets at midnight UTC.');
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
+test('at 360 px the overview fits without sideways scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openPizza(page);
+  const sheet = await openOverview(page);
+  await styles(page).getByRole('button', { name: /Pop Art/ }).click();
+  await expect(sheet.getByRole('group', { name: 'Pop Art · 3 pictures in this scene' })).toBeVisible();
+  const body = sheet.locator('[data-sheet-body]');
+  expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  for (const button of await styles(page).getByRole('button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+  }
+});
+
+test.describe('in German', () => {
+  test.use({ locale: 'de-DE' });
+
+  test('the label reads "Barock · nur hier", and New scene is "Neue Szene"', async ({ page }) => {
+    await installMockBackend(page, {
+      pictures: { scenes: [SCENE], pictures: PICTURES, drawingOn: true },
+    });
+    await page.route('https://pictures.test/**', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg('x') }));
+    await page.goto('/');
+    await page.getByText('Classic Margherita Pizza').first().click();
+    const recipe = page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true });
+    await page.locator('#recipe-gallery').getByRole('button', { name: /Bilder in jedem Stil/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Classic Margherita Pizza in jedem Stil' });
+    await expect(sheet.getByText('Szene: Frisch aus dem Ofen auf der Fensterbank')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Neue Szene' })).toBeVisible();
+    await sheet.getByRole('group', { name: 'Stile' }).getByRole('button', { name: /Barock/ }).click();
+    await sheet.getByRole('button', { name: 'Für dieses Rezept nehmen' }).click();
+    await expect(sheet.getByText('Weicht von deinem Stil ab (Postimpressionismus)')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(recipe.getByRole('button', { name: 'Barock · nur hier' })).toBeVisible();
+  });
+});

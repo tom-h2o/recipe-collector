@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { TagIcon, addChipClass, tagClass, tagLabel } from '@/lib/tags';
 import { cookButtonLabel } from '@/lib/cookLabel';
 import { PenLine, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion, ChevronRight, ClipboardCopy } from 'lucide-react';
@@ -11,7 +11,6 @@ import { supabase } from '@/lib/supabase';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
 import { MEAL_TYPES, DEFAULT_MEAL_TYPE, LANGUAGES, TAG_GROUPS } from '@/lib/constants';
 import type { Recipe, RecipeImage, RecipeTranslation, Collection, LinkedPerson } from '@/types';
-import { afterDeletingPicture } from '@/lib/pictureAfterDelete';
 import { CookMode } from '@/components/CookMode';
 import { AskRecipeSheet } from '@/components/AskRecipeSheet';
 import { CollectionsSheet } from '@/components/CollectionsSheet';
@@ -25,6 +24,11 @@ import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { RecipePrintSheet } from '@/components/RecipePrintSheet';
 import { useRecipeImages } from '@/hooks/useRecipeImages';
 import { useDrawingOn } from '@/hooks/useDrawingOn';
+import { usePictureView } from '@/hooks/usePictureView';
+import { PictureCollageTile } from '@/components/pictures/PictureCollageTile';
+import { PictureOverview } from '@/components/pictures/PictureOverview';
+import { StyleLabel } from '@/components/pictures/StyleLabel';
+import { peopleNames, recipeAsSeen } from '@/lib/pictureStyles';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
@@ -187,17 +191,11 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   }
 
   /**
-   * Deletes a picture from the gallery. Deleting the picture the app made
-   * that the recipe shows puts the one before it in its place (new pictures
-   * keep the old ones, so that is the way back).
+   * Deletes a photo from the gallery. Paintings are not photos (migration
+   * 0093): they are deleted, by the owner, from the overview.
    */
-  async function handleDeleteImage(image: RecipeImage) {
-    if (!recipe) return;
-    const shownBefore = recipe;
-    const imagesBefore = images;
-    if (!(await deleteImage(image))) return;
-    const change = afterDeletingPicture(shownBefore, imagesBefore, image);
-    if (change) onUpdateRecipe(shownBefore.id, change);
+  function handleDeleteImage(image: RecipeImage) {
+    void deleteImage(image);
   }
 
   /** Points the recipe at a different picture. The previous one stays in the gallery. */
@@ -233,14 +231,21 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [showTagEditor, setShowTagEditor] = useState(false);
   const [notesValue, setNotesValue] = useState(recipe?.notes || '');
   const [isRegeneratingTags, setIsRegeneratingTags] = useState(false);
-  const [isDrawing, setIsDrawing] = useState(false);
-  // Whether this recipe is still open when a drawing comes back.
+  // Whether this recipe is still open when a picture comes back.
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
   const drawingOn = useDrawingOn();
+  // Pictures of the dish in every style (migration 0093): what this person
+  // sees, the overview of every style and scene, and the label on the picture.
+  const pictures = usePictureView(recipe?.id ?? '', !!recipe);
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  // A picture asked for from the menu: its failure is said under the photos,
+  // where it would have appeared, while the overview is closed.
+  const [createdFromMenu, setCreatedFromMenu] = useState(false);
+  const names = useMemo(() => peopleNames(linkedPeople), [linkedPeople]);
   const [isRegeneratingNutrition, setIsRegeneratingNutrition] = useState(false);
 
   // Sync notes when a different recipe is opened
@@ -310,6 +315,15 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
 
   if (!recipe) return null;
   const inCollections = (collections ?? []).filter((c) => recipeCollectionIds?.includes(c.id));
+
+  // The picture as this person sees it, following a choice in the overview at once.
+  const view = pictures.view;
+  const shownPicture = recipePicture(recipeAsSeen(recipe, view));
+  const seenScene = pictures.scenes.find((s) => s.id === view?.scene_id) ?? null;
+  // Said on the picture only while it is the painting, in the style chosen for this recipe.
+  const styleHere = shownPicture?.kind === 'sketch' && view?.recipe_style && view.style === view.recipe_style
+    && view.recipe_style !== view.own_style ? view.recipe_style : null;
+  const painting = pictures.busy === 'new-scene' || pictures.busy === 'repaint';
 
   const baseServings = recipe.original_servings || recipe.servings || 1;
   const isScaled = scaledServings !== baseServings;
@@ -472,43 +486,34 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   }
 
   /**
-   * "Create a drawing" / "Draw again" (migration 0085): the drawing
-   * goes into the photos, where it can be made the cover like any other. A
-   * failure leaves the recipe as it was.
+   * "Create a picture" (migration 0093): the first scene of a recipe that has
+   * none, in the person's own style, painted for everyone who sees it, so a
+   * connected account may ask for it too. Later scenes and other styles are
+   * the overview's. The progress is a tile where the picture will appear:
+   * the sheet scrolls down to it.
    */
-  async function handleDraw() {
+  async function handleCreatePicture() {
     if (!recipe) return;
-    const drawn = recipe;
-    setIsDrawing(true);
-    // The drawing will appear among the photos, so the progress is shown
-    // there, as a tile, rather than announced in a corner: the sheet scrolls
-    // down to it.
+    const made = recipe;
+    setCreatedFromMenu(true);
     requestAnimationFrame(() => {
       document.getElementById('recipe-gallery')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
-    try {
-      const res = await apiFetch('/api/account?action=draw', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipeId: drawn.id }),
+    const ok = await pictures.newScene();
+    if (mountedRef.current) return;
+    // Closed in the meantime: the one case worth a notification.
+    if (ok) {
+      toast.success(t('The picture for “{title}” is ready.', { title: made.title }), {
+        action: onShowRecipe ? { label: t('Show'), onClick: () => onShowRecipe(made.id) } : undefined,
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? 'Request failed.');
-      onUpdateRecipe(drawn.id, { sketch_url: body.sketch_url, image_url: body.image_url });
-      if (mountedRef.current) {
-        // Still open: the tile becomes the drawing, which says it all.
-        void fetchImages();
-      } else {
-        // Closed in the meantime: the one case worth a notification.
-        toast.success(t('The picture for “{title}” is ready.', { title: drawn.title }), {
-          action: onShowRecipe ? { label: t('Show'), onClick: () => onShowRecipe(drawn.id) } : undefined,
-        });
-      }
-    } catch (err) {
-      toast.error(translateMessage(err instanceof Error ? err.message : 'Request failed.'));
-    } finally {
-      if (mountedRef.current) setIsDrawing(false);
+    } else {
+      toast.error(t('The picture could not be created. The recipe stays as it was.'));
     }
+  }
+
+  function openOverview() {
+    setCreatedFromMenu(false);
+    setOverviewOpen(true);
   }
 
   async function handleRegenerateNutrition() {
@@ -680,9 +685,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         >
         <div className="flex flex-col">
           <RecipeHero
-            imageUrl={recipePicture(recipe)?.url}
+            imageUrl={shownPicture?.url}
             title={recipe.title}
             className="h-48 rounded-t-3xl"
+            label={styleHere && <StyleLabel style={styleHere} onOpen={openOverview} />}
           />
           <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
             <DialogHeader className="text-left space-y-2">
@@ -780,6 +786,19 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       <button onClick={handleCopyForChat} className={MENU_ITEM}>
                         <ClipboardCopy className="w-3.5 h-3.5 shrink-0" /> {t('Copy for an AI chat')}
                       </button>
+                      {/* The first picture of the dish, for anyone who sees the
+                          recipe, a connected account too: everything after it
+                          (a new scene, another style) is in the overview. */}
+                      {drawingOn && view && !view.scene_id && (
+                        <button
+                          onClick={() => { setShowMoreOptions(false); void handleCreatePicture(); }}
+                          disabled={pictures.busy !== null}
+                          className={MENU_ITEM}
+                        >
+                          {pictures.busy === 'new-scene' ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <PenLine className="w-3.5 h-3.5 shrink-0" />}
+                          {pictures.busy === 'new-scene' ? t('Creating the picture…') : t('Create a picture')}
+                        </button>
+                      )}
 
                       {!isLinked && (
                         <>
@@ -819,16 +838,6 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                             {isRegeneratingNutrition ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <Salad className="w-3.5 h-3.5 shrink-0" />}
                             {isRegeneratingNutrition ? t('Regenerating…') : t('Regenerate nutrition')}
                           </button>
-                          {drawingOn && (
-                            <button
-                              onClick={() => { handleDraw(); setShowMoreOptions(false); }}
-                              disabled={isDrawing}
-                              className={MENU_ITEM}
-                            >
-                              {isDrawing ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <PenLine className="w-3.5 h-3.5 shrink-0" />}
-                              {isDrawing ? t('Creating the picture…') : recipe.sketch_url ? t('New picture') : t('Create a picture')}
-                            </button>
-                          )}
 
                           {/* Deleting a translation lives here, not on the
                               language chips. It is only wanted when one came
@@ -1145,21 +1154,27 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
             )}
 
             {/* Photos. A connected account's recipe shows its photos, if
-                it has any, without the controls: the owner's to change. */}
-            {(!isLinked || images.length > 0) && (
+                it has any, without the controls: the owner's to change. The
+                pictures of the dish end the grid as one collage. */}
+            {(!isLinked || images.length > 0 || seenScene || painting || (createdFromMenu && pictures.error)) && (
               <div id="recipe-gallery" className="pt-6">
                 <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
                 <RecipeGallery
                   images={images}
                   coverUrl={recipe.image_url || null}
-                  sketchUrl={recipe.sketch_url ?? null}
                   busy={galleryBusy}
-                  drawing={isDrawing}
+                  drawing={painting}
                   readOnly={isLinked}
+                  collage={seenScene && (
+                    <PictureCollageTile scene={seenScene} shown={view?.shown} first={view?.style} onOpen={openOverview} />
+                  )}
                   onAdd={addImages}
                   onDelete={handleDeleteImage}
                   onSetCover={setCoverImage}
                 />
+                {createdFromMenu && !overviewOpen && pictures.error && (
+                  <p role="alert" className="mt-2 text-xs font-sans text-destructive">{pictures.error}</p>
+                )}
               </div>
             )}
 
@@ -1258,6 +1273,18 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
             onCreate={onCreateCollection}
           />
         )}
+        <PictureOverview
+          open={overviewOpen}
+          onClose={() => setOverviewOpen(false)}
+          title={(typeof translation?.title === 'string' ? translation.title : null) || recipe.title}
+          pictures={pictures}
+          drawingOn={drawingOn}
+          canDelete={!isLinked}
+          hasPhoto={!!recipe.image_url}
+          showsPainting={shownPicture?.kind === 'sketch'}
+          viewerId={userId ?? null}
+          names={names}
+        />
         {nestedDialogs}
       </DialogContent>
 

@@ -67,6 +67,12 @@ interface RecipeState {
   deleteRecipe: (id: string) => Promise<void>;
   toggleFavourite: (recipe: Recipe) => Promise<void>;
   updateRecipe: (id: string, changes: Partial<Recipe>) => Promise<void>;
+  /**
+   * Changes a recipe in the list only, writing nothing: for fields the
+   * database computes per reader, such as the painting a person sees after
+   * choosing another picture (`usePictureView`).
+   */
+  mergeRecipe: (id: string, changes: Partial<Recipe>) => void;
   startPolling: (recipeId: string) => void;
   stopAllPolling: () => void;
 
@@ -589,6 +595,10 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     if (!data || data.length === 0) {
       throw new Error(t('That recipe belongs to someone else, so the change was not saved.'));
     }
+    get().mergeRecipe(id, changes);
+  },
+
+  mergeRecipe: (id, changes) => {
     set({
       recipes: get().recipes.map((r) => (r.id === id ? { ...r, ...changes } : r))
     });

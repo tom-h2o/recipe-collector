@@ -1,10 +1,15 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_RECIPES } from './support/mockBackend';
+import type { PictureFixture } from './support/mockPictures';
 import { openAdmin } from './support/nav';
 
 /**
  * Drawings of dishes (migration 0085): a drawing takes the place of a cover
  * that is a handwritten card, and the admin turns drawing on in System.
+ * Since migration 0093 the picture is the painting the viewer sees
+ * (`recipes.painting`), made as a scene in every style: the first one from
+ * the recipe's menu, through the new-scene route, and it shows in the
+ * gallery as one collage (pictureStyles.spec.ts has the rest).
  */
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -18,10 +23,10 @@ async function withPictures(page: Page, fields: Record<string, unknown>) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(recipes) }));
 }
 
-test('a handwritten card gives way to its drawing, on the card and in the recipe', async ({ page }) => {
+test('a handwritten card gives way to its painting, on the card and in the recipe', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installMockBackend(page);
-  await withPictures(page, { image_url: CARD, cover_shows_dish: false, sketch_url: SKETCH });
+  await withPictures(page, { image_url: CARD, cover_shows_dish: false, painting: SKETCH });
   await page.goto('/');
   const card = page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' });
   await expect(card.locator('[data-card-picture="sketch"] img')).toHaveAttribute('src', SKETCH);
@@ -29,10 +34,11 @@ test('a handwritten card gives way to its drawing, on the card and in the recipe
   await expect(page.getByRole('dialog').locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
 });
 
-test('without a drawing yet, the card is still shown, and a photo of the dish always is', async ({ page }) => {
+test('without a painting yet, the card is still shown, and a photo of the dish always is', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installMockBackend(page);
-  await withPictures(page, { image_url: CARD, cover_shows_dish: false, sketch_url: null });
+  // A stale sketch_url is not used once the row says there is no painting.
+  await withPictures(page, { image_url: CARD, cover_shows_dish: false, painting: null, sketch_url: SKETCH });
   await page.goto('/');
   const card = page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' });
   await expect(card.locator('[data-card-picture="photo"] img')).toHaveAttribute('src', CARD);
@@ -171,9 +177,13 @@ test('with every picture in the chosen style, nothing is offered to paint again'
   await expect(card.getByText('in another style', { exact: false })).toHaveCount(0);
 });
 
-async function drawingSwitchedOn(page: Page, on: boolean) {
-  await page.route((url) => url.pathname.endsWith('/rest/v1/settings') && (url.searchParams.get('select') ?? '').includes('sketch_model'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_model: on ? 'gemini-nano-banana-3' : null }) }));
+const PAINTED = 'https://pictures.test/p-new-1.svg';
+
+/** recipe-a with no scene yet; painting on or off. The new scene is painted in Post-Impressionism. */
+async function withoutScene(page: Page, drawingOn: boolean, refuse?: PictureFixture['refuse']) {
+  const pictures = await installMockBackend(page, { pictures: { drawingOn, refuse } });
+  await page.route('https://pictures.test/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
+  return pictures;
 }
 
 async function openPizza(page: Page) {
@@ -186,65 +196,45 @@ async function openPizza(page: Page) {
   return { dialog, menu: page.getByRole('menu') };
 }
 
-test('the recipe menu offers no drawing while drawing is off', async ({ page }) => {
-  await installMockBackend(page);
-  await drawingSwitchedOn(page, false);
+test('the recipe menu offers no picture while painting is off', async ({ page }) => {
+  await withoutScene(page, false);
   const { menu } = await openPizza(page);
   await expect(menu.getByRole('button', { name: 'Regenerate tags' })).toBeVisible();
-  await expect(menu.getByRole('button', { name: /Draw/ })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: /picture/ })).toHaveCount(0);
 });
 
-test('"Create a picture" draws the dish, and the drawing becomes the picture of a recipe without one', async ({ page }) => {
-  await installMockBackend(page);
-  await drawingSwitchedOn(page, true);
-  await page.route('**/storage/v1/object/public/recipe-images/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  const sent: unknown[] = [];
-  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'draw', (route) => {
-    sent.push(route.request().postDataJSON());
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_url: SKETCH, image_url: '' }) });
-  });
+test('"Create a picture" paints the first scene, which becomes the picture of a recipe without one', async ({ page }) => {
+  const pictures = await withoutScene(page, true);
   const { dialog, menu } = await openPizza(page);
   await menu.getByRole('button', { name: 'Create a picture' }).click();
-  // The drawing shows where it lands, among the photos; no notification
-  // while the recipe is open.
-  await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
-  expect(sent).toEqual([{ recipeId: 'recipe-a' }]);
+  // The painting shows where it lands, at the end of the photos and on the
+  // recipe; no notification while the recipe is open.
+  await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', PAINTED);
+  await expect(dialog.locator('#recipe-gallery').getByRole('button', { name: /Pictures in every style/ })).toBeVisible();
+  expect(pictures.requests).toEqual([{ action: 'new-scene', body: { recipeId: 'recipe-a' } }]);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+  // A recipe with a scene has its next ones in the overview, not the menu.
   await dialog.getByTitle('More options').click();
-  await expect(menu.getByRole('button', { name: 'New picture' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Regenerate tags' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: /picture/ })).toHaveCount(0);
 });
 
-test('a drawing that fails is said, and the recipe stays as it was', async ({ page }) => {
-  await installMockBackend(page);
-  await drawingSwitchedOn(page, true);
-  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'draw', (route) =>
-    route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'The picture could not be created. The recipe stays as it was.' }) }));
+test('a picture that fails is said under the photos, and the recipe stays as it was', async ({ page }) => {
+  await withoutScene(page, true, { 'new-scene': { status: 502, error: 'The picture could not be created. The recipe stays as it was.' } });
   const { dialog, menu } = await openPizza(page);
   await menu.getByRole('button', { name: 'Create a picture' }).click();
-  await expect(page.getByText('The picture could not be created. The recipe stays as it was.')).toBeVisible();
+  await expect(dialog.locator('#recipe-gallery').getByRole('alert')).toHaveText('The picture could not be created. The recipe stays as it was.');
   await expect(dialog.locator('[data-hero="placeholder"]')).toBeVisible();
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
-/** A drawing that answers only when `finish` is called. */
-async function slowDrawing(page: Page) {
-  let finish!: () => void;
-  const answered = new Promise<void>((resolve) => { finish = resolve; });
-  await page.route('**/storage/v1/object/public/recipe-images/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
-  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'draw', async (route) => {
-    await answered;
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sketch_url: SKETCH, image_url: '' }) });
-  });
-  return () => finish();
-}
-
-test('while a drawing is made, the photos show it coming, the menu says so, and nothing is announced', async ({ page }) => {
-  await installMockBackend(page);
-  await drawingSwitchedOn(page, true);
-  const finish = await slowDrawing(page);
+test('while a picture is painted, the photos show it coming, the menu says so, and nothing is announced', async ({ page }) => {
+  const pictures = await withoutScene(page, true);
+  pictures.hold();
   const { dialog, menu } = await openPizza(page);
   await menu.getByRole('button', { name: 'Create a picture' }).click();
 
-  // The sheet goes to the photos, where the drawing will appear.
+  // The sheet goes to the photos, where the picture will appear.
   const tile = dialog.getByRole('status').filter({ hasText: 'Creating the picture…' });
   await expect(tile).toBeVisible();
   await expect(tile).toBeInViewport();
@@ -252,26 +242,27 @@ test('while a drawing is made, the photos show it coming, the menu says so, and 
   await dialog.getByTitle('More options').click();
   await expect(menu.getByRole('button', { name: 'Creating the picture…' })).toBeDisabled();
 
-  finish();
+  pictures.release();
   await expect(tile).toHaveCount(0);
-  await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
+  await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', PAINTED);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
-test('a drawing that finishes after the recipe was closed is announced, and Show opens the recipe', async ({ page }) => {
-  await installMockBackend(page);
-  await drawingSwitchedOn(page, true);
-  const finish = await slowDrawing(page);
+test('a picture that finishes after the recipe was closed is announced, and Show opens the recipe', async ({ page }) => {
+  const pictures = await withoutScene(page, true);
+  pictures.hold();
   const { dialog, menu } = await openPizza(page);
   await menu.getByRole('button', { name: 'Create a picture' }).click();
   await expect(dialog.getByRole('status').filter({ hasText: 'Creating the picture…' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  finish();
+  pictures.release();
   const toast = page.locator('[data-sonner-toast]');
   await expect(toast).toContainText('The picture for “Classic Margherita Pizza” is ready.');
+  // The card follows at once, with nothing read again.
+  await expect(page.locator('.recipe-card', { hasText: 'Classic Margherita Pizza' }).locator('[data-card-picture="sketch"] img')).toHaveAttribute('src', PAINTED);
   await toast.getByRole('button', { name: 'Show' }).click();
   await expect(page.getByRole('dialog').getByText('Prepare dough.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('dialog').locator('[data-hero="photo"] img')).toHaveAttribute('src', SKETCH);
+  await expect(page.getByRole('dialog').locator('[data-hero="photo"] img')).toHaveAttribute('src', PAINTED);
 });

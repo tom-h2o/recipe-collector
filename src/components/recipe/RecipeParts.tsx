@@ -21,7 +21,13 @@ import { hasGroups, ingredientSections, sectionHeading } from '@/lib/ingredientG
  * the first letter, at every width: a full-height placeholder pushed the title
  * and the ingredients half a phone screen down for a letter.
  */
-export function RecipeHero({ imageUrl, title, className }: { imageUrl?: string | null; title: string; className?: string }) {
+export function RecipeHero({ imageUrl, title, className, label }: {
+  imageUrl?: string | null;
+  title: string;
+  className?: string;
+  /** Laid over the picture's lower edge: what the picture is, when that is worth saying (StyleLabel). */
+  label?: ReactNode;
+}) {
   return (
     <div
       data-hero={imageUrl ? 'photo' : 'placeholder'}
@@ -36,6 +42,7 @@ export function RecipeHero({ imageUrl, title, className }: { imageUrl?: string |
           </span>
         </div>
       )}
+      {imageUrl && label}
     </div>
   );
 }
