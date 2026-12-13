@@ -648,3 +648,129 @@ update public.settings
 -- The black marker is no longer offered. A stored 'marker' as anyone's style
 -- would ask for pictures nobody paints any more; null is the default.
 update public.settings set sketch_style = null where sketch_style = 'marker';
+
+-- ── Today's drawings become earlier scenes ──────────────────────────────────
+-- Until now a drawing was a gallery picture (recipe_images.source = 'sketch')
+-- and, for the one shown, recipes.sketch_url. Each becomes a scene of kind
+-- 'legacy' with one picture, so it is kept and can be chosen like any other
+-- scene; the scene holding sketch_url is the newest legacy scene, which makes
+-- it the default as before. The gallery rows are removed (the drawings are
+-- scenes now, not photos); the files stay in the bucket, they are in use.
+-- Where a drawing was the recipe's cover (image_url), the photo comes back as
+-- the cover and the owner is set to keep seeing the painting over it, so what
+-- they saw does not change. Run once below; safe to run again: a url that
+-- already has a picture is skipped, and nothing else is touched.
+create or replace function public.scenes_from_drawings()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_prefix constant text := '/storage/v1/object/public/recipe-images/';
+  v_row record;
+  v_scene uuid;
+  v_at timestamptz;
+  v_newest timestamptz;
+  v_style text;
+  v_path text;
+  v_bare text;
+  v_made integer := 0;
+begin
+  -- The drawings of every recipe: its sketch gallery rows and sketch_url, one
+  -- row per distinct url, sketch_url last so it can be made the newest.
+  for v_row in
+    with found as (
+      select i.recipe_id, i.url, min(i.created_at) as created_at,
+             min(i.storage_path) as storage_path, false as is_current
+        from public.recipe_images i
+       where i.source = 'sketch'
+       group by i.recipe_id, i.url
+      union all
+      select r.id, r.sketch_url, r.created_at, null, true
+        from public.recipes r
+       where r.sketch_url is not null and r.sketch_url <> ''
+    ), merged as (
+      select f.recipe_id, f.url,
+             -- the gallery row's time wins over the recipe's own
+             (array_agg(f.created_at order by f.is_current))[1] as created_at,
+             max(f.storage_path) as storage_path,
+             bool_or(f.is_current) as is_current
+        from found f
+       group by f.recipe_id, f.url
+    )
+    select m.*
+      from merged m
+     where not exists (select 1
+                         from public.scene_pictures p
+                         join public.recipe_scenes s on s.id = p.scene_id
+                        where s.recipe_id = m.recipe_id and p.url = m.url)
+     order by m.recipe_id, m.is_current, m.created_at
+  loop
+    v_at := v_row.created_at;
+    if v_row.is_current then
+      -- Newest legacy scene of the recipe, whatever the dates say.
+      select max(s.created_at) into v_newest
+        from public.recipe_scenes s
+       where s.recipe_id = v_row.recipe_id and s.kind = 'legacy';
+      if v_newest is not null and v_newest >= v_at then
+        v_at := v_newest + interval '1 millisecond';
+      end if;
+    end if;
+
+    -- The style is in the file name: <recipe id>-<style>-<8 hex>.<ext>. Any
+    -- other name is a drawing from before the style was named: the marker.
+    v_bare := split_part(v_row.url, '?', 1);
+    v_style := substring(v_bare from '-([a-z]+)-[0-9a-f]{8}\.[A-Za-z0-9]+$');
+    if v_style is null or v_style not in
+       ('baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise', 'marker') then
+      v_style := 'marker';
+    end if;
+
+    v_path := v_row.storage_path;
+    if v_path is null and position(v_prefix in v_bare) > 0 then
+      v_path := substring(v_bare from position(v_prefix in v_bare) + length(v_prefix));
+    end if;
+
+    insert into public.recipe_scenes (recipe_id, scene, title_en, title_de, kind, created_at, created_by)
+    values (v_row.recipe_id, '', 'Earlier picture', 'Früheres Bild', 'legacy', v_at, null)
+    returning id into v_scene;
+
+    insert into public.scene_pictures (scene_id, style, url, storage_path, created_at, created_by)
+    values (v_scene, v_style, v_row.url, v_path, v_at, null);
+
+    v_made := v_made + 1;
+  end loop;
+
+  -- A drawing that was the cover: the owner keeps seeing the painting over the
+  -- recipe's photo, and the cover goes back to the first photo (none: null).
+  insert into public.recipe_picture_choices (user_id, recipe_id, painting_over_photo)
+  select r.user_id, r.id, true
+    from public.recipes r
+   where r.image_url is not null
+     and (r.image_url = r.sketch_url
+          or exists (select 1 from public.recipe_images i
+                      where i.recipe_id = r.id and i.source = 'sketch' and i.url = r.image_url))
+  on conflict (user_id, recipe_id) do update set painting_over_photo = true;
+
+  update public.recipes r
+     set image_url = (select i.url
+                        from public.recipe_images i
+                       where i.recipe_id = r.id and i.source <> 'sketch'
+                       order by i.sort_order, i.created_at
+                       limit 1)
+   where r.image_url is not null
+     and (r.image_url = r.sketch_url
+          or exists (select 1 from public.recipe_images i
+                      where i.recipe_id = r.id and i.source = 'sketch' and i.url = r.image_url));
+
+  delete from public.recipe_images where source = 'sketch';
+
+  return v_made;
+end;
+$$;
+
+revoke all on function public.scenes_from_drawings() from public, anon, authenticated;
+grant execute on function public.scenes_from_drawings() to service_role;
+
+select public.scenes_from_drawings();

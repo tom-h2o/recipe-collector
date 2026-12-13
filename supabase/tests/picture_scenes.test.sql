@@ -10,7 +10,7 @@ create extension if not exists pgtap with schema extensions;
 create schema if not exists tests;
 
 begin;
-select plan(64);
+select plan(76);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 -- Anna owns the recipes; Ben is connected to her; Cleo is not.
@@ -601,6 +601,91 @@ select is(
   'a scene painted by an account deleted since does not become the owner''s default'
 );
 reset role;
+
+-- ── Today's drawings become earlier scenes ──────────────────────────────────
+-- RD: two drawings in the gallery (marker, cezanne), sketch_url the cezanne
+-- one, a photo, and the cezanne drawing as the cover. RO: a drawing and
+-- nothing else, shown as the cover.
+insert into public.recipes (id, title, ingredients, instructions, user_id, image_url, sketch_url, created_at)
+values
+  ('f9300000-0000-0000-0000-0000000000d1', 'Anna drawn bread', '[{"amount":"1","name":"flour"}]'::jsonb, 'bake', 'a9300000-0000-0000-0000-0000000000a1',
+   'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d1-cezanne-bbbbbbbb.png',
+   'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d1-cezanne-bbbbbbbb.png',
+   '2026-11-01 10:00+00'),
+  ('f9300000-0000-0000-0000-0000000000d2', 'Anna only drawn', '[{"amount":"1","name":"salt"}]'::jsonb, 'stir', 'a9300000-0000-0000-0000-0000000000a1',
+   'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d2-marker-cccccccc.png',
+   'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d2-marker-cccccccc.png',
+   '2026-11-01 10:00+00');
+
+insert into public.recipe_images (recipe_id, user_id, url, storage_path, source, sort_order, created_at)
+values
+  ('f9300000-0000-0000-0000-0000000000d1', 'a9300000-0000-0000-0000-0000000000a1',
+   'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d1-marker-aaaaaaaa.png',
+   'sketches/f9300000-0000-0000-0000-0000000000d1-marker-aaaaaaaa.png', 'sketch', 0, '2026-11-10 10:00+00'),
+  ('f9300000-0000-0000-0000-0000000000d1', 'a9300000-0000-0000-0000-0000000000a1',
+   'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d1-cezanne-bbbbbbbb.png',
+   'sketches/f9300000-0000-0000-0000-0000000000d1-cezanne-bbbbbbbb.png', 'sketch', 1, '2026-11-05 10:00+00'),
+  ('f9300000-0000-0000-0000-0000000000d1', 'a9300000-0000-0000-0000-0000000000a1',
+   'https://img.test/d1-photo.jpg', null, 'upload', 2, '2026-11-01 10:00+00');
+
+create temp table drawing_urls on commit drop as
+  select url from public.recipe_images where source = 'sketch'
+  union
+  select sketch_url from public.recipes where sketch_url is not null;
+
+create temp table first_run on commit drop as
+  select public.scenes_from_drawings() as made;
+
+select ok((select made >= 3 from first_run), 'the first run makes a scene for each drawing (3 here at least)');
+
+select is(
+  (select count(*)::int from public.recipe_scenes where recipe_id = 'f9300000-0000-0000-0000-0000000000d1' and kind = 'legacy' and title_en = 'Earlier picture' and title_de = 'Früheres Bild' and scene = '' and created_by is null),
+  2, 'two legacy scenes for the recipe with two drawings');
+
+select is(
+  (select array_agg(p.style order by p.style)
+     from public.scene_pictures p join public.recipe_scenes s on s.id = p.scene_id
+    where s.recipe_id = 'f9300000-0000-0000-0000-0000000000d1'),
+  array['cezanne', 'marker'], 'the style comes from the file name');
+
+select is(
+  (select p.storage_path from public.scene_pictures p
+    where p.url like '%d1-marker-aaaaaaaa.png'),
+  'sketches/f9300000-0000-0000-0000-0000000000d1-marker-aaaaaaaa.png', 'the storage path is kept');
+
+select is(
+  (select count(*)::int from public.recipe_images where source = 'sketch'),
+  0, 'no sketch row is left in the gallery');
+
+select is(
+  (select count(*)::int from drawing_urls d where not exists (select 1 from public.scene_pictures p where p.url = d.url)),
+  0, 'no drawing is lost: every url from before is a scene picture');
+
+select is(
+  (select image_url from public.recipes where id = 'f9300000-0000-0000-0000-0000000000d1'),
+  'https://img.test/d1-photo.jpg', 'a drawing that was the cover gives way to the first photo');
+
+select tests.as_user('a9300000-0000-0000-0000-0000000000a1');
+select is(
+  (select public.painting_over_photo(r) from public.recipes r where r.id = 'f9300000-0000-0000-0000-0000000000d1'),
+  true, 'the owner keeps seeing the painting over the photo');
+select is(
+  (select public.painting(r) from public.recipes r where r.id = 'f9300000-0000-0000-0000-0000000000d1'),
+  'https://x.test/storage/v1/object/public/recipe-images/sketches/f9300000-0000-0000-0000-0000000000d1-cezanne-bbbbbbbb.png',
+  'the scene holding sketch_url is the default, though its gallery row was older than the marker one''s');
+reset role;
+
+select is(
+  (select image_url from public.recipes where id = 'f9300000-0000-0000-0000-0000000000d2'),
+  null, 'a recipe whose only picture was a drawing has no cover afterwards');
+
+select is(public.scenes_from_drawings(), 0, 'a second run makes nothing');
+
+select ok(
+  has_function_privilege('service_role', 'public.scenes_from_drawings()', 'execute')
+  and not has_function_privilege('authenticated', 'public.scenes_from_drawings()', 'execute')
+  and not has_function_privilege('anon', 'public.scenes_from_drawings()', 'execute'),
+  'only the service role may run it');
 
 -- ── Row 1 ───────────────────────────────────────────────────────────────────
 select is(
