@@ -310,6 +310,7 @@
 The owner asked for a "Zufällig" choice in Settings: every recipe that follows the person's own style (no style chosen for that recipe) shows a style picked at random, and pressing the button again deals the styles out anew.
 
 **Files:**
+- Modify: `src/components/SettingsPicturesStyle.tsx` also folds the lexicon rows
 - Modify: `supabase/migrations/0095_picture_cover_photo.sql` (not yet shipped: add the column and change `picture_view` there; `EXPECTED_SCHEMA` stays `'0095'`)
 - Modify: `supabase/tests/picture_cover_photo.test.sql`
 - Modify: `shared/sketchPrompt.ts` (`RANDOM_STYLE`), `src/types.ts` (`PictureView.random_style`), `src/hooks/useSettings.ts`, `src/hooks/usePictureStyle.ts`, `src/components/SettingsPicturesStyle.tsx`, `src/components/pictures/PictureOverview.tsx` (source line), `src/lib/pictureStyles.ts` (`styleEntry` for random), `src/i18n/de/pictures.ts`, `tests/e2e/support/mockPictures.ts`
@@ -321,6 +322,7 @@ The owner asked for a "Zufällig" choice in Settings: every recipe that follows 
 - `useSettings`: reads and saves `sketch_style` including `'random'`; choosing Random and saving writes a new `sketch_seed` (a random positive 31-bit integer) with it. Before the column exists, the save retries without `sketch_seed` (PGRST204/42703 naming it).
 - `usePictureStyle` gains `shuffle(): Promise<boolean>`: writes a new `sketch_seed` on the person's own row at once (asks the row back), then the caller re-reads the list quietly (as after a saved style).
 - Settings: an eighth row at the end of the lexicon list, `styleEntry('random')`: name `'Random'` → `'Zufällig'`; era `'a different style for every recipe'` → `'jedes Rezept ein anderer Stil'`; text `'Every recipe you have not chosen a style for shows a style picked at random, Creative included. Shuffle again deals them out anew.'` → `'Jedes Rezept, für das du keinen eigenen Stil gewählt hast, zeigt einen zufällig gewählten Stil, auch Kreativ. „Neu mischen“ verteilt die Stile neu.'`; known null. While Random is the saved style, a button under the list: `'Shuffle again'` → `'Neu mischen'` (acts at once, disabled while it runs; failure said under it in `role="alert"`).
+- **The lexicon folds (owner, 2026-12-14):** each style row shows only its name and epoch until tapped; tapping a row chooses it (as now) and unfolds its text and painters; the chosen row stays unfolded, the others fold. The row keeps `aria-pressed`, gains `aria-expanded`, and the unfolded part stays its `aria-describedby` target (rendered only while unfolded). Random's row folds the same way.
 - Overview source line when `view.random_style`: `'Random from Settings: {style}'` → `'Zufällig aus den Einstellungen: {style}'` (replaces "Your style from Settings: …"; the recipe-only line is unchanged).
 - The Admin → System default-style chips never offer Random (the server's `saveSketchStyle` already refuses non-styles).
 
@@ -328,7 +330,7 @@ The owner asked for a "Zufällig" choice in Settings: every recipe that follows 
   - pgTAP (bump `plan()`): with the reader's `sketch_style = 'random'` and `sketch_seed = 7`: `picture_view(recipe, reader) ->> 'own_style'` is one of the seven styles and `random_style` is true; the same call twice gives the same style; with a recipe-only style set, `wanted_style` is that style; over ten recipes of the fixture (as superuser inserts), at least two different `own_style` values; with seed changed to 8 the answer is still one of the seven. Random never changes the scene: with the reader's chosen scene set, `scene_id` under Random equals `scene_id` with a fixed style, and the picture shown belongs to that scene (owner's rule, 2026-12-14: random pictures always come from the scene currently shown).
   - `useSettings.test.ts`: `choosing Random and saving writes sketch_style random with a new seed`; `a save before the seed column exists retries without it`.
   - `pictureStyles.test.ts`: `styleEntry gives Random an era and a text, and German for both`.
-  - e2e `pictureStyles.spec.ts` (in `your style in Settings`): `Random is the last row; saving it shows Shuffle again, which writes a new seed at once and reloads the list`; and `the overview says "Random from Settings: <style>" for a recipe that follows Random`.
+  - e2e `pictureStyles.spec.ts` (in `your style in Settings`): `Random is the last row; saving it shows Shuffle again, which writes a new seed at once and reloads the list`; `the lexicon shows names and epochs only, and a tapped row unfolds its text while the others fold`; and `the overview says "Random from Settings: <style>" for a recipe that follows Random`.
 - [ ] **Step 2: Run** `npx vitest run src/hooks/useSettings.test.ts src/lib/pictureStyles.test.ts` and `npx playwright test tests/e2e/pictureStyles.spec.ts --trace off` → FAIL.
 - [ ] **Step 3: Implement** to the interfaces.
 - [ ] **Step 4: Run** the same, plus `npx vitest run src/i18n api/_lib/systemCheck.test.ts`, `npm run build` → PASS.
