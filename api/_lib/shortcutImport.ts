@@ -329,10 +329,11 @@ export async function importPage(ctx: ImportContext, page: SharedPage, importId:
     if (error || !row) throw error ?? new Error('The recipe could not be saved.');
 
     // The page's picture is one of the recipe's photos too (0096), so it can be
-    // chosen again once a painting is shown. A failure costs the row, not the recipe.
+    // chosen again once a painting is shown: from a website, or an upload when
+    // keepPicture copied it into our bucket. A failure costs the row, not the recipe.
     if (imageUrl) {
       try {
-        await keepCoverInGallery(supabase, { id: row.id as string, user_id: userId, image_url: imageUrl }, 'website');
+        await keepCoverInGallery(supabase, { id: row.id as string, user_id: userId, image_url: imageUrl });
       } catch (galleryError) {
         captureException(galleryError);
       }

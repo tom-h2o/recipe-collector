@@ -23,6 +23,8 @@ const h = vi.hoisted(() => {
     // Every read and write of recipe_images fails.
     galleryFails: false,
   };
+  // A file's public address in our bucket, shaped as Supabase gives it.
+  const publicUrl = (path: string) => `https://proj.supabase.co/storage/v1/object/public/recipe-images/${path}`;
   const table = (name: string) => {
     if (name === 'shortcut_keys') {
       return {
@@ -88,13 +90,14 @@ const h = vi.hoisted(() => {
     storage: {
       from: () => ({
         upload: async (path: string, bytes: Uint8Array, opts: { contentType: string }) => { db.uploads.push({ path, type: opts.contentType, bytes }); return { error: null }; },
-        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.test/${path}` } }),
+        getPublicUrl: (path: string) => ({ data: { publicUrl: publicUrl(path) } }),
       }),
     },
   };
   return {
     db,
     supabase,
+    publicUrl,
     extract: vi.fn(),
     generateJson: vi.fn(),
     tag: vi.fn(),
@@ -233,7 +236,7 @@ describe('one recipe across several pages', () => {
     expect(call.images.map((i) => i.mimeType)).toEqual(['image/jpeg', 'image/jpeg']);
 
     expect(h.db.recipes).toHaveLength(1);
-    expect(h.db.recipes[0]).toMatchObject({ title: 'Grandma\'s soup', user_id: 'user-1', servings: 4, original_servings: 4, image_url: `https://storage.test/${h.db.uploads[0].path}` });
+    expect(h.db.recipes[0]).toMatchObject({ title: 'Grandma\'s soup', user_id: 'user-1', servings: 4, original_servings: 4, image_url: h.publicUrl(h.db.uploads[0].path) });
     expect(h.db.images.map((i) => i.sort_order)).toEqual([0, 1]);
     expect(h.db.uploads.map((u) => u.type)).toEqual(['image/jpeg', 'image/jpeg']);
     // The bucket is public: what is stored carries no camera metadata (make,
@@ -485,10 +488,12 @@ describe('a link from the link Shortcut (Instagram and any other app)', () => {
       // Without the share's tracking.
       source_url: 'https://www.instagram.com/reel/DAbc123xyz/',
       source_name: 'kochmal',
-      image_url: `https://storage.test/${h.db.uploads[0].path}`,
+      image_url: h.publicUrl(h.db.uploads[0].path),
     });
-    // And it is one of the recipe's photos, like a Safari page's picture.
-    expect(h.db.images).toEqual([expect.objectContaining({ recipe_id: 'recipe-1', url: `https://storage.test/${h.db.uploads[0].path}`, source: 'website' })]);
+    // And it is one of the recipe's photos: a file in our bucket, so an upload with its path.
+    expect(h.db.images).toEqual([expect.objectContaining({
+      recipe_id: 'recipe-1', url: h.publicUrl(h.db.uploads[0].path), storage_path: h.db.uploads[0].path, source: 'upload', sort_order: 0,
+    })]);
     expect(h.tag).toHaveBeenCalledTimes(1);
     expect(h.db.imports).toEqual([expect.objectContaining({ status: 'saved', source: 'link', page_count: 1, recipe_id: 'recipe-1' })]);
   });
