@@ -9,7 +9,7 @@ create extension if not exists pgtap with schema extensions;
 create schema if not exists tests;
 
 begin;
-select plan(8);
+select plan(10);
 
 insert into auth.users (id, email, instance_id, aud, role, email_confirmed_at)
 values
@@ -76,15 +76,37 @@ select is(
   'picture_view answers the reader''s own photo'
 );
 
--- 5: the owner shows the painting; the reader chose a photo that is then deleted.
+-- 5a: the owner shows the painting; deleting the reader's chosen photo releases
+-- the reader's row (trigger): photo_url null, their `false` back to null.
 insert into public.recipe_picture_choices (user_id, recipe_id, painting_over_photo)
 values ('a9500000-0000-0000-0000-0000000000a1', 'f9500000-0000-0000-0000-0000000000a1', true);
 delete from public.recipe_images where id = 'c9500000-0000-0000-0000-00000000000b';
 select is(
+  (select photo_url is null and painting_over_photo is null
+     from public.recipe_picture_choices
+    where user_id = 'b9500000-0000-0000-0000-0000000000b1' and recipe_id = 'f9500000-0000-0000-0000-0000000000a1'),
+  true,
+  'deleting a photo releases the readers who chose it'
+);
+
+-- 5b: so the reader can still write their own row (Back to my style).
+select tests.as_user('b9500000-0000-0000-0000-0000000000b1');
+select lives_ok(
+  $$update public.recipe_picture_choices set style = null
+     where user_id = 'b9500000-0000-0000-0000-0000000000b1' and recipe_id = 'f9500000-0000-0000-0000-0000000000a1'$$,
+  'a reader can update their row after the photo is gone'
+);
+reset role;
+
+-- 5: a stale photo_url set directly (trigger bypassed) is not shown, and the
+-- owner's painting-or-photo applies again.
+update public.recipe_picture_choices set photo_url = 'https://img.test/b.jpg', painting_over_photo = false
+ where user_id = 'b9500000-0000-0000-0000-0000000000b1' and recipe_id = 'f9500000-0000-0000-0000-0000000000a1';
+select is(
   public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') -> 'photo_url' = 'null'::jsonb
     and public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'painting_over_photo' = 'true',
   true,
-  'a deleted photo is no longer shown, and the owner''s painting-or-photo applies again'
+  'a stale photo is not shown, and the owner''s painting-or-photo applies again'
 );
 
 -- 6

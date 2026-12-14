@@ -75,6 +75,42 @@ create policy "recipe_picture_choices_update"
     )
   );
 
+-- A photo that goes (deleted, or its address changed) releases the readers who
+-- chose it: photo_url has no foreign key, and a stale value would fail the
+-- WITH CHECK above on every later write to that row, even one that leaves the
+-- photo alone ("Back to my style"). A reader who chose the painting over the
+-- photo (painting_over_photo true) keeps it; one who chose the photo (false)
+-- follows the owner again. SECURITY DEFINER: whoever deletes the photo may not
+-- update the readers' rows.
+create or replace function public.recipe_images_forget_cover_choices()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.recipe_images i
+              where i.recipe_id = old.recipe_id and i.url = old.url and i.id <> old.id) then
+    return null;
+  end if;
+
+  update public.recipe_picture_choices c
+     set photo_url = null,
+         painting_over_photo = case when c.painting_over_photo is false then null else c.painting_over_photo end
+   where c.recipe_id = old.recipe_id
+     and c.photo_url = old.url;
+
+  return null;
+end;
+$$;
+
+revoke all on function public.recipe_images_forget_cover_choices() from public, anon, authenticated;
+
+drop trigger if exists recipe_images_forget_cover_choices on public.recipe_images;
+create trigger recipe_images_forget_cover_choices
+  after delete or update of url on public.recipe_images
+  for each row execute function public.recipe_images_forget_cover_choices();
+
 -- ── Discarded jobs ──────────────────────────────────────────────────────────
 -- 0093's check has a name Postgres made up; find it.
 do $$
@@ -99,7 +135,8 @@ alter table public.picture_jobs
 -- ── Which picture a person sees ─────────────────────────────────────────────
 -- As 0093, plus two answers: photo_url (the viewer's own cover photo, if it is
 -- still one of the recipe's) and owner_painting_over_photo. A viewer whose
--- photo is gone loses their own painting_over_photo with it.
+-- photo is gone loses their own painting_over_photo with it, unless it is true
+-- (they chose the painting: that stays).
 create or replace function public.picture_view(p_recipe uuid, p_viewer uuid)
 returns jsonb
 language plpgsql
@@ -158,7 +195,7 @@ begin
     if exists (select 1 from public.recipe_images i
                 where i.recipe_id = p_recipe and i.url = v_mine.photo_url) then
       v_photo := v_mine.photo_url;
-    else
+    elsif v_mine.painting_over_photo is distinct from true then
       v_over := v_owners.painting_over_photo;
     end if;
   end if;
