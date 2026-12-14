@@ -111,7 +111,7 @@ test('the pictures card counts and collects once on opening, and cannot paint un
 test('the default style for everyone is one of the styles by its epoch, and a refusal is said', async ({ page }) => {
   const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', candidates: 0, missing: 0, waiting: 0, failed: 0 });
   const styles = card.getByRole('group', { name: 'Default style for everyone who has not chosen' });
-  // Surprise me is no one's default: it is written anew for every scene.
+  // Creative is no one's default: it is written anew for every scene.
   await expect(styles.getByRole('button')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern']);
   await expect(styles.getByRole('button', { name: 'Post-Impressionism' })).toHaveAttribute('aria-pressed', 'true');
 

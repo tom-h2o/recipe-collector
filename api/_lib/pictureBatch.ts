@@ -119,7 +119,7 @@ export async function queueStyles(
   try {
     const rows: Record<string, unknown>[] = [];
     for (const style of input.styles) {
-      // One style's prompt (Surprise me asks the AI) failing must not cost the others.
+      // One style's prompt (Creative asks the AI) failing must not cost the others.
       try {
         const { prompt, variant } = await promptFor(supabase, input.scene, style, null, input.userId);
         rows.push({ scene_id: input.scene.id, style, variant, prompt, status: 'waiting', tries: 0, choose_for: input.userId });

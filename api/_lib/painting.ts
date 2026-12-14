@@ -48,7 +48,7 @@ function extensionFor(mimeType: string): string {
   return 'png';
 }
 
-/** The prompt for one style of a scene, and the variant it uses (none for Surprise me, which is written per scene). */
+/** The prompt for one style of a scene, and the variant it uses (none for Creative, which is written per scene). */
 export async function promptFor(
   supabase: SupabaseClient,
   scene: SceneRow,

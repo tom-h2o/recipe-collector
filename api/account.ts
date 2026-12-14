@@ -71,7 +71,7 @@ const sketchModelSchema = z.object({
 
 /**
  * The default style for everyone who has not chosen one (0092; a person's own
- * choice since 0093). Surprise me is no one's default: it is written anew for
+ * choice since 0093). Creative is no one's default: it is written anew for
  * every scene. Black marker, the first style, is no longer offered.
  */
 const sketchStyleSchema = z.object({

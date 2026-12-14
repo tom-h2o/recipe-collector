@@ -333,9 +333,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   // or not: an owner does not see a scene a connected account painted until
   // they choose it there. The newest one with a picture stands in.
   const collageScene = seenScene ?? pictures.scenes.find((s) => s.pictures.length > 0) ?? pictures.scenes[0] ?? null;
-  // Said on the picture only while it is the painting, in the style chosen for this recipe.
-  const styleHere = shownPicture?.kind === 'sketch' && view?.recipe_style && view.style === view.recipe_style
-    && view.recipe_style !== view.own_style ? view.recipe_style : null;
+  // Said on the picture whenever it is the painting: its style and variant, and
+  // "for this recipe only" when the person chose the style for this recipe.
+  const styleHere = shownPicture?.kind === 'sketch' && view?.style ? view.style : null;
+  const styleOnlyHere = !!view?.recipe_style && view.style === view.recipe_style && view.recipe_style !== view.own_style;
   const painting = pictures.busy === 'new-scene' || pictures.busy === 'repaint';
 
   const baseServings = recipe.original_servings || recipe.servings || 1;
@@ -706,7 +707,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
             imageUrl={shownPicture?.url}
             title={recipe.title}
             className="h-48 rounded-t-3xl"
-            label={styleHere && <StyleLabel style={styleHere} onOpen={openOverview} />}
+            label={styleHere && <StyleLabel style={styleHere} variant={view?.variant ?? null} recipeOnly={styleOnlyHere} onOpen={openOverview} />}
           />
           <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
             <DialogHeader className="text-left space-y-2">

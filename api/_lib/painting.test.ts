@@ -130,7 +130,7 @@ describe('promptFor', () => {
     expect(prompt).toContain(legacySetting('r1'));
   });
 
-  it('writes a Surprise me text per scene and ends it with the fixed tail', async () => {
+  it('writes a Creative text per scene and ends it with the fixed tail', async () => {
     const db = fakeDatabase({ recipes: [recipe()] });
     const { prompt, variant } = await promptFor(db.supabase, scene(), 'surprise');
     expect(variant).toBeNull();

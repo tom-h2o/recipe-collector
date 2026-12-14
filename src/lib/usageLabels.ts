@@ -19,7 +19,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   scale: msg('Scaling'),
   ask: msg('Questions about a recipe'),
   scene: msg('Picture scenes'),
-  surprise: msg('Surprise me pictures'),
+  surprise: msg('Creative pictures'),
   'sketch-batch': msg('Pictures painted in a batch'),
   suggest: msg('What can I cook?'),
   shopping: msg('Shopping list from the plan'),

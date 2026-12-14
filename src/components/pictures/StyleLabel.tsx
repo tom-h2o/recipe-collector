@@ -1,14 +1,15 @@
 import { Palette } from 'lucide-react';
 import { useT } from '@/i18n';
-import { styleLabel } from '@/lib/pictureStyles';
+import { styleAndVariant } from '@/lib/pictureStyles';
 
 /**
- * Said on the recipe's picture when this recipe is shown in a style other
- * than the person's own ("Baroque · this recipe only"): otherwise one Baroque
- * recipe among Post-Impressionist ones looks like a mistake. Opens the
- * overview, where Back to my style undoes it.
+ * Said on the recipe's picture whenever it is a painting: its style, with the
+ * variant ("Pop Art · Screen print"), and "for this recipe only" when the
+ * person chose it for this recipe, otherwise one Baroque recipe among
+ * Post-Impressionist ones looks like a mistake. Opens the overview, where
+ * Back to my style undoes it.
  */
-export function StyleLabel({ style, onOpen }: { style: string; onOpen: () => void }) {
+export function StyleLabel({ style, variant, recipeOnly, onOpen }: { style: string; variant: string | null; recipeOnly: boolean; onOpen: () => void }) {
   const t = useT();
   return (
     <button
@@ -18,7 +19,7 @@ export function StyleLabel({ style, onOpen }: { style: string; onOpen: () => voi
       className="absolute bottom-3 left-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full glass glass-dark px-3 py-1.5 text-xs font-sans font-semibold text-white print:hidden"
     >
       <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{t('{style} · this recipe only', { style: styleLabel(style) })}</span>
+      <span className="truncate">{recipeOnly ? t('{style} · for this recipe only', { style: styleAndVariant(style, variant) }) : styleAndVariant(style, variant)}</span>
     </button>
   );
 }

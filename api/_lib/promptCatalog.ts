@@ -44,7 +44,7 @@ const INGREDIENT_LINES = [slot('amount name, details'), slot('one line per ingre
 /**
  * The prompt of a picture in every style and variant (migration 0093), sent
  * to the image model the admin chose in Admin → System: at once for the one
- * style a person waits for, through Batch mode for the others. Surprise me
+ * style a person waits for, through Batch mode for the others. Creative
  * has none here: its picture text is written per scene (the `surprise` entry)
  * and stored with the picture.
  */

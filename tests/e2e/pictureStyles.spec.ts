@@ -50,7 +50,7 @@ async function openPizza(page: Page, fixture: Partial<PictureFixture> = {}) {
     pictures: {
       scenes: [SCENE, CHARLOTTES],
       pictures: PICTURES,
-      // Cubism is still in the batch; Surprise me was never asked for.
+      // Cubism is still in the batch; Creative was never asked for.
       waiting: [{ scene_id: 'scene-1', style: 'cubism' }],
       drawingOn: true,
       people: [CHARLOTTE],
@@ -100,7 +100,7 @@ test('the overview marks the style seen, says which one is still being painted, 
   await expect(styles(page).getByRole('button', { name: /Post-Impressionism/ })).toHaveAttribute('aria-current', 'true');
   await expect(styles(page).getByRole('button', { name: /Baroque/ })).not.toHaveAttribute('aria-current', 'true');
   await expect(styles(page).getByRole('button', { name: /Cubism/ })).toContainText('Being painted…');
-  await expect(styles(page).getByRole('button', { name: /Surprise me/ })).not.toContainText('Being painted…');
+  await expect(styles(page).getByRole('button', { name: /Creative/ })).not.toContainText('Being painted…');
 
   // A job is waiting: finished batches are collected when the overview opens, once.
   const collected = () => pictures.requests.filter((r) => r.action === 'collect-pictures').length;
@@ -128,7 +128,7 @@ test('Use for this recipe shows the style on the recipe, and Back to my style ta
 
   await page.keyboard.press('Escape');
   await expect(overview(page)).toHaveCount(0);
-  const label = recipe.getByRole('button', { name: 'Baroque · this recipe only' });
+  const label = recipe.getByRole('button', { name: 'Baroque · for this recipe only' });
   await expect(label).toBeVisible();
   await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-baroque.svg');
 
@@ -139,7 +139,7 @@ test('Use for this recipe shows the style on the recipe, and Back to my style ta
   await expect(overview(page).getByText('Differs from your style', { exact: false })).toHaveCount(0);
   await expect(overview(page).getByRole('button', { name: 'Back to my style' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(recipe.getByRole('button', { name: 'Baroque · this recipe only' })).toHaveCount(0);
+  await expect(recipe.getByRole('button', { name: 'Baroque · for this recipe only' })).toHaveCount(0);
   await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
 
   // Choosing is never painting: no route but the collection was called.
@@ -277,6 +277,22 @@ test("the owner whose only scene a connected account painted is led to it, and o
   expect(pictures.requests.map((r) => r.action)).toEqual(['use-scene']);
 });
 
+test('the painting always carries its style, with the variant, and "for this recipe only" when it is not your own', async ({ page }) => {
+  const { recipe } = await openPizza(page, { ownStyle: 'pop' });
+  // Your own style, no choice for this recipe: the style alone says what it is, with its variant.
+  const own = recipe.locator('[data-style-label]');
+  await expect(own).toHaveCount(1);
+  await expect(own).toHaveText(/^Pop Art · (Frosting|Screen print|Sculpture)$/);
+  await expect(own).not.toContainText('for this recipe only');
+  await own.click();
+  const sheet = overview(page);
+  await expect(sheet).toBeVisible();
+  await styles(page).getByRole('button', { name: /Baroque/ }).click();
+  await sheet.getByRole('button', { name: 'Use for this recipe' }).click();
+  await page.keyboard.press('Escape');
+  await expect(recipe.locator('[data-style-label]')).toHaveText('Baroque · for this recipe only');
+});
+
 test('the style marked is the one wanted: still being painted, it says so, and the picture shown fills the gap', async ({ page }) => {
   // Cubism is this person's style and still in the batch; the scene has a
   // Post-Impressionist picture, which the recipe shows meanwhile.
@@ -284,7 +300,7 @@ test('the style marked is the one wanted: still being painted, it says so, and t
   await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
   await expect(recipe.locator('[data-hero="placeholder"]')).toHaveCount(0);
   // Nothing was chosen for this recipe, so nothing says "this recipe only".
-  await expect(recipe.getByRole('button', { name: /this recipe only/ })).toHaveCount(0);
+  await expect(recipe.getByRole('button', { name: /for this recipe only/ })).toHaveCount(0);
 
   await openOverview(page);
   const cubism = styles(page).getByRole('button', { name: /Cubism/ });
@@ -375,7 +391,7 @@ test('at 360 px the overview fits without sideways scrolling', async ({ page }) 
 test.describe('in German', () => {
   test.use({ locale: 'de-DE' });
 
-  test('the label reads "Barock · nur hier", and New scene is "Neue Szene"', async ({ page }) => {
+  test('the label reads "Barock · nur für dieses Rezept", and New scene is "Neue Szene"', async ({ page }) => {
     await installMockBackend(page, {
       pictures: { scenes: [SCENE], pictures: PICTURES, drawingOn: true },
     });
@@ -391,7 +407,7 @@ test.describe('in German', () => {
     await sheet.getByRole('button', { name: 'Für dieses Rezept nehmen' }).click();
     await expect(sheet.getByText('Weicht von deinem Stil ab (Postimpressionismus)')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(recipe.getByRole('button', { name: 'Barock · nur hier' })).toBeVisible();
+    await expect(recipe.getByRole('button', { name: 'Barock · nur für dieses Rezept' })).toBeVisible();
   });
 });
 
@@ -419,7 +435,11 @@ test.describe('your style in Settings', () => {
 
   test('offers the seven styles, never marker, and says what the admin chose until you choose', async ({ page }) => {
     const { group, settings } = await openGeneral(page, { adminStyle: 'baroque' });
-    await expect(group.getByRole('button')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern', 'Surprise me']);
+    for (const name of ['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern', 'Creative']) {
+      await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await expect(group.getByRole('button')).toHaveCount(7);
+    await expect(group.getByRole('button', { name: 'Marker' })).toHaveCount(0);
     await expect(settings.getByText('Until you choose: Baroque')).toBeVisible();
     await group.getByRole('button', { name: 'Cubism' }).click();
     await expect(group.getByRole('button', { name: 'Cubism' })).toHaveAttribute('aria-pressed', 'true');
@@ -472,7 +492,7 @@ test.describe('your style in Settings', () => {
     await expect(page.getByRole('button', { name: 'Other style', exact: true })).toBeVisible();
 
     await card.click();
-    await page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true }).getByRole('button', { name: 'Baroque · this recipe only' }).click();
+    await page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true }).getByRole('button', { name: 'Baroque · for this recipe only' }).click();
     const sheet = page.getByRole('dialog', { name: 'Classic Margherita Pizza in every style' });
     await sheet.getByRole('button', { name: 'Back to my style' }).click();
     await expect(sheet.getByRole('button', { name: 'Back to my style' })).toHaveCount(0);
@@ -494,6 +514,37 @@ test.describe('your style in Settings', () => {
     await expect(page.locator('.recipe-card')).toHaveCount(1);
     await expect(page.locator('.recipe-card', { hasText: 'Lentil Soup' })).toBeVisible();
     void group;
+  });
+
+  test('Settings says the style applies to all recipes except those with their own choice', async ({ page }) => {
+    const { settings } = await openGeneral(page);
+    await expect(settings.getByText('Applies to all recipes except those you chose a style for yourself.')).toBeVisible();
+  });
+
+  test('each style is a row with its epoch, what it looks like and its best-known painters, and the rows fit a 360 px phone', async ({ page }) => {
+    const { settings, group } = await openGeneral(page);
+    await page.setViewportSize({ width: 360, height: 740 });
+    const baroque = group.getByRole('button', { name: 'Baroque', exact: true });
+    await expect(baroque).toContainText('around 1600–1750');
+    const described = await baroque.getAttribute('aria-describedby');
+    const text = page.locator(`[id="${described}"]`);
+    await expect(text).toContainText('Willem Claesz. Heda');
+    await expect(text).toContainText('Best-known painters: Rembrandt, Peter Paul Rubens, Johannes Vermeer, Caravaggio');
+    await expect(group.getByRole('button', { name: 'Pop Art', exact: true })).toContainText('Best-known artists: Andy Warhol');
+    // Creative names no painters.
+    const creative = group.getByRole('button', { name: 'Creative', exact: true });
+    await expect(creative).toContainText('different every time');
+    await expect(page.locator(`[id="${await creative.getAttribute('aria-describedby')}"]`)).not.toContainText('Best-known');
+    for (const row of await group.getByRole('button').all()) {
+      const box = (await row.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+    }
+    await group.getByRole('button', { name: 'Cubism', exact: true }).click();
+    await expect(group.getByRole('button', { name: 'Cubism', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await settings.getByRole('tabpanel').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
   });
 
   test('the General tab fits a 360 px phone without sideways scroll', async ({ page }) => {
@@ -525,6 +576,18 @@ test.describe('your style in Settings', () => {
       await expect(settings.getByRole('button', { name: 'Überall meinen Stil' })).toBeVisible();
       await settings.getByRole('button', { name: 'Anzeigen', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Anderer Stil', exact: true })).toBeVisible();
+    });
+
+    test('the painting says "Barock · nur für dieses Rezept", and Creative is Kreativ', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await installMockBackend(page, { pictures: { scenes: [SCENE], pictures: PICTURES, otherStyles: { 'recipe-a': 'baroque' }, drawingOn: true } });
+      await page.goto('/');
+      await page.getByText('Classic Margherita Pizza').first().click();
+      await expect(page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true }).getByRole('button', { name: 'Barock · nur für dieses Rezept' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: /^Kontomenü/ }).click();
+      await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Einstellungen' }).getByRole('button', { name: 'Kreativ', exact: true })).toBeVisible();
     });
   });
 });

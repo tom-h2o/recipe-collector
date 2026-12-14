@@ -18,10 +18,55 @@ const STYLE_LABELS: Record<string, string> = {
   cubism: msg('Cubism'),
   pop: msg('Pop Art'),
   modern: msg('Modern'),
-  surprise: msg('Surprise me'),
+  surprise: msg('Creative'),
   // The first style, no longer offered: pictures made in it stay as earlier scenes.
   marker: msg('Marker'),
 };
+
+/** What the lexicon says of a style: its epoch, what its pictures look like and who is best known for it. English marked for translation; shown through styleEntry(). */
+const STYLE_ENTRIES: Record<string, { era: string; text: string; known: string | null }> = {
+  baroque: {
+    era: msg('around 1600–1750'),
+    text: msg('Dark, calm still lifes in oil, like the Dutch breakfast pieces of the 17th century: muted tones, deep shadows, gleaming silver, pewter and glass. The pictures here follow Willem Claesz. Heda.'),
+    known: msg('Best-known painters: Rembrandt, Peter Paul Rubens, Johannes Vermeer, Caravaggio'),
+  },
+  impressionism: {
+    era: msg('around 1860–1890'),
+    text: msg('Quick, loose brushstrokes, bright light and fresh colours; things are suggested rather than drawn in detail. The pictures here follow the late still lifes of Édouard Manet.'),
+    known: msg('Best-known painters: Claude Monet, Pierre-Auguste Renoir, Edgar Degas, Édouard Manet'),
+  },
+  cezanne: {
+    era: msg('around 1880–1905'),
+    text: msg('Short, slanting brushstrokes in small patches of colour, warm earth tones and solid, almost geometric shapes, as if seen from two sides at once. The pictures here follow the still lifes of Paul Cézanne.'),
+    known: msg('Best-known painters: Paul Cézanne, Vincent van Gogh, Paul Gauguin, Georges Seurat'),
+  },
+  cubism: {
+    era: msg('around 1907–1925'),
+    text: msg('The dish broken into flat, interlocking planes and shown from several sides at once, in calm blues, browns and ochres. The pictures here follow the still lifes of Juan Gris.'),
+    known: msg('Best-known painters: Pablo Picasso, Georges Braque, Juan Gris, Fernand Léger'),
+  },
+  pop: {
+    era: msg('around 1955–1970'),
+    text: msg('Everyday things made big and bold. Each scene gets one of three kinds: cake in paint as thick as frosting, a screen print in bright flat colours, or a giant soft sculpture in a gallery.'),
+    known: msg('Best-known artists: Andy Warhol, Roy Lichtenstein, Wayne Thiebaud, Claes Oldenburg'),
+  },
+  modern: {
+    era: msg('20th century to today'),
+    text: msg('Two kinds: reduced to a few bold shapes and fields of colour, as in geometric abstraction, or a flat, playful illustration as in a food magazine today.'),
+    known: msg('Best-known painters: Piet Mondrian, Josef Albers, Ellsworth Kelly'),
+  },
+  surprise: {
+    era: msg('different every time'),
+    text: msg('For every picture the AI comes up with an idea of its own, the style included. Anything can happen, surprises too.'),
+    known: null,
+  },
+};
+
+/** A style's epoch, text and best-known painters in the app's language (known is null for Creative, which has no painters). */
+export function styleEntry(id: PictureStyleId): { era: string; text: string; known: string | null } {
+  const e = STYLE_ENTRIES[id];
+  return { era: t(e.era), text: t(e.text), known: e.known ? t(e.known) : null };
+}
 
 const VARIANT_LABELS: Record<string, string> = {
   frosting: msg('Frosting'),

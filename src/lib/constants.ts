@@ -175,8 +175,8 @@ export const AI_TASKS: AiTaskInfo[] = [
   },
   {
     task: 'surprise',
-    label: msg('Surprise me pictures'),
-    description: msg('Inventing a free, imaginative picture of a dish for the Surprise me style. The one task that needs imagination, so it runs on Opus.'),
+    label: msg('Creative pictures'),
+    description: msg('Inventing a free, imaginative picture of a dish for the Creative style. The one task that needs imagination, so it runs on Opus.'),
     recommended: 'claude-opus-5-5',
   },
 ];

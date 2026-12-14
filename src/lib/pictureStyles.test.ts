@@ -4,7 +4,7 @@ import { PICTURE_STYLES } from '../../shared/sketchPrompt';
 import type { LinkedPerson, SceneWithPictures } from '@/types';
 import {
   LABELS_FOR_TESTS, OFFERED_STYLES, collageOf, creatorName, peopleNames, recipeAsSeen, sceneTitle,
-  styleAndVariant, styleLabel, stylesOfScene, variantLabel, variantsOf,
+  styleAndVariant, styleEntry, styleLabel, stylesOfScene, variantLabel, variantsOf,
 } from './pictureStyles';
 
 afterEach(() => setLanguagePreference('system'));
@@ -94,5 +94,27 @@ describe('who made a scene', () => {
     expect(creatorName('me', 'me', names)).toBeNull();
     expect(creatorName(null, 'me', names)).toBeNull();
     expect(creatorName('deleted-account', 'me', names)).toBeNull();
+  });
+});
+
+describe('the art lexicon', () => {
+  it('every offered style has an epoch and a text, every style but Creative names painters, and all of it has German', () => {
+    for (const id of OFFERED_STYLES) {
+      const e = styleEntry(id);
+      expect(e.era.length).toBeGreaterThan(3);
+      expect(e.text.length).toBeGreaterThan(40);
+      if (id === 'surprise') expect(e.known).toBeNull();
+      else expect(e.known).toMatch(/^Best-known (painters|artists): /);
+    }
+    expect(styleLabel('surprise')).toBe('Creative');
+    setLanguagePreference('de');
+    expect(styleLabel('surprise')).toBe('Kreativ');
+    for (const id of OFFERED_STYLES) {
+      const e = styleEntry(id);
+      expect(e.era).not.toMatch(/^around|^20th/);
+      expect(e.text).not.toMatch(/^(The|Dark|Quick|Short|Everyday|Two|For every) /);
+      if (id !== 'surprise') expect(e.known).toMatch(/^Bekannte (Maler|Künstler): /);
+    }
+    expect(styleEntry('baroque').era).toBe('um 1600–1750');
   });
 });
