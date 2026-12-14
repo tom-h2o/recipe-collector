@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
+import { PICTURE_STYLE_IDS, variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
 
 /**
  * Pictures of dishes for the mock backend (migration 0093): the scene tables,
@@ -17,6 +17,9 @@ import { variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
  * Repaint refuses what the server refuses (api/_lib/pictureActions.ts): any
  * painting on an earlier scene (422), and a style, or a variant of it, the
  * scene already has (409), except Creative, which always paints a new idea.
+ * Choosing a scene paints nothing, as there: a scene of today's kind has the
+ * styles it lacks ordered in Batch mode (they join `waiting`), an earlier
+ * scene nothing.
  */
 
 export interface MockScene {
@@ -295,7 +298,15 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       if (row) row.picture_id = picture.id;
       else state.sceneChoices.push({ user_id: viewer, scene_id: picture.scene_id, style: picture.style, picture_id: picture.id });
     } else if (action === 'use-scene') {
-      chooseScene(recipeId, String(body.sceneId));
+      const sceneId = String(body.sceneId);
+      if (state.scenes.find((s) => s.id === sceneId)?.kind !== 'legacy') {
+        for (const style of PICTURE_STYLE_IDS) {
+          const has = state.pictures.some((p) => p.scene_id === sceneId && p.style === style);
+          const ordered = state.waiting.some((j) => j.scene_id === sceneId && j.style === style);
+          if (!has && !ordered) state.waiting.push({ scene_id: sceneId, style });
+        }
+      }
+      chooseScene(recipeId, sceneId);
     } else if (action === 'delete-pictures') {
       const target = String(body.pictureId ?? body.sceneId);
       const view = viewFor(recipeId);

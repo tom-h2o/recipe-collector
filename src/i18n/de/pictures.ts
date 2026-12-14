@@ -66,12 +66,14 @@ const pictures: Record<string, string> = {
   'This picture': 'Dieses Bild',
   'This recipe then shows {style} instead of your style.': 'Dieses Rezept zeigt dann {style} statt deines Stils.',
   'Delete this picture': 'Dieses Bild löschen',
-  'Delete this picture for everyone?': 'Dieses Bild für alle löschen?',
+  'Picture deleted': 'Bild gelöscht',
+  'Scenes': 'Szenen',
   'New scene': 'Neue Szene',
-  'Other scenes': 'Andere Szenen',
+  'Painting a new scene…': 'Neue Szene wird gemalt…',
   'by {name}': 'von {name}',
   'Delete scene': 'Szene löschen',
-  'Delete this scene for everyone?': 'Diese Szene für alle löschen?',
+  'Scene deleted': 'Szene gelöscht',
+  'Scene deleted, also for {names}': 'Szene gelöscht, auch für {names}',
   'Could not save your choice.': 'Deine Wahl konnte nicht gespeichert werden.',
 };
 

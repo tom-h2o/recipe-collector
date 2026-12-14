@@ -3,7 +3,7 @@ import { setLanguagePreference } from '@/i18n';
 import { PICTURE_STYLES } from '../../shared/sketchPrompt';
 import type { LinkedPerson, SceneWithPictures } from '@/types';
 import {
-  LABELS_FOR_TESTS, OFFERED_STYLES, collageOf, creatorName, peopleNames, recipeAsSeen, sceneTitle,
+  LABELS_FOR_TESTS, OFFERED_STYLES, collageOf, creatorName, peopleNames, previewOfScene, recipeAsSeen, sceneTitle,
   styleAndVariant, styleEntry, styleLabel, styleTiles, stylesOfScene, variantLabel, variantTiles, variantsOf,
 } from './pictureStyles';
 
@@ -108,6 +108,20 @@ describe('the overview\'s tiles', () => {
     expect(variantTiles(twice, 'baroque').map((tile) => tile.picture?.id)).toEqual(['b1', 'b2']);
     // Creative with no idea yet: nothing to list.
     expect(variantTiles(twice, 'surprise')).toEqual([]);
+  });
+
+  it('previewOfScene prefers the wanted style, else the oldest picture', () => {
+    // Listed out of order on purpose: the oldest is found by age, not by position.
+    const s = painted([['c1', 'cezanne'], ['pop1', 'pop', 'frosting'], ['pop2', 'pop', 'sculpture'], ['b1', 'baroque']]);
+    s.pictures = [s.pictures[3], s.pictures[2], s.pictures[0], s.pictures[1]];
+    // The wanted style's oldest picture (the choice of another scene is not known here).
+    expect(previewOfScene(s, 'pop')?.id).toBe('pop1');
+    expect(previewOfScene(s, 'baroque')?.id).toBe('b1');
+    // Not in the scene: the scene's oldest picture, whatever its style.
+    expect(previewOfScene(s, 'cubism')?.id).toBe('c1');
+    expect(previewOfScene(s, '')?.id).toBe('c1');
+    // A scene with no picture: nothing to show.
+    expect(previewOfScene(painted([]), 'pop')).toBeNull();
   });
 });
 

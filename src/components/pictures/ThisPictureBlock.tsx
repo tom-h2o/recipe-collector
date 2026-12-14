@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Check, Star, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 
@@ -11,8 +11,11 @@ import { useT } from '@/i18n';
  * line above that says where the style comes from.
  *
  * Deleting takes a picture from everyone who sees the recipe, so it is the
- * owner's alone, and never offered for the picture of its style they see; the
- * server refuses it too while anyone else shows it, said in the sheet.
+ * owner's alone, and never offered for the picture of its style they see (a
+ * variant or a Creative idea not shown). It asks nothing: the overview hides
+ * the picture at once and offers Undo for a few seconds before it sends the
+ * delete; the server refuses it too while anyone else shows it, said in the
+ * sheet, and the picture comes back.
  */
 export function ThisPictureBlock({ isCover, canUse, insteadOf, canDelete, busy, onUse, onDelete }: {
   /** The picture shown large is what the recipe shows. */
@@ -23,11 +26,10 @@ export function ThisPictureBlock({ isCover, canUse, insteadOf, canDelete, busy, 
   canDelete: boolean;
   busy: boolean;
   onUse: () => void;
-  onDelete: () => Promise<boolean>;
+  onDelete: () => void;
 }) {
   const t = useT();
   const headingId = useId();
-  const [confirming, setConfirming] = useState(false);
   if (!isCover && !canUse && !canDelete) return null;
 
   const button = 'inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold font-sans disabled:opacity-50';
@@ -59,37 +61,16 @@ export function ThisPictureBlock({ isCover, canUse, insteadOf, canDelete, busy, 
         </div>
       )}
 
-      {canDelete && (confirming ? (
-        <div className="space-y-2 rounded-xl bg-sk-surface-low dark:bg-muted px-3 py-3">
-          <p className="text-sm font-sans text-sk-on-surface dark:text-foreground">{t('Delete this picture for everyone?')}</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={async () => { await onDelete(); setConfirming(false); }}
-              disabled={busy}
-              className={`${button} bg-destructive text-white`}
-            >
-              {t('Delete')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className={`${button} text-sk-on-surface-variant dark:text-muted-foreground ring-1 ring-inset ring-sk-outline-variant/70 dark:ring-white/10`}
-            >
-              {t('Cancel')}
-            </button>
-          </div>
-        </div>
-      ) : (
+      {canDelete && (
         <button
           type="button"
-          onClick={() => setConfirming(true)}
+          onClick={onDelete}
           disabled={busy}
           className={`${button} text-destructive ring-1 ring-inset ring-destructive/30 hover:bg-destructive/10`}
         >
           <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" /> {t('Delete this picture')}
         </button>
-      ))}
+      )}
     </section>
   );
 }

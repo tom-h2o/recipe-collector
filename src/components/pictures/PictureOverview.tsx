@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
 import { useT } from '@/i18n';
 import { Sheet } from '@/components/Sheet';
-import { OtherScenes } from '@/components/pictures/OtherScenes';
+import { ScenesBlock, UndoRow } from '@/components/pictures/ScenesBlock';
 import { StyleStrip, type StripTile } from '@/components/pictures/StyleStrip';
 import { ThisPictureBlock } from '@/components/pictures/ThisPictureBlock';
 import { VariantRow } from '@/components/pictures/VariantRow';
-import { OFFERED_STYLES, sceneTitle, styleAndVariant, styleLabel, styleTiles, stylesOfScene, variantTiles } from '@/lib/pictureStyles';
+import { OFFERED_STYLES, previewOfScene, styleAndVariant, styleLabel, styleTiles, stylesOfScene, variantTiles } from '@/lib/pictureStyles';
 import { coverChoice, type CoverContext } from '@/lib/coverChoice';
 import type { PictureViewState } from '@/hooks/usePictureView';
+import { usePendingDelete } from '@/hooks/usePendingDelete';
+import type { SceneWithPictures } from '@/types';
 import { isPictureStyle } from '../../../shared/sketchPrompt';
 import { PICTURE_DAILY_LIMIT } from '../../../shared/usage';
 
@@ -17,15 +19,22 @@ import { PICTURE_DAILY_LIMIT } from '../../../shared/usage';
  * sees, large, in the style picked; the line saying where its style comes
  * from; the styles as one row that scrolls sideways; the variants of Pop Art
  * and Modern and Creative's ideas; and what can be done with the picture
- * shown. Tapping a style or a variant only previews it: nothing is written
- * until **Use as cover**, which is the person's own row and never an AI call.
- * Painting (Paint now, Paint as, New idea, New scene) is, once per tap.
- * Nested in the recipe's dialog, like the other sheets over a recipe.
+ * shown; then the scenes. Tapping a style or a variant only previews it:
+ * nothing is written until **Use as cover**, which is the person's own row
+ * and never an AI call. Painting (Paint now, Paint as, New idea, New scene)
+ * is, once per tap; while a new scene is painted, the large picture says so.
+ * Tapping another scene shows it at once, a guess (`previewOfScene`) the
+ * server's view replaces once the choice is saved. Nested in the recipe's
+ * dialog, like the other sheets over a recipe.
  *
- * Every failure, a used-up allowance or a style the scene already has
- * included, is the server's message, said in the sheet, never as a
- * notification behind it.
+ * Deleting (a scene, a picture) waits five seconds for its Undo
+ * (`usePendingDelete`); any other action, and closing the sheet, sends it
+ * first. Every failure, a used-up allowance, a style the scene already has or
+ * a delete refused included, is the server's message, said in the sheet,
+ * never as a notification behind it; a refused delete brings the item back.
  */
+type Removal = { id: string; kind: 'scene' | 'picture'; sceneId: string };
+
 export function PictureOverview({ open, onClose, title, pictures, drawingOn, canDelete, showsPainting, cover, viewerId, names }: {
   open: boolean;
   onClose: () => void;
@@ -44,14 +53,61 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
   names: Record<string, string>;
 }) {
   const t = useT();
-  const { view, scenes, waiting, busy, error, refresh } = pictures;
-  const scene = scenes.find((s) => s.id === view?.scene_id) ?? null;
+  const { view, waiting, busy, error, refresh, deletePicture } = pictures;
   // What is previewed, for the scene it was picked in: another scene shown
   // starts again from what the recipe shows. pictureId null: the picture of
   // that style this person sees.
   const [preview, setPreview] = useState<{ sceneId: string; style: string; pictureId: string | null } | null>(null);
   // Where the last action was tapped, so its failure is said beside it.
   const [failedAt, setFailedAt] = useState<'picture' | 'scenes'>('picture');
+
+  // Deletes sent and not refused: hidden until the server's answer is read.
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const deleteFailed = useRef(false);
+  const commitRemoval = useCallback(async (item: Removal) => {
+    setGone((g) => new Set(g).add(item.id));
+    setFailedAt(item.kind === 'scene' ? 'scenes' : 'picture');
+    const ok = await deletePicture(item.sceneId, item.kind === 'picture' ? item.id : undefined);
+    if (ok) return;
+    // Refused: it comes back, and the sheet says why (the hook's error).
+    deleteFailed.current = true;
+    setGone((g) => { const next = new Set(g); next.delete(item.id); return next; });
+  }, [deletePicture]);
+  const removal = usePendingDelete<Removal>(commitRemoval);
+  const pendingId = removal.pending?.id ?? null;
+
+  // The scenes as shown: without what was deleted, and without a picture whose delete waits for its Undo.
+  const scenes = useMemo(() => pictures.scenes
+    .filter((s) => !gone.has(s.id))
+    .map((s) => ({ ...s, pictures: s.pictures.filter((p) => !gone.has(p.id) && p.id !== pendingId) })),
+  [pictures.scenes, gone, pendingId]);
+  const saved = scenes.find((s) => s.id === view?.scene_id) ?? null;
+  // A scene tapped is shown at once, while its choice is saved.
+  const [switching, setSwitching] = useState<string | null>(null);
+  const scene = (switching ? scenes.find((s) => s.id === switching) : null) ?? saved;
+
+  /**
+   * Runs one action from the sheet: never two at once, and a delete waiting
+   * for its Undo is sent first. If that delete is refused, the action is not
+   * run, so the reason stays on screen.
+   */
+  const acting = useRef(false);
+  const [actingNow, setActingNow] = useState(false);
+  async function run(where: 'picture' | 'scenes', work: () => Promise<boolean>): Promise<boolean> {
+    if (acting.current) return false;
+    acting.current = true;
+    setActingNow(true);
+    try {
+      deleteFailed.current = false;
+      await removal.flush();
+      if (deleteFailed.current) return false;
+      setFailedAt(where);
+      return await work();
+    } finally {
+      acting.current = false;
+      setActingNow(false);
+    }
+  }
 
   // Finished batches are collected once per opening, never in a loop.
   const collected = useRef(false);
@@ -65,8 +121,10 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
     void refresh();
   }, [open, refresh]);
 
+  // Closing sends a delete waiting for its Undo at once, as in the meal planner.
   function close() {
     setPreview(null);
+    void removal.flush();
     onClose();
   }
 
@@ -86,47 +144,61 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
   const legacy = scene?.kind === 'legacy';
   const canPaint = drawingOn && !!scene && !legacy;
   const painting = busy === 'repaint';
-  const working = busy !== null;
+  const newScene = busy === 'new-scene';
+  const working = busy !== null || switching !== null || actingNow;
 
   async function paint(paintStyle: string, variant?: string) {
     if (!scene || !isPictureStyle(paintStyle)) return;
-    setFailedAt('picture');
     const sceneId = scene.id;
-    if (await pictures.repaint(sceneId, paintStyle, variant)) {
+    if (await run('picture', () => pictures.repaint(sceneId, paintStyle, variant))) {
       // The new picture is the one this person now sees of that style.
       setPreview({ sceneId, style: paintStyle, pictureId: null });
     }
   }
 
+  // The scene tapped is shown at once; the server's view replaces the guess,
+  // or, if the choice fails, the scene before comes back.
+  async function switchTo(target: SceneWithPictures) {
+    if (acting.current) return;
+    const guess = previewOfScene(target, view?.wanted_style ?? '');
+    setSwitching(target.id);
+    setPreview(guess ? { sceneId: target.id, style: guess.style, pictureId: guess.id } : null);
+    await run('scenes', () => pictures.useScene(target.id));
+    setSwitching(null);
+    setPreview(null);
+  }
+
   // Use as cover. Already what the view shows (the recipe shows a photo):
   // only painting over photo changes, never the recipe's style. Otherwise the
   // scene, the style when it is not the person's own, and the picture.
-  const isShown = !!large && large.id === view?.picture_id;
+  // While a scene tapped is being saved, its guess stands for the picture the view will show.
+  const isShown = !!large && large.id === (switching ? mine?.pictureId : view?.picture_id);
   const isCover = isShown && showsPainting;
   const canUse = !!large && !isCover && (isShown || isPictureStyle(large.style));
   const setsStyle = !!large && !isShown && large.style !== view?.own_style;
   async function setAsCover() {
     if (!scene || !large) return;
-    setFailedAt('picture');
     const patch = coverChoice({ kind: 'painting' }, cover);
-    if (isShown) await pictures.chooseCover(patch);
-    else await pictures.useAsCover({ sceneId: scene.id, style: large.style, pictureId: large.id, patch });
+    const sceneId = scene.id;
+    const { style: largeStyle, id: largeId } = large;
+    await run('picture', () => isShown
+      ? pictures.chooseCover(patch)
+      : pictures.useAsCover({ sceneId, style: largeStyle, pictureId: largeId, patch }));
   }
 
   const alert = error && (
     <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-sans text-destructive">{error}</p>
   );
   const variantRow = scene && isPictureStyle(style) ? variantTiles(scene, style) : [];
+  const pendingPicture = removal.pending?.kind === 'picture';
 
   return (
     <Sheet open={open} onClose={close} nested title={t('Paintings')} description={title} className="sm:max-w-lg">
       <div className="space-y-5">
-        {!scene ? (
-          // A scene someone else painted is listed under Other scenes, to choose.
+        {!scene && !newScene ? (
+          // A scene someone else painted is listed under Scenes, to choose.
           scenes.length === 0 && (
-            <p className="text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">
-              {busy === 'new-scene' ? t('Creating the picture…') : t('Not painted yet')}
-            </p>
+            <p className="text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground">{t('Not painted yet')}</p>
           )
         ) : (
           <>
@@ -134,7 +206,16 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
               {/* The picture of the style previewed, large; or what can be done about it. */}
               <figure data-large-picture className="space-y-1.5">
                 <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-sk-surface-low dark:bg-muted">
-                  {large ? (
+                  {newScene ? (
+                    // A new scene on its way takes the picture's place, in its shape.
+                    <div
+                      role="status"
+                      className="flex h-full w-full flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-sk-outline-variant dark:border-border px-5 text-center text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground"
+                    >
+                      <Loader2 className="w-6 h-6 animate-spin text-sk-primary dark:text-primary" aria-hidden="true" />
+                      {t('Painting a new scene…')}
+                    </div>
+                  ) : large ? (
                     <img src={large.url} alt={styleAndVariant(large.style, large.variant)} className="w-full h-full object-cover" />
                   ) : (
                     <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 px-5 text-center font-sans">
@@ -177,13 +258,13 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
                     </div>
                   )}
                 </div>
-                <figcaption className="text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground truncate">
-                  {large ? styleAndVariant(large.style, large.variant) : styleLabel(style)}
+                <figcaption className="h-4 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground truncate">
+                  {newScene ? '' : large ? styleAndVariant(large.style, large.variant) : styleLabel(style)}
                 </figcaption>
               </figure>
 
               {/* Where the style comes from. Back to my style lives here, once. */}
-              {view && (
+              {view && scene && (
                 <div data-style-source className="flex flex-wrap items-center gap-x-2 text-sm font-sans text-sk-on-surface dark:text-foreground">
                   {view.recipe_style ? (
                     <>
@@ -192,8 +273,7 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
                       <button
                         type="button"
                         onClick={async () => {
-                          setFailedAt('picture');
-                          if (await pictures.backToMyStyle()) setPreview(null);
+                          if (await run('picture', () => pictures.backToMyStyle())) setPreview(null);
                         }}
                         disabled={working}
                         className="min-h-11 font-semibold text-sk-primary dark:text-primary disabled:opacity-50"
@@ -206,18 +286,20 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
                   )}
                 </div>
               )}
-              {failedAt === 'picture' && alert}
+              {failedAt === 'picture' && scene && alert}
             </div>
 
-            <StyleStrip
-              tiles={tiles}
-              previewed={style}
-              wanted={view?.wanted_style ?? null}
-              disabled={painting || busy === 'new-scene'}
-              onPick={(s) => setPreview({ sceneId: scene.id, style: s, pictureId: null })}
-            />
+            {scene && (
+              <StyleStrip
+                tiles={tiles}
+                previewed={style}
+                wanted={view?.wanted_style ?? null}
+                disabled={painting || newScene || switching !== null}
+                onPick={(s) => setPreview({ sceneId: scene.id, style: s, pictureId: null })}
+              />
+            )}
 
-            {isPictureStyle(style) && (
+            {scene && isPictureStyle(style) && (
               <VariantRow
                 key={`${scene.id}:${style}`}
                 style={style}
@@ -231,7 +313,10 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
               />
             )}
 
-            {large && (
+            {/* A picture whose delete waits for its Undo, in the place of what can be done with it. */}
+            {pendingPicture && <UndoRow text={t('Picture deleted')} onUndo={removal.undo} />}
+
+            {scene && large && (
               <ThisPictureBlock
                 key={large.id}
                 isCover={isCover}
@@ -240,48 +325,29 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
                 canDelete={canDelete && large.id !== shownOf(style)?.id}
                 busy={working}
                 onUse={() => void setAsCover()}
-                onDelete={async () => {
-                  setFailedAt('picture');
-                  const ok = await pictures.deletePicture(scene.id, large.id);
-                  if (ok) setPreview({ sceneId: scene.id, style, pictureId: null });
-                  return ok;
-                }}
+                onDelete={() => removal.schedule({ id: large.id, kind: 'picture', sceneId: scene.id })}
               />
             )}
           </>
         )}
 
-        {/* The scene seen, a new one, and the others. */}
-        <div className="space-y-3">
-          {scene && (
-            <p data-current-scene className="font-serif text-base leading-snug text-sk-on-surface dark:text-foreground">
-              {sceneTitle(scene)}
-            </p>
-          )}
-          {drawingOn && (
-            <button
-              type="button"
-              onClick={() => { setFailedAt('scenes'); void pictures.newScene(); }}
-              disabled={working}
-              className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold font-sans text-sk-primary dark:text-primary ring-1 ring-inset ring-sk-outline-variant/70 dark:ring-white/10 hover:bg-sk-surface-low dark:hover:bg-muted disabled:opacity-60"
-            >
-              {busy === 'new-scene' ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Sparkles className="w-4 h-4" aria-hidden="true" />}
-              {busy === 'new-scene' ? t('Creating the picture…') : t('New scene')}
-            </button>
-          )}
-          {(failedAt === 'scenes' || !scene) && alert}
-        </div>
-
-        <OtherScenes
+        <ScenesBlock
           scenes={scenes}
-          currentId={scene?.id ?? null}
+          currentId={saved?.id ?? null}
           firstStyle={view?.wanted_style ?? null}
           viewerId={viewerId}
           names={names}
-          busy={working}
+          drawingOn={drawingOn}
           canDelete={canDelete}
-          onUse={(id) => { setFailedAt('scenes'); void pictures.useScene(id); }}
-          onDelete={(id) => { setFailedAt('scenes'); return pictures.deletePicture(id); }}
+          painting={newScene}
+          disabled={working}
+          switchingId={switching}
+          pendingId={removal.pending?.kind === 'scene' ? removal.pending.id : null}
+          alert={(failedAt === 'scenes' || !scene) && alert}
+          onNewScene={() => void run('scenes', () => pictures.newScene())}
+          onUse={(target) => void switchTo(target)}
+          onDelete={(sceneId) => removal.schedule({ id: sceneId, kind: 'scene', sceneId })}
+          onUndo={removal.undo}
         />
       </div>
     </Sheet>

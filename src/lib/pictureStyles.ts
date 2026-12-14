@@ -158,6 +158,17 @@ export function variantTiles(scene: SceneWithPictures, style: PictureStyleId): {
 }
 
 /**
+ * What a scene shows the moment it is tapped, before the choice is saved: the
+ * wanted style's oldest picture (which is what anyone who has not chosen sees;
+ * a choice of another scene is not known here), else the scene's oldest
+ * picture. The view the server answers then replaces this guess.
+ */
+export function previewOfScene(scene: SceneWithPictures, wanted: string): ScenePicture | null {
+  const byAge = [...scene.pictures].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+  return byAge.find((p) => p.style === wanted) ?? byAge[0] ?? null;
+}
+
+/**
  * Up to four pictures of a scene, one per style, for a collage: the style
  * seen first, then the others in order. Of each style the picture the person
  * sees (`shown`), else the oldest, which is what anyone without a choice sees.

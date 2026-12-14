@@ -74,6 +74,10 @@ const tile = (page: Page, name: string) => styles(page).getByRole('button', { na
 const large = (page: Page) => overview(page).locator('[data-large-picture]');
 const thisPicture = (page: Page) => overview(page).getByRole('region', { name: 'This picture' });
 const currentScene = (page: Page) => overview(page).locator('[data-current-scene]');
+const scenesBlock = (page: Page) => overview(page).getByRole('region', { name: 'Scenes', exact: true });
+const sceneRow = (page: Page, title: RegExp) => scenesBlock(page).getByRole('button', { name: title });
+const deletes = (pictures: { requests: { action: string; body: Record<string, unknown> }[] }) =>
+  pictures.requests.filter((r) => r.action === 'delete-pictures');
 
 async function openOverview(page: Page) {
   await collage(page).click();
@@ -372,42 +376,237 @@ test('an earlier marker picture can be looked at, but is never offered as this r
   await expect(thisPicture(page).getByRole('button', { name: 'Use as cover' })).toBeVisible();
 });
 
-test('New scene tapped twice quickly sends one request, and the scene before moves to Other scenes', async ({ page }) => {
+test('New scene tapped twice quickly sends one request, paints in place of the picture, and the scene before moves down the Scenes list', async ({ page }) => {
   const { pictures } = await openPizza(page);
   const sheet = await openOverview(page);
   pictures.hold();
   await sheet.getByRole('button', { name: 'New scene' }).dblclick();
-  await expect(sheet.getByRole('button', { name: /New scene|Creating the picture…/ })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'New scene' })).toBeDisabled();
+  await expect(large(page).getByRole('status')).toHaveText('Painting a new scene…');
   // The gallery shows the picture coming, behind the sheet (which keeps the
   // recipe out of the accessibility tree while it is open).
   await expect(page.locator('#recipe-gallery').getByRole('status', { includeHidden: true })).toContainText('Creating the picture…');
   pictures.release();
 
   await expect(currentScene(page)).toHaveText('A new scene');
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-new-1.svg');
   expect(pictures.requests.filter((r) => r.action === 'new-scene')).toEqual([{ action: 'new-scene', body: { recipeId: 'recipe-a' } }]);
-  const others = sheet.getByRole('region', { name: 'Other scenes' });
-  await expect(others.getByRole('button', { name: /Fresh from the oven on the windowsill/ })).toBeVisible();
+  await expect(sceneRow(page, /Fresh from the oven on the windowsill/)).toBeVisible();
   // Newest first.
-  await expect(others.getByRole('listitem').first()).toContainText('Fresh from the oven on the windowsill');
+  await expect(scenesBlock(page).getByRole('listitem').first()).toContainText('Fresh from the oven on the windowsill');
 });
 
-test('Other scenes name who made a scene, and choosing one shows it', async ({ page }) => {
-  const { pictures } = await openPizza(page);
+test('New scene shows "Painting a new scene…" in place of the picture, and the old picture comes back if it fails', async ({ page }) => {
+  const { pictures } = await openPizza(page, {
+    refuse: { 'new-scene': { status: 502, error: 'The picture could not be created. The recipe stays as it was.' } },
+  });
   const sheet = await openOverview(page);
-  const others = sheet.getByRole('region', { name: 'Other scenes' });
-  const picnic = others.getByRole('button', { name: /On a picnic blanket in the sun/ });
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+  pictures.hold();
+  await sheet.getByRole('button', { name: 'New scene' }).click();
+  const painting = large(page).getByRole('status');
+  await expect(painting).toHaveText('Painting a new scene…');
+  await expect(large(page).locator('img')).toHaveCount(0);
+  // The dashed area keeps the picture's 4:3, so nothing below jumps.
+  const box = (await painting.boundingBox())!;
+  expect(Math.abs(box.width / box.height - 4 / 3)).toBeLessThan(0.02);
+  // Nothing else can be painted or chosen meanwhile.
+  await expect(tile(page, 'Baroque')).toBeDisabled();
+  await expect(sceneRow(page, /On a picnic blanket in the sun/)).toBeDisabled();
+  pictures.release();
+
+  await expect(sheet.getByRole('alert')).toHaveText('The picture could not be created. The recipe stays as it was.');
+  await expect(large(page).getByRole('status')).toHaveCount(0);
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+  await expect(currentScene(page)).toHaveText('Fresh from the oven on the windowsill');
+  await expect(sheet.getByRole('button', { name: 'New scene' })).toBeEnabled();
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
+});
+
+test('the Scenes list names who made a scene, and choosing one shows it', async ({ page }) => {
+  const { pictures } = await openPizza(page);
+  await openOverview(page);
+  const block = scenesBlock(page);
+  await expect(block.getByRole('heading', { name: 'Scenes' })).toBeVisible();
+  const picnic = sceneRow(page, /On a picnic blanket in the sun/);
   await expect(picnic).toContainText('by Charlotte');
-  // Only the other scene is listed; the one seen is above.
-  await expect(others.getByRole('listitem')).toHaveCount(1);
+  // Only the other scene is listed; the one seen is its title above, and cannot be deleted.
+  await expect(block.getByRole('listitem')).toHaveCount(1);
+  await expect(currentScene(page)).toHaveText('Fresh from the oven on the windowsill');
+  await expect(block.getByRole('button', { name: 'Delete scene' })).toHaveCount(1);
 
   await picnic.click();
   await expect(currentScene(page)).toHaveText('On a picnic blanket in the sun');
   await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-picnic.svg');
   expect(pictures.requests.find((r) => r.action === 'use-scene')?.body).toEqual({ recipeId: 'recipe-a', sceneId: 'scene-0' });
   // The scene seen before is now among the others, made by nobody named.
-  const before = others.getByRole('listitem').filter({ hasText: 'Fresh from the oven on the windowsill' });
+  const before = block.getByRole('listitem').filter({ hasText: 'Fresh from the oven on the windowsill' });
   await expect(before).toBeVisible();
   await expect(before).not.toContainText('by ');
+});
+
+test('switching to another scene shows it at once with a spinner on its row, and a double tap sends one request', async ({ page }) => {
+  const { pictures } = await openPizza(page);
+  const sheet = await openOverview(page);
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+  pictures.hold();
+  const picnic = sceneRow(page, /On a picnic blanket in the sun/);
+  await picnic.dblclick();
+
+  // Shown at once, while the choice is still being saved.
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-picnic.svg');
+  await expect(picnic).toHaveAttribute('aria-busy', 'true');
+  await expect(picnic.locator('.animate-spin')).toHaveCount(1);
+  // A second tap is visibly blocked, and so is everything else that acts.
+  await expect(picnic).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'New scene' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Delete scene' })).toBeDisabled();
+  pictures.release();
+
+  await expect(currentScene(page)).toHaveText('On a picnic blanket in the sun');
+  await expect(sceneRow(page, /On a picnic blanket in the sun/)).toHaveCount(0);
+  await expect(sceneRow(page, /Fresh from the oven on the windowsill/)).toBeEnabled();
+  await expect(scenesBlock(page).locator('.animate-spin')).toHaveCount(0);
+  expect(pictures.requests.filter((r) => r.action === 'use-scene')).toEqual([
+    { action: 'use-scene', body: { recipeId: 'recipe-a', sceneId: 'scene-0' } },
+  ]);
+  // Switching paints nothing; a scene of today's kind has its missing styles ordered.
+  expect(pictures.requests.map((r) => r.action).filter((a) => a !== 'collect-pictures')).toEqual(['use-scene']);
+  await expect(tile(page, 'Baroque')).toContainText('Arrives by tomorrow');
+});
+
+test('switching to an earlier scene sends use-scene only, and nothing paints', async ({ page }) => {
+  const EARLIER: MockScene = {
+    id: 'scene-earlier', recipe_id: 'recipe-a', kind: 'legacy', created_at: at(5), created_by: null,
+    title_en: 'Earlier picture', title_de: 'Früheres Bild',
+  };
+  const { pictures } = await openPizza(page, {
+    scenes: [SCENE, EARLIER],
+    pictures: [...PICTURES.filter((p) => p.scene_id === 'scene-1'), picture('p-marker', 'scene-earlier', 'marker', 5)],
+    waiting: [],
+  });
+  const sheet = await openOverview(page);
+  await sceneRow(page, /Earlier picture/).click();
+
+  await expect(currentScene(page)).toHaveText('Earlier picture');
+  // The scene shows the one picture it has, labelled with its style.
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-marker.svg');
+  await expect(large(page).locator('figcaption')).toHaveText('Marker');
+  await expect(styles(page).getByText('Arrives by tomorrow')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Paint now' })).toHaveCount(0);
+  expect(pictures.requests.map((r) => r.action)).toEqual(['use-scene']);
+  expect(pictures.waiting).toEqual([]);
+  expect(pictures.pictures).toHaveLength(8);
+});
+
+test('deleting a scene asks nothing, offers Undo for 5 s, and Undo keeps it', async ({ page }) => {
+  await page.clock.install();
+  const { pictures } = await openPizza(page, { people: [] });
+  const sheet = await openOverview(page);
+  const block = scenesBlock(page);
+  await block.getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
+
+  // No question: the row says so in its place, with Undo.
+  const undoRow = block.getByRole('status');
+  await expect(undoRow).toContainText('Scene deleted');
+  await expect(undoRow).not.toContainText('also for');
+  await expect(undoRow.getByRole('button', { name: 'Undo' })).toBeVisible();
+  await expect(sceneRow(page, /On a picnic blanket in the sun/)).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await expect(sheet.getByText(/for everyone\?/)).toHaveCount(0);
+
+  await page.clock.fastForward(3000);
+  await page.waitForTimeout(200);
+  expect(deletes(pictures)).toEqual([]);
+  await undoRow.getByRole('button', { name: 'Undo' }).click();
+  await expect(sceneRow(page, /On a picnic blanket in the sun/)).toBeVisible();
+  await expect(block.getByRole('status')).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await page.waitForTimeout(300);
+  expect(deletes(pictures)).toEqual([]);
+
+  // Deleted again and left alone: after 5 s it goes, once.
+  await block.getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
+  await page.clock.fastForward(5000);
+  await expect.poll(() => deletes(pictures)).toEqual([{ action: 'delete-pictures', body: { recipeId: 'recipe-a', sceneId: 'scene-0' } }]);
+  await expect(block.getByRole('status')).toHaveCount(0);
+  await expect(block.getByText('On a picnic blanket in the sun')).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await page.waitForTimeout(300);
+  expect(deletes(pictures)).toHaveLength(1);
+});
+
+test('closing the overview within 5 s deletes at once, once', async ({ page }) => {
+  await page.clock.install();
+  const { pictures } = await openPizza(page, { people: [] });
+  await openOverview(page);
+  await scenesBlock(page).getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
+  await expect(scenesBlock(page).getByRole('status')).toContainText('Scene deleted');
+
+  await page.keyboard.press('Escape');
+  await expect(overview(page)).toHaveCount(0);
+  // At once: well before the 5 s, which run on meanwhile.
+  await expect.poll(() => deletes(pictures), { timeout: 2000 }).toEqual([{ action: 'delete-pictures', body: { recipeId: 'recipe-a', sceneId: 'scene-0' } }]);
+  await page.clock.fastForward(10_000);
+  await page.waitForTimeout(300);
+  expect(deletes(pictures)).toHaveLength(1);
+
+  // Opened again, it is gone.
+  await openOverview(page);
+  await expect(currentScene(page)).toHaveText('Fresh from the oven on the windowsill');
+  await expect(scenesBlock(page).getByText('On a picnic blanket in the sun')).toHaveCount(0);
+  await expect(scenesBlock(page).getByRole('status')).toHaveCount(0);
+});
+
+test('with a connected person the line names them', async ({ page }) => {
+  await page.clock.install();
+  const { pictures } = await openPizza(page, { people: [CHARLOTTE, { id: 'max-id', name: 'Max', email: 'max@example.com' }] });
+  await openOverview(page);
+  await scenesBlock(page).getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
+  const undoRow = scenesBlock(page).getByRole('status');
+  await expect(undoRow).toContainText('Scene deleted, also for Charlotte, Max');
+  await undoRow.getByRole('button', { name: 'Undo' }).click();
+  await expect(sceneRow(page, /On a picnic blanket in the sun/)).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await page.waitForTimeout(300);
+  expect(deletes(pictures)).toEqual([]);
+});
+
+test('Delete this picture is offered for a variant not shown, and undone like a scene', async ({ page }) => {
+  await page.clock.install();
+  const { pictures } = await openPizza(page, { people: [] });
+  const sheet = await openOverview(page);
+  await tile(page, 'Pop Art').click();
+  const variants = sheet.getByRole('group', { name: 'Pop Art', exact: true });
+  // Not for the picture of the style this person sees (Frosting, the oldest).
+  await expect(thisPicture(page).getByRole('button', { name: 'Delete this picture' })).toHaveCount(0);
+  await variants.getByRole('button', { name: 'Screen print', exact: true }).click();
+  await thisPicture(page).getByRole('button', { name: 'Delete this picture' }).click();
+
+  // No question; hidden at once, the large picture back to the one seen.
+  const undoRow = sheet.getByRole('status').filter({ hasText: 'Picture deleted' });
+  await expect(undoRow).toBeVisible();
+  await expect(undoRow).not.toContainText('also for');
+  await expect(sheet.getByText(/for everyone\?/)).toHaveCount(0);
+  await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toHaveCount(0);
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-pop-1.svg');
+
+  await undoRow.getByRole('button', { name: 'Undo' }).click();
+  await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('status').filter({ hasText: 'Picture deleted' })).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await page.waitForTimeout(300);
+  expect(deletes(pictures)).toEqual([]);
+
+  // Deleted for real after 5 s, once.
+  await variants.getByRole('button', { name: 'Screen print', exact: true }).click();
+  await thisPicture(page).getByRole('button', { name: 'Delete this picture' }).click();
+  await page.clock.fastForward(5000);
+  await expect.poll(() => deletes(pictures)).toEqual([
+    { action: 'delete-pictures', body: { recipeId: 'recipe-a', sceneId: 'scene-1', pictureId: 'p-pop-2' } },
+  ]);
+  await expect(sheet.getByRole('status').filter({ hasText: 'Picture deleted' })).toHaveCount(0);
+  await expect(variants.getByRole('button', { name: 'Paint as Screen print' })).toBeVisible();
 });
 
 test("a connected account's recipe offers New scene, and Use as cover, never Delete", async ({ page }) => {
@@ -443,9 +642,9 @@ test("the owner whose only scene a connected account painted is led to it, and o
   await recipe.getByTitle('More options').click();
   await expect(menu).toHaveCount(0);
 
-  const sheet = await openOverview(page);
+  await openOverview(page);
   await expect(currentScene(page)).toHaveCount(0);
-  const picnic = sheet.getByRole('region', { name: 'Other scenes' }).getByRole('button', { name: /On a picnic blanket in the sun/ });
+  const picnic = sceneRow(page, /On a picnic blanket in the sun/);
   await expect(picnic).toContainText('by Charlotte');
   await picnic.click();
   await expect(currentScene(page)).toHaveText('On a picnic blanket in the sun');
@@ -526,20 +725,21 @@ test("a picture refused on a connected account's recipe without photos is still 
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
-test("the owner's Delete on a picture someone else shows is refused, and the picture stays", async ({ page }) => {
+test("the owner's Delete on a picture someone else shows is refused after the 5 s, and the picture comes back", async ({ page }) => {
+  await page.clock.install();
   const { pictures } = await openPizza(page, { shownElsewhere: ['p-pop-2'] });
   const sheet = await openOverview(page);
   await tile(page, 'Pop Art').click();
   const variants = sheet.getByRole('group', { name: 'Pop Art', exact: true });
-  // Not offered for the picture this person sees of the style.
-  await expect(thisPicture(page).getByRole('button', { name: 'Delete this picture' })).toHaveCount(0);
-  await variants.getByRole('button', { name: 'Screen print' }).click();
+  await variants.getByRole('button', { name: 'Screen print', exact: true }).click();
   await thisPicture(page).getByRole('button', { name: 'Delete this picture' }).click();
-  await thisPicture(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toHaveCount(0);
+  await page.clock.fastForward(5000);
 
   await expect(sheet.getByRole('alert')).toHaveText('Someone else shows this.');
-  await expect(variants.getByRole('button', { name: 'Screen print' })).toBeVisible();
-  expect(pictures.requests.find((r) => r.action === 'delete-pictures')?.body).toEqual({ recipeId: 'recipe-a', sceneId: 'scene-1', pictureId: 'p-pop-2' });
+  await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('status').filter({ hasText: 'Picture deleted' })).toHaveCount(0);
+  expect(deletes(pictures).map((r) => r.body)).toEqual([{ recipeId: 'recipe-a', sceneId: 'scene-1', pictureId: 'p-pop-2' }]);
   // Said in the sheet, never in a notification.
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
@@ -591,6 +791,12 @@ test('at 360 px the overview fits without sideways scrolling', async ({ page }) 
     expect(box.x + box.width).toBeLessThanOrEqual(360);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
+  for (const button of await scenesBlock(page).getByRole('button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
   await tile(page, 'Creative').click();
   const paintNow = (await large(page).getByRole('button', { name: 'Paint now' }).boundingBox())!;
   expect(paintNow.height).toBeGreaterThanOrEqual(44);
@@ -611,7 +817,7 @@ test.describe('in German', () => {
     await page.locator('#recipe-gallery').getByRole('button', { name: /Gemälde/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Gemälde', exact: true });
     await expect(sheet.getByText('Dein Stil aus den Einstellungen: Postimpressionismus')).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Neue Szene' })).toBeVisible();
+    await expect(sheet.getByRole('region', { name: 'Szenen', exact: true }).getByRole('button', { name: 'Neue Szene' })).toBeVisible();
     const stile = sheet.getByRole('group', { name: 'Stile' });
     await expect(stile.getByRole('button', { name: 'Kubismus, kommt bis morgen' })).toContainText('Kommt bis morgen');
     await stile.getByRole('button', { name: /^Kubismus/ }).click();
