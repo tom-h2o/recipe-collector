@@ -12,6 +12,12 @@ export interface PictureCounts {
   /** Pictures in Batch mode, waiting to be collected. */
   waiting: number;
   failed: number;
+  /** Delivered by Batch mode in the last 7 days. */
+  arrived: number;
+  /** Of those, the ones with Gemini's finish time (kept since migration 0094). */
+  timed: number;
+  /** Gemini's average from order to finish over the timed ones; null: none timed. */
+  averageSeconds: number | null;
 }
 
 export interface BackfillResult { id: string; title: string; outcome: 'queued' | 'failed'; error?: string }
@@ -63,7 +69,10 @@ export function usePictureBackfill() {
     setModel(answer.model);
     // Answered before migration 0092: the default.
     setStyle(answer.style ?? DEFAULT_SKETCH_STYLE);
-    setCounts({ candidates: answer.candidates ?? 0, missing: answer.missing ?? 0, waiting: answer.waiting ?? 0, failed: answer.failed ?? 0 });
+    setCounts({
+      candidates: answer.candidates ?? 0, missing: answer.missing ?? 0, waiting: answer.waiting ?? 0, failed: answer.failed ?? 0,
+      arrived: answer.arrived ?? 0, timed: answer.timed ?? 0, averageSeconds: answer.averageSeconds ?? null,
+    });
   }, []);
 
   /** Collects every finished batch (the admin's collect: no recipe named). Quiet on opening. */

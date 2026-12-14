@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button';
 import { dateLocale, tn, translateMessage, useT } from '@/i18n';
 import { chipClass } from '@/lib/tags';
 import { styleLabel } from '@/lib/pictureStyles';
-import { usePictureBackfill } from '@/hooks/usePictureBackfill';
+import { usePictureBackfill, type PictureCounts } from '@/hooks/usePictureBackfill';
+import { formatDuration } from '@/lib/parseDurations';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
 import { PICTURE_STYLE_IDS } from '../../shared/sketchPrompt';
 
@@ -28,6 +29,43 @@ const DEFAULT_STYLES = PICTURE_STYLE_IDS.filter((id) => id !== 'surprise');
  * **Collect finished pictures** brings in what the batches have finished;
  * opening the card does it once.
  */
+/**
+ * Four numbers about Batch mode: what is on its way now, what arrived and how
+ * long Gemini took over the last 7 days, and what failed. The average is to
+ * the minute and counts only pictures with a finish time (kept since 0094).
+ */
+function BatchFigures({ counts }: { counts: PictureCounts }) {
+  const t = useT();
+  const number = (n: number) => n.toLocaleString(dateLocale());
+  const average = counts.averageSeconds === null
+    ? '—'
+    : formatDuration(counts.averageSeconds < 60 ? counts.averageSeconds : Math.round(counts.averageSeconds / 60) * 60);
+  const figures: [string, string][] = [
+    [t('Ordered'), number(counts.waiting)],
+    [t('Arrived, last 7 days'), number(counts.arrived)],
+    [t('Failed'), number(counts.failed)],
+    [t('Gemini\'s average time, last 7 days'), average],
+  ];
+  return (
+    <div role="group" aria-labelledby="sketches-batch-title" className="space-y-2">
+      <p id="sketches-batch-title" className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">{t('Batch mode')}</p>
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {figures.map(([label, value]) => (
+          <div key={label} className="flex flex-col-reverse justify-end gap-0.5 rounded-xl bg-sk-surface-low dark:bg-muted px-3 py-2">
+            <dt className="text-xs text-zinc-500 dark:text-zinc-400">{label}</dt>
+            <dd className="text-lg font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {counts.arrived > counts.timed && counts.timed > 0 && (
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          {t('The average counts {timed} of {arrived} pictures: older ones have no finish time.', { timed: counts.timed, arrived: counts.arrived })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SketchBackfill() {
   const t = useT();
   const b = usePictureBackfill();
@@ -88,11 +126,11 @@ export function SketchBackfill() {
       <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
         {b.counts && [
           tn(b.counts.candidates, '{n} recipe without a scene', '{n} recipes without a scene'),
-          tn(b.counts.waiting, '{n} picture waiting', '{n} pictures waiting'),
-          t('{n} failed', { n: b.counts.failed }),
           ...(b.counts.missing > 0 ? [tn(b.counts.missing, '{n} scene lacking a style', '{n} scenes lacking a style')] : []),
         ].join(' · ')}
       </p>
+
+      {b.counts && <BatchFigures counts={b.counts} />}
 
       <div className="flex flex-wrap items-center gap-3">
         {b.running ? (

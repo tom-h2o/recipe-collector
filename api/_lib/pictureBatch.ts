@@ -239,6 +239,7 @@ export async function collectBatches(
           const outcome = await collectOne(supabase, job, scenes.get(job.scene_id), byJob.get(job.id), modelName(batch.model));
           if (outcome !== 'lost') totals[outcome] += 1;
         }
+        await recordFinish(supabase, name, finishedAt(batch));
       } else if (['JOB_STATE_FAILED', 'JOB_STATE_CANCELLED', 'JOB_STATE_EXPIRED'].includes(state)) {
         const reason = batch.error?.message ? `The batch ${state.replace('JOB_STATE_', '').toLowerCase()}: ${batch.error.message}` : `The batch ${state.replace('JOB_STATE_', '').toLowerCase()}.`;
         totals.failed += await failSent(supabase, batchJobs, scenes, reason.slice(0, 500), batch.model ?? '');
@@ -259,6 +260,36 @@ export async function collectBatches(
     }
   }
   return totals;
+}
+
+/**
+ * When Gemini finished a batch: its end time where reported (the SDK fills it
+ * on Google Cloud's platform only), else its last update, which for a finished
+ * batch is when it finished. Null when neither is a time.
+ */
+function finishedAt(batch: { endTime?: string; updateTime?: string }): string | null {
+  for (const value of [batch.endTime, batch.updateTime]) {
+    const ms = value ? Date.parse(value) : NaN;
+    if (Number.isFinite(ms)) return new Date(ms).toISOString();
+  }
+  return null;
+}
+
+/**
+ * Writes a batch's finish time on the pictures it stored, for the admin card's
+ * average. Never throws: before migration 0094 there is no column, and a
+ * missing time costs only the average, never a picture.
+ */
+async function recordFinish(supabase: SupabaseClient, batchName: string, at: string | null) {
+  if (!at) return;
+  try {
+    const { error } = await supabase.from('picture_jobs').update({ finished_at: at })
+      .eq('batch_name', batchName).eq('status', 'done').is('finished_at', null);
+    const noColumn = error && (error.code === '42703' || error.code === 'PGRST204') && (error.message ?? '').includes('finished_at');
+    if (error && !noColumn) captureException(error);
+  } catch (err) {
+    captureException(err);
+  }
 }
 
 /** The batch reports `models/<id>`; the log and the admin's breakdown use the plain id. */

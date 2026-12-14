@@ -39,7 +39,7 @@ const h = vi.hoisted(() => ({
 }));
 
 /** Just enough of PostgREST for the backfill: filters, pages, head counts, writes. */
-function fakeDatabase(tables: Record<string, Row[]>) {
+function fakeDatabase(tables: Record<string, Row[]>, missingColumns: string[] = []) {
   let counter = 0;
   const from = (table: string) => {
     const filters: ((r: Row) => boolean)[] = [];
@@ -49,8 +49,10 @@ function fakeDatabase(tables: Record<string, Row[]>) {
     let head = false;
     let window: [number, number] | null = null;
     let max = Infinity;
+    let missing: string | undefined;
     const list = () => (tables[table] ??= []);
     const result = () => {
+      if (missing) return { data: null, error: { code: '42703', message: `column ${table}.${missing} does not exist` } };
       if (inserted) return { data: inserted, error: null };
       const hit = list().filter((r) => filters.every((f) => f(r)));
       if (mode === 'update') { for (const r of hit) Object.assign(r, values); return { data: hit, error: null }; }
@@ -60,7 +62,11 @@ function fakeDatabase(tables: Record<string, Row[]>) {
       return { data: rows.slice(0, max).map((r) => ({ ...r })), error: null };
     };
     const chain = {
-      select: (_columns?: string, opts?: { head?: boolean }) => { if (opts?.head) head = true; return chain; },
+      select: (columns?: string, opts?: { head?: boolean }) => {
+        if (opts?.head) head = true;
+        missing = missingColumns.find((c) => columns?.includes(c));
+        return chain;
+      },
       eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return chain; },
       neq: (c: string, v: unknown) => { filters.push((r) => r[c] !== v); return chain; },
       is: (c: string, v: unknown) => { filters.push((r) => (r[c] ?? null) === v); return chain; },
@@ -71,6 +77,7 @@ function fakeDatabase(tables: Record<string, Row[]>) {
       },
       in: (c: string, v: unknown[]) => { filters.push((r) => v.includes(r[c])); return chain; },
       lt: (c: string, v: number) => { filters.push((r) => Number(r[c]) < v); return chain; },
+      gte: (c: string, v: string) => { filters.push((r) => r[c] != null && String(r[c]) >= v); return chain; },
       order: () => chain,
       range: (a: number, b: number) => { window = [a, b]; return chain; },
       limit: (n: number) => { max = n; return chain; },
@@ -191,7 +198,10 @@ describe('GET /api/account?tab=sketches', () => {
     const res = await call('GET', { tab: 'sketches' });
     expect(res.statusCode).toBe(200);
     // R1 and R2, and R5's scene; R2's earlier drawing is not given new styles.
-    expect(res.body).toEqual({ model: 'image-model', style: 'cezanne', candidates: 2, missing: 1, waiting: 0, failed: 0 });
+    expect(res.body).toEqual({
+      model: 'image-model', style: 'cezanne', candidates: 2, missing: 1, waiting: 0, failed: 0,
+      arrived: 0, timed: 0, averageSeconds: null,
+    });
     expect(h.writeScene).not.toHaveBeenCalled();
     expect(h.create).not.toHaveBeenCalled();
   });
@@ -219,6 +229,37 @@ describe('GET /api/account?tab=sketches', () => {
     h.db.tables.scene_pictures.push(picture(UNSEEN, 'baroque'));
     // R1 has a scene of its own now: no longer a recipe without one.
     expect((await call('GET', { tab: 'sketches' })).body).toMatchObject({ candidates: 1, missing: 3 });
+  });
+
+  describe('Batch mode over the last 7 days', () => {
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const done = (id: string, collectedHoursAgo: number, tookHours: number | null): Row => ({
+      id, scene_id: SEEN, style: 'surprise', status: 'done', tries: 1, prompt: 'P',
+      requested_at: ago(collectedHoursAgo + 5),
+      finished_at: tookHours === null ? null : ago(collectedHoursAgo + 5 - tookHours),
+      collected_at: ago(collectedHoursAgo),
+    });
+    const jobs = () => [
+      done('j1', 24, 2),
+      done('j2', 48, 4),
+      // Collected before 0094, or Gemini reported no time: arrived, not timed.
+      done('j3', 24, null),
+      // Ten days ago: outside the window.
+      done('j4', 240, 1),
+      { id: 'j5', scene_id: SEEN, style: 'pop', status: 'failed', tries: 3, prompt: 'P', requested_at: ago(30), collected_at: ago(24), finished_at: null },
+    ];
+
+    it('counts what arrived and how long Gemini took on average, from order to finish', async () => {
+      h.db.tables.picture_jobs.push(...jobs());
+      expect((await call('GET', { tab: 'sketches' })).body).toMatchObject({ arrived: 3, timed: 2, averageSeconds: 3 * 3600, failed: 1, waiting: 0 });
+    });
+
+    it('still answers, without the times, before migration 0094', async () => {
+      h.db = fakeDatabase({ ...h.db.tables, picture_jobs: jobs() }, ['finished_at']);
+      const res = await call('GET', { tab: 'sketches' });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toMatchObject({ arrived: 3, timed: 0, averageSeconds: null, failed: 1 });
+    });
   });
 
   it('is the admin\'s alone', async () => {
