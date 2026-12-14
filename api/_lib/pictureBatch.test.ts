@@ -75,7 +75,7 @@ const job = (fields: Row = {}): Row => ({
 });
 const sceneRow = { id: 's1', recipe_id: 'r1', scene: 'x', direction: null, kind: 'scene' };
 
-function batchClient(opts: { state?: string; responses?: unknown[]; createError?: Error; getBatches?: Record<string, { state: string; responses?: unknown[] }> } = {}) {
+function batchClient(opts: { state?: string; responses?: unknown[]; createError?: Error; getBatches?: Record<string, { state: string; responses?: unknown[] }>; times?: Row } = {}) {
   const create = vi.fn(async (params: unknown) => {
     void params;
     if (opts.createError) throw opts.createError;
@@ -83,7 +83,7 @@ function batchClient(opts: { state?: string; responses?: unknown[]; createError?
   });
   const get = vi.fn(async ({ name }: { name: string }) => {
     const by = opts.getBatches?.[name];
-    return { name, model: `models/${MODEL}`, state: by?.state ?? opts.state ?? 'JOB_STATE_RUNNING', dest: { inlinedResponses: by?.responses ?? opts.responses ?? [] } };
+    return { name, model: `models/${MODEL}`, state: by?.state ?? opts.state ?? 'JOB_STATE_RUNNING', dest: { inlinedResponses: by?.responses ?? opts.responses ?? [] }, ...opts.times };
   });
   return { client: { batches: { create, get } } as unknown as GoogleGenAI, create, get };
 }
@@ -232,6 +232,48 @@ describe('collectBatches', () => {
     expect(db.tables.scene_pictures).toHaveLength(1);
     expect(a.done + b.done).toBe(1);
     expect(db.logs).toHaveLength(1);
+  });
+
+  it('records when Gemini finished the batch on the pictures it stored', async () => {
+    const db = waiting();
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('ok'), refused('bad')], times: { createTime: '2026-12-14T09:00:00Z', updateTime: '2026-12-14T11:30:00Z' } });
+    await collectBatches(db.supabase, { client });
+    expect(db.tables.picture_jobs.find((j) => j.id === 'ok')).toMatchObject({ status: 'done', finished_at: '2026-12-14T11:30:00.000Z' });
+    // A failed picture has no time to count.
+    expect(db.tables.picture_jobs.find((j) => j.id === 'bad')?.finished_at ?? null).toBeNull();
+  });
+
+  it('takes the batch\'s end time over its last update where Gemini reports one', async () => {
+    const db = waiting();
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('ok')], times: { endTime: '2026-12-14T10:15:00Z', updateTime: '2026-12-14T11:30:00Z' } });
+    await collectBatches(db.supabase, { client });
+    expect(db.tables.picture_jobs.find((j) => j.id === 'ok')).toMatchObject({ finished_at: '2026-12-14T10:15:00.000Z' });
+  });
+
+  it('leaves the time empty when Gemini reports none or nonsense', async () => {
+    const db = waiting();
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('ok')], times: { updateTime: 'soon' } });
+    await collectBatches(db.supabase, { client });
+    expect(db.tables.picture_jobs.find((j) => j.id === 'ok')).toMatchObject({ status: 'done' });
+    expect(db.tables.picture_jobs.find((j) => j.id === 'ok')?.finished_at ?? null).toBeNull();
+  });
+
+  it('still collects when the time cannot be written (before migration 0094)', async () => {
+    const db = waiting();
+    const real = db.supabase.from.bind(db.supabase);
+    const noColumn = { code: '42703', message: 'column picture_jobs.finished_at does not exist' };
+    const old = {
+      ...db.supabase,
+      from: (t: string) => {
+        const chain = real(t) as unknown as { update: (v: Row) => unknown };
+        if (t !== 'picture_jobs') return chain;
+        const update = chain.update.bind(chain);
+        return { ...chain, update: (v: Row) => ('finished_at' in v ? { eq: () => ({ eq: () => ({ is: async () => ({ data: null, error: noColumn }) }) }) } : update(v)) };
+      },
+    } as unknown as SupabaseClient;
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('ok'), refused('bad')], times: { updateTime: '2026-12-14T11:30:00Z' } });
+    expect(await collectBatches(old, { client })).toEqual({ done: 1, failed: 1, waiting: 0 });
+    expect(db.tables.scene_pictures).toHaveLength(1);
   });
 
   it('sets a job failed when storing its picture fails', async () => {

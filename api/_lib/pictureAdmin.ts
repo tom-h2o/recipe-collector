@@ -154,10 +154,53 @@ async function countJobs(supabase: SupabaseClient, status: 'waiting' | 'failed')
   return count ?? 0;
 }
 
+/** How far back the card's numbers about Batch mode reach. */
+export const STATS_DAYS = 7;
+
+/** Pictures Batch mode delivered since `since`, by when they were collected. */
+async function countArrived(supabase: SupabaseClient, since: string): Promise<number> {
+  const { count, error } = await supabase.from('picture_jobs').select('id', { count: 'exact', head: true })
+    .eq('status', 'done').gte('collected_at', since);
+  if (error) fail(error);
+  return count ?? 0;
+}
+
+/**
+ * How long Gemini took, from the order to the batch's finish (finished_at,
+ * 0094), over the pictures collected since `since` that have both times.
+ * Before migration 0094 there is no finish time: none timed, no average.
+ */
+async function batchTimes(supabase: SupabaseClient, since: string): Promise<{ timed: number; averageSeconds: number | null }> {
+  let rows: { requested_at: string; finished_at: string }[];
+  try {
+    rows = await readAll((a, b) => supabase.from('picture_jobs').select('id, requested_at, finished_at')
+      .eq('status', 'done').gte('collected_at', since).not('finished_at', 'is', null)
+      .order('id', { ascending: true }).range(a, b));
+  } catch (err) {
+    if (err instanceof PicturesNotReadyError) return { timed: 0, averageSeconds: null };
+    throw err;
+  }
+  const seconds = rows
+    .map((r) => (Date.parse(r.finished_at) - Date.parse(r.requested_at)) / 1000)
+    .filter((s) => Number.isFinite(s) && s >= 0);
+  if (seconds.length === 0) return { timed: 0, averageSeconds: null };
+  return { timed: seconds.length, averageSeconds: Math.round(seconds.reduce((sum, s) => sum + s, 0) / seconds.length) };
+}
+
 /** The card's numbers. Reads only; no AI call. */
-export async function pictureCounts(supabase: SupabaseClient): Promise<{ candidates: number; missing: number; waiting: number; failed: number }> {
-  const [work, waiting, failed] = await Promise.all([readWork(supabase, new Set()), countJobs(supabase, 'waiting'), countJobs(supabase, 'failed')]);
-  return { candidates: work.candidates.length, missing: work.missing.length, waiting, failed };
+export async function pictureCounts(supabase: SupabaseClient, now = Date.now()): Promise<{
+  candidates: number; missing: number; waiting: number; failed: number;
+  /** Delivered by Batch mode in the last STATS_DAYS days. */
+  arrived: number;
+  /** Of those, the ones with a finish time, and Gemini's average from order to finish. */
+  timed: number; averageSeconds: number | null;
+}> {
+  const since = new Date(now - STATS_DAYS * 86_400_000).toISOString();
+  const [work, waiting, failed, arrived, times] = await Promise.all([
+    readWork(supabase, new Set()), countJobs(supabase, 'waiting'), countJobs(supabase, 'failed'),
+    countArrived(supabase, since), batchTimes(supabase, since),
+  ]);
+  return { candidates: work.candidates.length, missing: work.missing.length, waiting, failed, arrived, ...times };
 }
 
 export interface BackfillResult {

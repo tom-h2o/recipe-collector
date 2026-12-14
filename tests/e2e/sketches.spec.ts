@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_RECIPES } from './support/mockBackend';
 import type { PictureFixture } from './support/mockPictures';
 import { openAdmin } from './support/nav';
@@ -44,7 +44,10 @@ test('without a painting yet, the card is still shown, and a photo of the dish a
   await expect(card.locator('[data-card-picture="photo"] img')).toHaveAttribute('src', CARD);
 });
 
-interface Counts { model: string | null; style?: string; candidates: number; missing: number; waiting: number; failed: number }
+interface Counts {
+  model: string | null; style?: string; candidates: number; missing: number; waiting: number; failed: number;
+  arrived?: number; timed?: number; averageSeconds?: number | null;
+}
 
 /**
  * Admin → System → Pictures of dishes (migration 0093). The counts are what
@@ -77,10 +80,12 @@ async function openSystem(page: Page, counts: Counts) {
 }
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+/** The four numbers about Batch mode: ordered, arrived, failed, Gemini's average time. */
+const figures = (card: Locator) => card.getByRole('group', { name: 'Batch mode' }).getByRole('definition');
 
 test('the pictures card counts and collects once on opening, and cannot paint until a model is chosen', async ({ page }) => {
   const { card, state } = await openSystem(page, { model: null, style: 'cezanne', candidates: 27, missing: 0, waiting: 0, failed: 0 });
-  await expect(card.getByRole('status').first()).toHaveText('27 recipes without a scene · 0 pictures waiting · 0 failed');
+  await expect(card.getByRole('status').first()).toHaveText('27 recipes without a scene');
   await expect(card.getByLabel('Image model')).toHaveValue('');
   await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeDisabled();
   await expect(card.getByRole('button', { name: 'Collect finished pictures' })).toBeEnabled();
@@ -130,6 +135,24 @@ test('the default style for everyone is one of the styles by its epoch, and a re
   await expect(styles.getByRole('button', { name: 'Cubism' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the card shows what Batch mode has ordered, delivered and failed, and how long Gemini took', async ({ page }) => {
+  const { card, state } = await openSystem(page, {
+    model: 'gemini-nano-banana-3', candidates: 0, missing: 0, waiting: 14, failed: 1, arrived: 22, timed: 2, averageSeconds: 3 * 3600 + 11 * 60 + 20,
+  });
+  const group = card.getByRole('group', { name: 'Batch mode' });
+  await expect(group.getByRole('term')).toHaveText(['Ordered', 'Arrived, last 7 days', 'Failed', 'Gemini\'s average time, last 7 days']);
+  // To the minute: seconds say nothing about a batch.
+  await expect(figures(card)).toHaveText(['14', '22', '1', '3 hr 11 min']);
+  // The pictures collected before finish times were kept are not in the average.
+  await expect(group).toContainText('The average counts 2 of 22 pictures: older ones have no finish time.');
+
+  // Nothing timed yet: no average, and nothing to explain.
+  state.counts = { ...state.counts, arrived: 0, timed: 0, averageSeconds: null };
+  await card.getByRole('button', { name: 'Collect finished pictures' }).click();
+  await expect(figures(card)).toHaveText(['14', '0', '1', '—']);
+  await expect(group).not.toContainText('The average counts');
+});
+
 test('a card answered before migration 0092 shows the default, Post-Impressionism', async ({ page }) => {
   const { card } = await openSystem(page, { model: null, candidates: 0, missing: 0, waiting: 0, failed: 0 });
   await expect(card.getByRole('group', { name: 'Default style for everyone who has not chosen' }).getByRole('button', { name: 'Post-Impressionism' }))
@@ -138,7 +161,7 @@ test('a card answered before migration 0092 shows the default, Post-Impressionis
 
 test('painting scenes runs in batches until none are left, a failure said and left out of the rest of the run', async ({ page }) => {
   const { card, state } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 3, missing: 1, waiting: 0, failed: 0 });
-  await expect(card.getByRole('status').first()).toHaveText('3 recipes without a scene · 0 pictures waiting · 0 failed · 1 scene lacking a style');
+  await expect(card.getByRole('status').first()).toHaveText('3 recipes without a scene · 1 scene lacking a style');
   const answers = [
     { results: [
       { id: ID(1), title: 'Pizza', outcome: 'queued' },
@@ -156,7 +179,8 @@ test('painting scenes runs in batches until none are left, a failure said and le
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers.shift()) });
   });
   await card.getByRole('button', { name: 'Paint scenes in every style (batch)' }).click();
-  await expect(card.getByRole('status').first()).toHaveText('1 recipe without a scene · 22 pictures waiting · 0 failed');
+  await expect(card.getByRole('status').first()).toHaveText('1 recipe without a scene');
+  await expect(figures(card).first()).toHaveText('22');
   await expect(card.getByText('3 queued in this run.')).toBeVisible();
   await expect(card.getByRole('alert')).toContainText('1 could not be queued; the recipe keeps the picture it shows.');
   await expect(card.getByRole('alert')).toContainText('Omas Kuchen: Billing required');
@@ -184,7 +208,8 @@ test('a step in which Batch mode refused every batch stops the run and says why'
   await card.getByRole('button', { name: 'Paint scenes in every style (batch)' }).click();
   await expect(card.getByRole('alert')).toContainText('Batch mode refused every batch, so the run stopped: Billing required');
   await expect(card.getByRole('alert')).toContainText('2 could not be queued; the recipes keep the pictures they show.');
-  await expect(card.getByRole('status').first()).toHaveText('25 recipes without a scene · 0 pictures waiting · 14 failed · 2 scenes lacking a style');
+  await expect(card.getByRole('status').first()).toHaveText('25 recipes without a scene · 2 scenes lacking a style');
+  await expect(figures(card).nth(2)).toHaveText('14');
   // One step only, although 27 were left.
   expect(bodies).toEqual([{ limit: 5, skip: [] }]);
   await expect(card.getByRole('button', { name: 'Paint scenes in every style (batch)' })).toBeEnabled();
@@ -192,7 +217,8 @@ test('a step in which Batch mode refused every batch stops the run and says why'
 
 test('collecting finished pictures says what came back and counts again', async ({ page }) => {
   const { card, state } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 0, missing: 0, waiting: 14, failed: 0 });
-  await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene · 14 pictures waiting · 0 failed');
+  await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene');
+  await expect(figures(card).first()).toHaveText('14');
   await expect.poll(() => state.collected.length).toBe(1);
   await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'collect-pictures', (route) => {
     state.collected.push(route.request().postDataJSON());
@@ -201,7 +227,8 @@ test('collecting finished pictures says what came back and counts again', async 
   });
   await card.getByRole('button', { name: 'Collect finished pictures' }).click();
   await expect(card.getByText('7 collected, 1 failed, 6 still waiting.')).toBeVisible();
-  await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene · 6 pictures waiting · 1 failed');
+  await expect(card.getByRole('status').first()).toHaveText('0 recipes without a scene');
+  await expect(figures(card)).toHaveText(['6', '0', '1', '—']);
   expect(state.collected).toEqual([{}, {}]);
 });
 
