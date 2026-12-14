@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { RECIPE_SELECT, missingPaintingFields, readWithPainting, withoutPaintingFields } from '../../shared/paintingFields';
+import { PAINTING_FIELDS, RECIPE_SELECT, missingPaintingFields, readWithPainting, withoutPaintingFields } from '../../shared/paintingFields';
 
 describe('the painting fields on a read', () => {
   it('names both fields beside the whole row', () => {
-    expect(RECIPE_SELECT).toBe('*, painting, painting_over_photo');
+    expect(RECIPE_SELECT).toBe('*, painting, painting_over_photo, cover_photo');
   });
 
   it('takes them out of a select string, leaving the rest', () => {
@@ -28,5 +28,12 @@ describe('the painting fields on a read', () => {
     const other = vi.fn().mockResolvedValue({ data: null, error: { message: 'boom' } });
     await readWithPainting(other, RECIPE_SELECT);
     expect(other).toHaveBeenCalledTimes(1);
+  });
+
+  it('PAINTING_FIELDS names cover_photo, and the fallback drops it', () => {
+    expect(PAINTING_FIELDS).toContain('cover_photo');
+    expect(withoutPaintingFields(RECIPE_SELECT)).toBe('*');
+    expect(withoutPaintingFields('id, cover_photo, image_url')).toBe('id, image_url');
+    expect(missingPaintingFields({ message: 'column recipes.cover_photo does not exist' })).toBe(true);
   });
 });

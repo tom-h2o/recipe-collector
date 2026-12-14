@@ -72,9 +72,9 @@ describe('the recipe as seen', () => {
     expect(recipeAsSeen(recipe, null)).toBe(recipe);
     const view = {
       scene_id: 's', style: 'baroque', wanted_style: 'baroque', own_style: 'cezanne', recipe_style: 'baroque',
-      picture_id: 'p', url: 'new', variant: null, shown: {}, painting_over_photo: true,
+      picture_id: 'p', url: 'new', variant: null, shown: {}, painting_over_photo: true, photo_url: 'mine.jpg', owner_painting_over_photo: null,
     };
-    expect(recipeAsSeen(recipe, view)).toEqual({ id: 'r', painting: 'new', painting_over_photo: true });
+    expect(recipeAsSeen(recipe, view)).toEqual({ id: 'r', painting: 'new', painting_over_photo: true, cover_photo: 'mine.jpg' });
   });
 });
 

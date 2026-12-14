@@ -52,4 +52,11 @@ describe('recipePicture: photo of the dish, else drawing, else any picture, else
       expect(recipePicture({ image_url: 'card.jpg', sketch_url: 's.png', cover_shows_dish: false })).toEqual({ url: 's.png', kind: 'sketch' });
     });
   });
+
+  it('the reader\'s own photo (cover_photo) is shown in place of the owner\'s cover', () => {
+    expect(recipePicture({ image_url: 'owner.jpg', cover_shows_dish: true, cover_photo: 'mine.jpg' })).toEqual({ url: 'mine.jpg', kind: 'photo' });
+    expect(recipePicture({ image_url: 'owner.jpg', cover_photo: 'mine.jpg', painting: 'v.png', painting_over_photo: false })).toEqual({ url: 'mine.jpg', kind: 'photo' });
+    expect(recipePicture({ image_url: 'owner.jpg', cover_photo: null })).toEqual({ url: 'owner.jpg', kind: 'photo' });
+    expect(recipePicture({ image_url: null, cover_photo: 'mine.jpg' })).toEqual({ url: 'mine.jpg', kind: 'photo' });
+  });
 });

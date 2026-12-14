@@ -1,10 +1,10 @@
 /**
- * The two computed fields on `recipes` that answer for the viewer (migration
+ * The computed fields on `recipes` that answer for the viewer (migration
  * 0093). They are not part of `*`, so a select names them; and until the
  * migration has run, a select that names them fails as a whole. Every read that
  * names them therefore asks again without them when the error names `painting`.
  */
-export const PAINTING_FIELDS = 'painting, painting_over_photo';
+export const PAINTING_FIELDS = 'painting, painting_over_photo, cover_photo';
 
 /** Whole rows plus the viewer's painting. */
 export const RECIPE_SELECT = `*, ${PAINTING_FIELDS}`;
@@ -15,15 +15,15 @@ export const MEAL_PLAN_SELECT_PLAIN = '*, recipe:recipes(*)';
 
 /** Whether an error says the painting fields are not there (yet). */
 export function missingPaintingFields(error: { message?: string } | null | undefined): boolean {
-  return !!error && typeof error.message === 'string' && error.message.includes('painting');
+  return !!error && typeof error.message === 'string' && (error.message.includes('painting') || error.message.includes('cover_photo'));
 }
 
-/** A select string without the two fields. */
+/** A select string without the computed fields. */
 export function withoutPaintingFields(columns: string): string {
   return columns
     .split(',')
     .map((c) => c.trim())
-    .filter((c) => c !== 'painting' && c !== 'painting_over_photo')
+    .filter((c) => c !== 'painting' && c !== 'painting_over_photo' && c !== 'cover_photo')
     .join(', ');
 }
 

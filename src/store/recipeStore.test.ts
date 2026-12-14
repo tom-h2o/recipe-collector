@@ -532,14 +532,14 @@ describe('the viewer\'s painting', () => {
   it('asks for the two computed fields with every list read', async () => {
     queueResult([recipe()]);
     await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
-    expect(selects()[0]).toBe('*, painting, painting_over_photo');
+    expect(selects()[0]).toBe('*, painting, painting_over_photo, cover_photo');
   });
 
   it('asks again without them when the database does not have them yet, and still shows the list', async () => {
     queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
     queueResult([recipe({ id: 'r1' })]);
     await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
-    expect(selects()).toEqual(['*, painting, painting_over_photo', '*']);
+    expect(selects()).toEqual(['*, painting, painting_over_photo, cover_photo', '*']);
     expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1']);
     expect(useRecipeStore.getState().loadError).toBe(false);
   });
@@ -549,7 +549,7 @@ describe('the viewer\'s painting', () => {
     queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
     queueResult([recipe({ id: 'r2' })]);
     await useRecipeStore.getState().loadMore();
-    expect(selects()).toEqual(['*, painting, painting_over_photo', '*']);
+    expect(selects()).toEqual(['*, painting, painting_over_photo, cover_photo', '*']);
     expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1', 'r2']);
   });
 
@@ -558,6 +558,20 @@ describe('the viewer\'s painting', () => {
     await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
     expect(selects()).toHaveLength(1);
     expect(useRecipeStore.getState().loadError).toBe(true);
+  });
+
+  it('mergeRecipe gives the list the viewer\'s cover photo', () => {
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1', image_url: 'owner.jpg' })] });
+    useRecipeStore.getState().mergeRecipe('r1', { cover_photo: 'mine.jpg' });
+    expect(useRecipeStore.getState().recipes[0].cover_photo).toBe('mine.jpg');
+  });
+
+  it('a realtime row leaves the viewer\'s cover photo alone', () => {
+    vi.useFakeTimers();
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1', cover_photo: 'mine.jpg' })] });
+    useRecipeStore.getState().startPolling('r1');
+    channels[channels.length - 1].handler?.({ new: { id: 'r1', tags: ['Italian'], nutrition: { calories: 1 }, cover_photo: null } });
+    expect(useRecipeStore.getState().recipes[0].cover_photo).toBe('mine.jpg');
   });
 
   it('a realtime row, which has no computed fields, leaves the painting alone', () => {
@@ -576,7 +590,7 @@ describe('the viewer\'s painting', () => {
     queueResult([{ id: 'm1', recipe: recipe() }]);
     await useRecipeStore.getState().fetchMealPlans();
     const asked = calls.filter((c) => c.table === 'meal_plan' && c.op === 'select').map((c) => c.args[0]);
-    expect(asked).toEqual(['*, recipe:recipes(*, painting, painting_over_photo)', '*, recipe:recipes(*)']);
+    expect(asked).toEqual(['*, recipe:recipes(*, painting, painting_over_photo, cover_photo)', '*, recipe:recipes(*)']);
     expect(useRecipeStore.getState().mealPlans).toHaveLength(1);
   });
 });

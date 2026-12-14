@@ -78,6 +78,8 @@ export interface Recipe {
   painting?: string | null;
   /** This viewer's choice of painting over photo, else the owner's; null: no choice. */
   painting_over_photo?: boolean | null;
+  /** The photo this viewer shows as the cover, else null: the owner's `image_url` (computed; migration 0095). */
+  cover_photo?: string | null;
   /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
   cover_shows_dish?: boolean | null;
 }
@@ -181,6 +183,10 @@ export interface PictureView {
   /** Of every style the scene has, the picture this person sees. */
   shown: Record<string, string> | null;
   painting_over_photo: boolean | null;
+  /** The reader's own cover photo; null: none, or the photo is gone. Absent before migration 0095. */
+  photo_url: string | null;
+  /** The owner's painting-or-photo choice, which a reader without one follows. Absent before 0095. */
+  owner_painting_over_photo: boolean | null;
 }
 
 /** One picture of a scene in one style (`scene_pictures`); a style may have several. */

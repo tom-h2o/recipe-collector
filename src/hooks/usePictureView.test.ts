@@ -110,7 +110,7 @@ describe('usePictureView', () => {
     expect(JSON.parse(apiFetch.mock.calls[0][1].body)).toEqual({ recipeId: 'recipe-a' });
     expect(result.current.busy).toBeNull();
     // The list follows, locally.
-    expect(mergeRecipe).toHaveBeenCalledWith('recipe-a', { painting: 'https://pictures.test/new.png', painting_over_photo: null });
+    expect(mergeRecipe).toHaveBeenCalledWith('recipe-a', { painting: 'https://pictures.test/new.png', painting_over_photo: null, cover_photo: null });
     expect(recipesWritten).not.toHaveBeenCalled();
   });
 
@@ -178,9 +178,58 @@ describe('usePictureView', () => {
       { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', style: null }, onConflict: 'user_id,recipe_id' },
     ]);
     expect(apiFetch).not.toHaveBeenCalled();
-    expect(mergeRecipe).toHaveBeenCalledWith('recipe-a', { painting: VIEW.url, painting_over_photo: null });
+    expect(mergeRecipe).toHaveBeenCalledWith('recipe-a', { painting: VIEW.url, painting_over_photo: null, cover_photo: null });
     // Only the two writes of a recipe's style, not the choice of a picture.
     expect(reloadStyleChoices).toHaveBeenCalledTimes(2);
+  });
+
+  it('useAsCover writes the recipe style only when it differs from the person\'s own, and the picture choice', async () => {
+    const { result } = await loaded();
+    const patch = { painting_over_photo: true, photo_url: null };
+    await act(async () => { await expect(result.current.useAsCover({ sceneId: 'scene-1', style: 'cezanne', pictureId: 'p-1', patch })).resolves.toBe(true); });
+    await act(async () => { await expect(result.current.useAsCover({ sceneId: 'scene-1', style: 'pop', pictureId: 'p-2', patch })).resolves.toBe(true); });
+    expect(upserts).toEqual([
+      { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', scene_id: 'scene-1', style: null, painting_over_photo: true, photo_url: null }, onConflict: 'user_id,recipe_id' },
+      { table: 'scene_picture_choices', row: { user_id: 'u1', scene_id: 'scene-1', style: 'cezanne', picture_id: 'p-1' }, onConflict: 'user_id,scene_id,style' },
+      { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', scene_id: 'scene-1', style: 'pop', painting_over_photo: true, photo_url: null }, onConflict: 'user_id,recipe_id' },
+      { table: 'scene_picture_choices', row: { user_id: 'u1', scene_id: 'scene-1', style: 'pop', picture_id: 'p-2' }, onConflict: 'user_id,scene_id,style' },
+    ]);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('chooseCover retries without photo_url when the column is missing', async () => {
+    upsertAnswer.mockImplementation((row: Record<string, unknown>) =>
+      'photo_url' in row
+        ? { data: null, error: { code: 'PGRST204', message: "Could not find the 'photo_url' column of 'recipe_picture_choices'" } }
+        : { data: [row], error: null });
+    const { result } = await loaded();
+    await act(async () => { await expect(result.current.chooseCover({ painting_over_photo: false, photo_url: null })).resolves.toBe(true); });
+    expect(upserts).toHaveLength(2);
+    expect(upserts[0].row).toEqual({ user_id: 'u1', recipe_id: 'recipe-a', painting_over_photo: false, photo_url: null });
+    expect(upserts[1].row).toEqual({ user_id: 'u1', recipe_id: 'recipe-a', painting_over_photo: false });
+    // A refusal that is not the missing column is a failure, with no retry.
+    upserts.length = 0;
+    upsertAnswer.mockReturnValue({ data: null, error: { code: '42501', message: 'row-level security' } });
+    await act(async () => { await expect(result.current.chooseCover({ painting_over_photo: null, photo_url: 'x' })).resolves.toBe(false); });
+    expect(upserts).toHaveLength(1);
+    expect(result.current.error).toBe('Could not save your choice.');
+  });
+
+  it('a second action while one runs sends nothing', async () => {
+    const { result } = await loaded();
+    let finish!: (value: unknown) => void;
+    apiFetch.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    let first!: Promise<boolean>;
+    act(() => { first = result.current.repaint('scene-1', 'baroque'); });
+    await waitFor(() => expect(result.current.busy).toBe('repaint'));
+    await act(async () => {
+      await expect(result.current.chooseCover({ painting_over_photo: true, photo_url: null })).resolves.toBe(false);
+      await expect(result.current.useAsCover({ sceneId: 'scene-1', style: 'pop', pictureId: 'p-2', patch: { painting_over_photo: true, photo_url: null } })).resolves.toBe(false);
+    });
+    expect(upserts).toHaveLength(0);
+    finish(answer({ view: VIEW }));
+    await act(async () => { await first; });
+    expect(actions()).toEqual(['repaint']);
   });
 
   it('says so when the row does not come back (refused by RLS)', async () => {

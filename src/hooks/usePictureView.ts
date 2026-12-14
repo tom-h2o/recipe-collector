@@ -4,6 +4,7 @@ import { apiFetch } from '@/lib/api';
 import { msg, t, translateMessage } from '@/i18n';
 import { useRecipeStore } from '@/store/recipeStore';
 import type { PictureView, ScenePicture, SceneWithPictures } from '@/types';
+import type { CoverPatch } from '@/lib/coverChoice';
 import type { PictureStyleId } from '../../shared/sketchPrompt';
 
 /**
@@ -43,6 +44,10 @@ export interface PictureViewState {
   backToMyStyle(): Promise<boolean>;
   showPicture(sceneId: string, style: string, pictureId: string): Promise<boolean>;
   setPaintingOverPhoto(value: boolean | null): Promise<boolean>;
+  /** Writes the person's painting-or-photo choice and cover photo (what `coverChoice` decided); never the recipe's own cover. */
+  chooseCover(patch: CoverPatch): Promise<boolean>;
+  /** Uses a picture as the cover: the recipe's scene and style, the picture of that style, and the cover choice. */
+  useAsCover(input: { sceneId: string; style: string; pictureId: string; patch: CoverPatch }): Promise<boolean>;
   deletePicture(sceneId: string, pictureId?: string): Promise<boolean>;
   /** Reads everything again, collecting finished batches first when a style is still being painted. */
   refresh(): Promise<void>;
@@ -64,6 +69,10 @@ type SceneRow = Omit<SceneWithPictures, 'pictures'> & { scene_pictures?: ScenePi
 const byAge = (a: ScenePicture, b: ScenePicture) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
 
 class PictureError extends Error {}
+
+function missingPhotoColumn(error: { code?: string; message?: string }): boolean {
+  return (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('photo_url');
+}
 
 async function userId(): Promise<string> {
   const { data } = await supabase.auth.getSession();
@@ -141,6 +150,7 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
 
   const mounted = useRef(true);
   const waitingRef = useRef(NOTHING);
+  const loadedOwnStyle = useRef<string | null>(null);
   const loadSeq = useRef(0);
   const loading = useRef<Promise<PictureView | null> | null>(null);
 
@@ -167,7 +177,7 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   const follow = useCallback((next: PictureView | null) => {
     if (!next) return;
     if (mounted.current) setLoaded((d) => (d && d.recipeId === recipeId ? { ...d, view: next } : d));
-    mergeRecipe(recipeId, { painting: next.url, painting_over_photo: next.painting_over_photo });
+    mergeRecipe(recipeId, { painting: next.url, painting_over_photo: next.painting_over_photo, cover_photo: next.photo_url ?? null });
   }, [mergeRecipe, recipeId]);
 
   /** Reads the view, the scenes and the jobs waiting; the view read, or null if superseded or unreadable. */
@@ -194,6 +204,7 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
       const view = viewRes.error ? null : asView(viewRes.data);
       setLoaded({ recipeId: id, view, scenes, waiting });
       waitingRef.current = waiting;
+      loadedOwnStyle.current = view?.own_style ?? null;
       return view;
     })().catch(() => null /* nothing readable: what was shown stays */);
     loading.current = run;
@@ -249,7 +260,14 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
 
   /** An upsert of the person's own row; RLS may refuse it silently, so the row is asked back. */
   const choose = useCallback(async (table: 'recipe_picture_choices' | 'scene_picture_choices', row: Record<string, unknown>, onConflict: string) => {
-    const { data, error: writeError } = await supabase.from(table).upsert({ user_id: await userId(), ...row }, { onConflict }).select();
+    const full = { user_id: await userId(), ...row };
+    let { data, error: writeError } = await supabase.from(table).upsert(full, { onConflict }).select();
+    // Before migration 0095 the column is not there: write the rest once.
+    if (writeError && 'photo_url' in full && missingPhotoColumn(writeError)) {
+      const plain: Record<string, unknown> = { ...full };
+      delete plain.photo_url;
+      ({ data, error: writeError } = await supabase.from(table).upsert(plain, { onConflict }).select());
+    }
     if (writeError || !data || data.length === 0) throw new PictureError(t(NOT_SAVED));
   }, []);
 
@@ -280,6 +298,25 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   const setPaintingOverPhoto = useCallback((value: boolean | null) =>
     act(null, () => choose('recipe_picture_choices', { recipe_id: recipeId, painting_over_photo: value }, 'user_id,recipe_id')), [act, choose, recipeId]);
 
+  const chooseCover = useCallback((patch: CoverPatch) =>
+    act(null, () => choose('recipe_picture_choices', {
+      recipe_id: recipeId, painting_over_photo: patch.painting_over_photo, photo_url: patch.photo_url,
+    }, 'user_id,recipe_id')), [act, choose, recipeId]);
+
+  const useAsCover = useCallback((input: { sceneId: string; style: string; pictureId: string; patch: CoverPatch }) =>
+    act(null, async () => {
+      const own = loadedOwnStyle.current;
+      await choose('recipe_picture_choices', {
+        recipe_id: recipeId,
+        scene_id: input.sceneId,
+        style: input.style === own ? null : input.style,
+        painting_over_photo: input.patch.painting_over_photo,
+        photo_url: input.patch.photo_url,
+      }, 'user_id,recipe_id');
+      await choose('scene_picture_choices', { scene_id: input.sceneId, style: input.style, picture_id: input.pictureId }, 'user_id,scene_id,style');
+      await useRecipeStore.getState().reloadStyleChoices();
+    }), [act, choose, recipeId]);
+
   const deletePicture = useCallback((sceneId: string, pictureId?: string) =>
     act(null, () => post('delete-pictures', pictureId ? { recipeId, sceneId, pictureId } : { recipeId, sceneId })), [act, recipeId]);
 
@@ -290,6 +327,6 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
     waiting: mine?.waiting ?? NOTHING,
     busy,
     error: failure?.recipeId === recipeId ? failure.message : null,
-    newScene, repaint, useScene, useStyleHere, backToMyStyle, showPicture, setPaintingOverPhoto, deletePicture, refresh,
+    newScene, repaint, useScene, useStyleHere, backToMyStyle, showPicture, setPaintingOverPhoto, chooseCover, useAsCover, deletePicture, refresh,
   };
 }

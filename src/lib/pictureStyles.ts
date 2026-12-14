@@ -91,9 +91,9 @@ export function collageOf(scene: SceneWithPictures, shown?: Record<string, strin
  * again. Without a view (not read yet, or the table not there yet) the
  * recipe's own fields stand.
  */
-export function recipeAsSeen<R extends Pick<Recipe, 'painting' | 'painting_over_photo'>>(recipe: R, view: PictureView | null): R {
+export function recipeAsSeen<R extends Pick<Recipe, 'painting' | 'painting_over_photo' | 'cover_photo'>>(recipe: R, view: PictureView | null): R {
   if (!view) return recipe;
-  return { ...recipe, painting: view.url, painting_over_photo: view.painting_over_photo };
+  return { ...recipe, painting: view.url, painting_over_photo: view.painting_over_photo, cover_photo: view.photo_url };
 }
 
 /**

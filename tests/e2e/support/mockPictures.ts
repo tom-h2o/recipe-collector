@@ -134,7 +134,7 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       ?? null;
     const none = {
       scene_id: null, style: null, wanted_style: wanted, own_style: own, recipe_style: recipeStyle,
-      picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null,
+      picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null, photo_url: null, owner_painting_over_photo: null,
     };
     if (!scene) return none;
     const pictures = state.pictures.filter((p) => p.scene_id === scene.id).sort(byTime);
