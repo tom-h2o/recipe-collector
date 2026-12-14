@@ -70,7 +70,7 @@ async function copyGallery(originalId: string, copyId: string, userId: string, c
   try {
     const { data, error } = await supabase
       .from('recipe_images')
-      .select('url, storage_path, source, sort_order')
+      .select('url, storage_path, source, sort_order, created_at')
       .eq('recipe_id', originalId)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
@@ -85,6 +85,8 @@ async function copyGallery(originalId: string, copyId: string, userId: string, c
           storage_path: r.storage_path,
           source: r.source,
           sort_order: r.sort_order,
+          // Kept, so rows tied on sort_order stay in the original's order.
+          created_at: r.created_at,
         })),
       );
       if (insertError) throw new Error(insertError.message);

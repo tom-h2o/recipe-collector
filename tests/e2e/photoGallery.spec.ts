@@ -157,13 +157,26 @@ test('deleting a photo goes to the server and never removes a file from the brow
   expect(backend.storageDeletes).toBe(0);
 });
 
+test('a photo already deleted elsewhere (404) leaves the list without an error', async ({ page }) => {
+  await openRecipe(page);
+  // Registered later, so it answers first: another tab or device deleted the row already.
+  await page.route('**/api/account?action=delete-photo', (route) =>
+    route.fulfill({ status: 404, json: { error: 'Photo not found.' } }));
+  await page.getByRole('button', { name: 'View photo 3 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Photo removed')).toBeVisible();
+  await expect(page.getByText('Could not remove the photo.')).toHaveCount(0);
+  await expect(counter(page)).toHaveText('2 / 2');
+});
+
 test('deleting the cover says so', async ({ page }) => {
   await openRecipe(page);
   await page.getByRole('button', { name: 'View photo 1 of 3' }).click();
   await expect(viewer(page).getByText('This is the cover')).toBeVisible();
   await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
   await expect(viewer(page).getByText('It is currently the recipe image')).toBeVisible();
-  await expect(viewer(page).getByText('cannot be recovered')).toBeVisible();
+  await expect(viewer(page).getByText('cannot be brought back')).toBeVisible();
 });
 
 test('the paintings end the grid as one collage, and the photo viewer turns through photos only', async ({ page }) => {

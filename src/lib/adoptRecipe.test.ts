@@ -72,6 +72,8 @@ describe('adoptRecipe', () => {
     expect(rows.map((r) => r.url)).toEqual(['https://site.example/a.jpg', 'https://proj.supabase.co/b.jpg']);
     expect(rows.every((r) => r.user_id === ME)).toBe(true);
     expect(rows[1]).toMatchObject({ storage_path: 'b.jpg', source: 'upload', sort_order: 1 });
+    // The original's created_at, so rows tied on sort_order keep their order.
+    expect(rows.map((r) => r.created_at)).toEqual(['1', '2']);
   });
 
   it('adds the copy\'s cover as a row when no copied row names it, as website for another site', async () => {

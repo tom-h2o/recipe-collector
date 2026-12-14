@@ -47,7 +47,7 @@ export async function attachRecipeImages(
 /**
  * Makes a recipe's cover one of its photos, unless a row already names it:
  * every cover is a gallery row (migration 0096), so it can be chosen again
- * once a painting is shown. First in the gallery's order. Throws on a
+ * once a painting is shown. Added with sort order 0. Throws on a
  * database error.
  */
 export async function addCoverToGallery(
@@ -141,7 +141,8 @@ export function useRecipeImages(recipeId: string | null, userId: string | null) 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ imageId: image.id }),
         });
-        if (!res.ok) throw new Error(t('Could not remove the photo.'));
+        // 404: the row is already gone (deleted in another tab or device), which is what was asked.
+        if (!res.ok && res.status !== 404) throw new Error(t('Could not remove the photo.'));
         setImages((prev) => prev.filter((i) => i.id !== image.id));
         toast.success(t('Photo removed'));
         return true;

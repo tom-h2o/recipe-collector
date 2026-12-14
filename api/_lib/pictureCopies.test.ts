@@ -222,6 +222,8 @@ describe('copyGallery', () => {
     expect(rows.every((r) => r.user_id === COPIER)).toBe(true);
     expect(rows[1]).toMatchObject({ storage_path: 'b.jpg', source: 'upload', sort_order: 1 });
     expect(rows[2]).toMatchObject({ storage_path: null, source: 'website' });
+    // The original's created_at, so rows tied on sort_order keep their order.
+    expect(rows.map((r) => r.created_at)).toEqual(['2026-12-01T10:00:00Z', '2026-12-02T10:00:00Z', '2026-12-03T10:00:00Z']);
     expect(keepCover).not.toHaveBeenCalled();
   });
 

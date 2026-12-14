@@ -160,7 +160,7 @@ export async function copyGallery(supabase: SupabaseClient, input: CopyGalleryIn
     const rows = (await must<Row[]>(
       supabase
         .from('recipe_images')
-        .select('url, storage_path, source, sort_order')
+        .select('url, storage_path, source, sort_order, created_at')
         .eq('recipe_id', fromRecipeId)
         .order('sort_order', { ascending: true })
         .order('created_at', { ascending: true }),
@@ -173,6 +173,8 @@ export async function copyGallery(supabase: SupabaseClient, input: CopyGalleryIn
         storage_path: r.storage_path,
         source: r.source,
         sort_order: r.sort_order,
+        // Kept, so rows tied on sort_order stay in the original's order.
+        created_at: r.created_at,
       }))));
     }
     const copy = (await must<Row[]>(supabase.from('recipes').select('id, user_id, image_url').eq('id', toRecipeId))) ?? [];

@@ -201,7 +201,7 @@ describe('/api/share — accept', () => {
     });
   });
 
-  it('copies the gallery onto the copy, and a failing gallery copy still answers 200', async () => {
+  it('copies the gallery onto the copy', async () => {
     copyGalleryMock.mockClear();
     const answer = (call: Call) => {
       if (call.table === 'recipe_shares' && call.verb === 'update') return { data: SHARE };
@@ -214,13 +214,6 @@ describe('/api/share — accept', () => {
     await handler(post(accept), res);
     expect(res.statusCode).toBe(200);
     expect(copyGalleryMock).toHaveBeenCalledWith(expect.anything(), { fromRecipeId: SHARE.recipe_id, toRecipeId: 'copy-1', ownerOfCopy: ME.id });
-
-    // copyGallery never throws; if it somehow resolved after a failure the share still stands.
-    copyGalleryMock.mockResolvedValueOnce(undefined);
-    const { handler: again } = await loadHandler(ME, answer);
-    const res2 = createResponse();
-    await again(post(accept), res2);
-    expect(res2.statusCode).toBe(200);
   });
 
   it('from then on offers each of the two to the other, by the name from their account (0090)', async () => {

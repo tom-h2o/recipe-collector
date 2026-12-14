@@ -188,7 +188,7 @@ const recipe: Record<string, string> = {
   'Next photo': 'Nächstes Foto',
   'Open original': 'Original öffnen',
   'Delete this photo?': 'Dieses Foto löschen?',
-  'The file is removed permanently and cannot be recovered.': 'Die Datei wird endgültig gelöscht und lässt sich nicht wiederherstellen.',
+  'The photo is removed from this recipe and cannot be brought back.': 'Das Foto wird aus diesem Rezept entfernt und lässt sich nicht zurückholen.',
   'This removes the link from the gallery. The original stays on the website it came from.':
     'Damit verschwindet der Link aus der Galerie. Das Original bleibt auf der Website, von der es stammt.',
   'It is currently the recipe image, so pick another one afterwards.': 'Es ist gerade das Titelbild, wähle danach also ein anderes.',

@@ -78,8 +78,10 @@ const sketchStyleSchema = z.object({
   style: z.string().refine((id) => isPictureStyle(id) && id !== 'surprise', { message: 'Not a picture style this app offers' }),
 }).strict();
 
-/** One recipe, for drawing it and for deleting it. */
+/** One gallery photo, for deleting it. */
 const imageIdSchema = z.object({ imageId: z.string().uuid() }).strict();
+
+/** One recipe, for drawing it and for deleting it. */
 const recipeIdSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
 /** The pictures backfill (0093): how much this request does, and which recipes and scenes the run leaves out. */

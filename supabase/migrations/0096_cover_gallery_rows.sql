@@ -7,9 +7,10 @@
 -- 2026-12-14). Such a cover cannot be chosen again once the recipe shows a
 -- painting, and a copy of the recipe's photos would leave it behind. Those
 -- ways now add the row themselves; this adds it once for the covers that have
--- none, deciding path and source as 0046's seed did: a file in our bucket was
--- uploaded (and has its path), Unsplash is the picture search, anything else
--- came from a website. First in the gallery's order, like 0046's rows.
+-- none, deciding path and source like 0046's seed (its Unsplash test was wider, any
+-- unsplash.com address; this one matches images.unsplash.com only): a file in
+-- our bucket was uploaded (and has its path), images.unsplash.com is the
+-- picture search, anything else came from a website. Sort order 0, like 0046's rows.
 --
 -- Safe to run again: a cover a row of its recipe names is skipped, and an
 -- empty or missing cover gets nothing. Returns how many rows it added.

@@ -313,9 +313,11 @@ describe('deletePhotoAndFile', () => {
   });
 
   it('refuses another person\'s photo and says when there is none', async () => {
-    const { supabase, tables } = memoryDb(gallery(), ['a.jpg']);
+    const { supabase, tables, bucket, removeCalls } = memoryDb(gallery(), ['a.jpg']);
     expect(await deletePhotoAndFile(supabase, 'i1', 'someone')).toBe('forbidden');
     expect(tables.recipe_images).toHaveLength(1);
+    expect(removeCalls).toEqual([]);
+    expect([...bucket]).toEqual(['a.jpg']);
     expect(await deletePhotoAndFile(supabase, 'nope', 'me')).toBe('not-found');
   });
 });
