@@ -305,7 +305,38 @@
 
 ---
 
-### Task 8: Release note, CLAUDE.md, full run
+### Task 8: Random style in Settings (owner's request, 2026-12-14)
+
+The owner asked for a "Zufällig" choice in Settings: every recipe that follows the person's own style (no style chosen for that recipe) shows a style picked at random, and pressing the button again deals the styles out anew.
+
+**Files:**
+- Modify: `supabase/migrations/0095_picture_cover_photo.sql` (not yet shipped: add the column and change `picture_view` there; `EXPECTED_SCHEMA` stays `'0095'`)
+- Modify: `supabase/tests/picture_cover_photo.test.sql`
+- Modify: `shared/sketchPrompt.ts` (`RANDOM_STYLE`), `src/types.ts` (`PictureView.random_style`), `src/hooks/useSettings.ts`, `src/hooks/usePictureStyle.ts`, `src/components/SettingsPicturesStyle.tsx`, `src/components/pictures/PictureOverview.tsx` (source line), `src/lib/pictureStyles.ts` (`styleEntry` for random), `src/i18n/de/pictures.ts`, `tests/e2e/support/mockPictures.ts`
+- Test: `src/hooks/useSettings.test.ts`, `src/lib/pictureStyles.test.ts`, `tests/e2e/pictureStyles.spec.ts`
+
+**Interfaces:**
+- `export const RANDOM_STYLE = 'random' as const;` in `shared/sketchPrompt.ts`; a person's `settings.sketch_style` may be a `PictureStyleId` or `'random'` (never the global row's: the admin default stays one of six styles). `isPictureStyle('random')` stays false.
+- `settings.sketch_seed integer` (null until first shuffled). `picture_view()`: when the viewer's own setting is `'random'`, their own style for this recipe is the offered style at index `abs(hashtext(p_recipe::text || ':' || coalesce(v_seed, 0)::text)) % 7` of `array['baroque','impressionism','cezanne','cubism','pop','modern','surprise']` (Creative included); `own_style` answers that resolved style, and a new key `random_style boolean` says it came from Random. Everything after it (wanted style, gap rule, recipe-only choice) is unchanged, so a recipe with its own style keeps it, and the server's paths that paint "the style the person sees" get a real style.
+- `useSettings`: reads and saves `sketch_style` including `'random'`; choosing Random and saving writes a new `sketch_seed` (a random positive 31-bit integer) with it. Before the column exists, the save retries without `sketch_seed` (PGRST204/42703 naming it).
+- `usePictureStyle` gains `shuffle(): Promise<boolean>`: writes a new `sketch_seed` on the person's own row at once (asks the row back), then the caller re-reads the list quietly (as after a saved style).
+- Settings: an eighth row at the end of the lexicon list, `styleEntry('random')`: name `'Random'` → `'Zufällig'`; era `'a different style for every recipe'` → `'jedes Rezept ein anderer Stil'`; text `'Every recipe you have not chosen a style for shows a style picked at random, Creative included. Shuffle again deals them out anew.'` → `'Jedes Rezept, für das du keinen eigenen Stil gewählt hast, zeigt einen zufällig gewählten Stil, auch Kreativ. „Neu mischen“ verteilt die Stile neu.'`; known null. While Random is the saved style, a button under the list: `'Shuffle again'` → `'Neu mischen'` (acts at once, disabled while it runs; failure said under it in `role="alert"`).
+- Overview source line when `view.random_style`: `'Random from Settings: {style}'` → `'Zufällig aus den Einstellungen: {style}'` (replaces "Your style from Settings: …"; the recipe-only line is unchanged).
+- The Admin → System default-style chips never offer Random (the server's `saveSketchStyle` already refuses non-styles).
+
+- [ ] **Step 1: Failing tests.**
+  - pgTAP (bump `plan()`): with the reader's `sketch_style = 'random'` and `sketch_seed = 7`: `picture_view(recipe, reader) ->> 'own_style'` is one of the seven styles and `random_style` is true; the same call twice gives the same style; with a recipe-only style set, `wanted_style` is that style; over ten recipes of the fixture (as superuser inserts), at least two different `own_style` values; with seed changed to 8 the answer is still one of the seven.
+  - `useSettings.test.ts`: `choosing Random and saving writes sketch_style random with a new seed`; `a save before the seed column exists retries without it`.
+  - `pictureStyles.test.ts`: `styleEntry gives Random an era and a text, and German for both`.
+  - e2e `pictureStyles.spec.ts` (in `your style in Settings`): `Random is the last row; saving it shows Shuffle again, which writes a new seed at once and reloads the list`; and `the overview says "Random from Settings: <style>" for a recipe that follows Random`.
+- [ ] **Step 2: Run** `npx vitest run src/hooks/useSettings.test.ts src/lib/pictureStyles.test.ts` and `npx playwright test tests/e2e/pictureStyles.spec.ts --trace off` → FAIL.
+- [ ] **Step 3: Implement** to the interfaces.
+- [ ] **Step 4: Run** the same, plus `npx vitest run src/i18n api/_lib/systemCheck.test.ts`, `npm run build` → PASS.
+- [ ] **Step 5: Commit** `Pictures: Random in Settings gives every recipe its own style, and Shuffle again deals them anew`.
+
+---
+
+### Task 9: Release note, CLAUDE.md, full run
 
 **Files:**
 - Modify: `src/lib/changelog.ts` (new first entry `id: '2027-01-29'`, `date: '2026-12-14'`), its German in `src/i18n/de/admin.ts` next to the other release notes
@@ -318,6 +349,7 @@
   - "Use as cover works for photos and paintings, and everyone who sees a recipe chooses their own cover." → "„Als Titelbild verwenden“ geht für Fotos und Gemälde, und jede Person, die ein Rezept sieht, wählt ihr eigenes Titelbild."
   - "Surprise me is now called Creative, with New idea for another one." → "„Überrasch mich“ heißt jetzt „Kreativ“, mit „Neue Idee“ für eine weitere."
   - "A painting always shows its style." → "Ein Gemälde zeigt immer seinen Stil."
+  - "Settings explain every style, with its epoch and best-known painters, and Random gives every recipe a style of its own." → "Die Einstellungen erklären jeden Stil mit Epoche und bekanntesten Malern, und „Zufällig“ gibt jedem Rezept einen eigenen Stil."
 - [ ] **Step 2: Run** `npx vitest run src/lib/changelog.test.ts src/i18n` and `npx playwright test tests/e2e/whatsNew.spec.ts --trace off` → PASS.
 - [ ] **Step 3: Full run:** `npm run lint`, `npm run build`, `npm run test`, `npx playwright test --trace off` (Playwright symlink per CLAUDE.md) → all PASS; screenshots of the overview at 390 and 1280 px (scratchpad) looked at.
 - [ ] **Step 4: Commit** `Pictures: release note and CLAUDE.md for the overview fixes`, push, open the PR against master (after #146) with the Review Focus as its test list.

@@ -117,6 +117,10 @@ arrived within hours; none waited overnight.
   sentences on what the pictures look like (and whose still lifes they
   follow) and the best-known painters. Painter names are wanted here; the
   release note still names none.
+- Asked for after the round (2026-12-14): **Random** / **Zufällig** in Settings.
+  Every recipe without a style of its own shows a style picked at random
+  (Creative included); **Shuffle again** deals them out anew. Recipes with a
+  style chosen for them keep it.
 
 ## Admin card (PR 1)
 
