@@ -222,6 +222,22 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Paintings: clearer, and a cover of your own':
+    'Gemälde: übersichtlicher, und ein eigenes Titelbild',
+  'A recipe\'s paintings now have their own overview, which keeps the large picture in view while you look through the styles.':
+    'Die Gemälde eines Rezepts haben eine eigene Übersicht, in der das große Bild sichtbar bleibt, während du die Stile durchsiehst.',
+  'A style still on its way says it arrives by tomorrow. Paint now paints it at once.':
+    'Ein Stil, der noch unterwegs ist, sagt, dass er bis morgen kommt. „Jetzt malen“ malt ihn sofort.',
+  'Switching scenes is instant and paints nothing. Deleting a scene or a picture can be undone for a few seconds.':
+    'Szenen wechseln sofort und malen nichts. Eine gelöschte Szene oder ein gelöschtes Bild lässt sich ein paar Sekunden lang zurückholen.',
+  'Use as cover works for photos and paintings, and everyone who sees a recipe chooses their own cover.':
+    '„Als Titelbild verwenden“ geht für Fotos und Gemälde, und jede Person, die ein Rezept sieht, wählt ihr eigenes Titelbild.',
+  'Surprise me is now called Creative, with New idea for another one.':
+    '„Überrasch mich“ heißt jetzt „Kreativ“, mit „Neue Idee“ für eine weitere.',
+  'A painting always shows its style.':
+    'Ein Gemälde zeigt immer seinen Stil.',
+  'Settings explain every style, with its epoch and best-known painters, and Random gives every recipe a style of its own.':
+    'Die Einstellungen erklären jeden Stil mit Epoche und bekanntesten Malern, und „Zufällig“ gibt jedem Rezept einen eigenen Stil.',
   'Pictures in the style you like': 'Bilder in deinem Stil',
   'Choose how the painted pictures of dishes look to you, in Settings → General → Style of your pictures: Baroque, Impressionism, Post-Impressionism, Cubism, Pop Art, Modern or Surprise me.':
     'Wähle unter Einstellungen → Allgemein → Stil deiner Bilder, wie die gemalten Bilder von Gerichten für dich aussehen: Barock, Impressionismus, Postimpressionismus, Kubismus, Pop Art, Moderne oder Überrasch mich.',
