@@ -8,6 +8,7 @@ import { PAGE_SIZE } from '@/lib/constants';
 import { RECIPE_SELECT, MEAL_PLAN_SELECT, MEAL_PLAN_SELECT_PLAIN, readWithPainting } from '../../shared/paintingFields';
 import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
+import { addCoverToGallery } from '@/hooks/useRecipeImages';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Recipe, MealPlan, MealPlanChanges, ShoppingItem, PantryItem } from '@/types';
 
@@ -586,13 +587,16 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
             body: JSON.stringify({ title: payload.title, description: payload.description }),
           })
             .then((r) => r.json())
-            .then(({ imageUrl }: { imageUrl: string }) => {
-              if (imageUrl) {
-                supabase.from('recipes').update({ image_url: imageUrl }).eq('id', savedId).then(() => {}, () => {});
-                set({
-                  recipes: get().recipes.map((r) => r.id === savedId ? { ...r, image_url: imageUrl } : r)
-                });
-              }
+            .then(async ({ imageUrl }: { imageUrl: string }) => {
+              if (!imageUrl) return;
+              set({
+                recipes: get().recipes.map((r) => r.id === savedId ? { ...r, image_url: imageUrl } : r)
+              });
+              const { error: coverError } = await supabase.from('recipes').update({ image_url: imageUrl }).eq('id', savedId);
+              if (coverError) throw coverError;
+              // Every cover is one of the recipe's photos (0096).
+              const owner = userId ?? (newRow.user_id as string | null);
+              if (owner) await addCoverToGallery(savedId, owner, imageUrl, 'stock');
             })
             .catch(console.warn);
         }

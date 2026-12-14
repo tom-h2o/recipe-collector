@@ -12,7 +12,7 @@ import { apiFetch } from '@/lib/api';
 import { LANGUAGES } from '@/lib/constants';
 import { MAX_EXTRACT_PHOTOS, encodePhotosForExtraction } from '@/lib/imageUtils';
 import { imageKind } from '@/lib/imageKind';
-import { uploadRecipeImage, attachRecipeImages } from '@/hooks/useRecipeImages';
+import { uploadRecipeImage, attachRecipeImages, addCoverToGallery } from '@/hooks/useRecipeImages';
 import { VaultAnimation } from '@/components/VaultAnimation';
 import { useT, msg, translateMessage } from '@/i18n';
 import { cookTimeFieldLabel } from '@/lib/cookLabel';
@@ -21,6 +21,7 @@ import type { RecipeImageSource } from '@/types';
 import type { Recipe, Ingredient } from '@/types';
 import { YIELD_UNIT_OPTIONS } from '@/lib/yieldUnits';
 import { isYieldUnit, type YieldUnit } from '../../shared/yieldUnits';
+import { isOwnPhotoUrl } from '../../shared/photoUrl';
 
 type RecipePayload = Omit<Recipe, 'id' | 'created_at' | 'tags' | 'is_favourite' | 'nutrition' | 'rating' | 'notes' | 'user_id'>;
 type ImportKind = 'url' | 'photo' | 'pdf' | 'text';
@@ -374,9 +375,6 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
         // first uploaded becomes the cover unless one was already set by hand
         finalImageUrl = imageUrl || gallery[0].url;
         setIsUploadingImage(false);
-      } else if (imageUrl) {
-        // scraped from the source page during URL extraction
-        gallery.push({ url: imageUrl, storagePath: null, source: 'website' });
       }
 
       // A part is kept trimmed, and left out of the row when there is none.
@@ -407,9 +405,15 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
       };
       const savedId = await onSave(payload, editingRecipe?.id);
 
-      if (savedId && userId && gallery.length > 0) {
+      // Uploads always give a cover, so there is nothing to attach without one.
+      if (savedId && userId && finalImageUrl) {
         try {
           await attachRecipeImages(savedId, userId, gallery);
+          // The cover is one of the photos too (0096): a picture from the
+          // source page or a typed address, added once. An edit of a recipe
+          // whose cover is already among its photos adds nothing.
+          const source = isOwnPhotoUrl(finalImageUrl, import.meta.env.VITE_SUPABASE_URL) ? 'upload' : 'website';
+          await addCoverToGallery(savedId, userId, finalImageUrl, source);
         } catch (err) {
           // The recipe itself saved; losing the gallery rows should not read as
           // a failed save, but the user should know the photos did not stick.

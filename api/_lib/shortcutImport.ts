@@ -8,6 +8,7 @@ import { getServerSupabase, getSettings, resolveApiKey, type Settings } from './
 import { getGeminiClient, describeGeminiError } from './gemini.js';
 import { captureException } from './sentry.js';
 import { firstScene } from './painting.js';
+import { keepCoverInGallery } from './sketch.js';
 import { checkRateLimit } from './rateLimit.js';
 import { MAX_EXTRACT_PHOTOS } from './schemas.js';
 import { extractRecipeFromImages } from './photoExtraction.js';
@@ -308,12 +309,13 @@ export async function importPage(ctx: ImportContext, page: SharedPage, importId:
   try {
     // Checks the allowance itself, after the cache: a page read before is free.
     const { recipe } = await extractRecipeFromHtml({ ...ctx, endpoint }, page.html);
+    const imageUrl = absoluteImageUrl(recipe.image_url, page.url);
     const { data: row, error } = await insertRecipe(supabase, {
         title: recipe.title,
         description: recipe.description,
         ingredients: recipe.ingredients,
         instructions: recipe.instructions,
-        image_url: absoluteImageUrl(recipe.image_url, page.url),
+        image_url: imageUrl,
         servings: recipe.servings,
         original_servings: recipe.servings,
         ...(recipe.yield_unit ? { yield_unit: recipe.yield_unit } : {}),
@@ -325,6 +327,16 @@ export async function importPage(ctx: ImportContext, page: SharedPage, importId:
         user_id: userId,
       });
     if (error || !row) throw error ?? new Error('The recipe could not be saved.');
+
+    // The page's picture is one of the recipe's photos too (0096), so it can be
+    // chosen again once a painting is shown. A failure costs the row, not the recipe.
+    if (imageUrl) {
+      try {
+        await keepCoverInGallery(supabase, { id: row.id as string, user_id: userId, image_url: imageUrl }, 'website');
+      } catch (galleryError) {
+        captureException(galleryError);
+      }
+    }
 
     await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
     await finishImport(supabase, importId, { status: 'saved', recipe_id: row.id });

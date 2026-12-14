@@ -20,6 +20,8 @@ const h = vi.hoisted(() => {
     uploads: [] as { path: string; type: string; bytes?: Uint8Array }[],
     // The minutes after a deploy before migration 0088 (recipes.yield_unit).
     noYieldUnitColumn: false,
+    // Every read and write of recipe_images fails.
+    galleryFails: false,
   };
   const table = (name: string) => {
     if (name === 'shortcut_keys') {
@@ -63,7 +65,21 @@ const h = vi.hoisted(() => {
       };
     }
     if (name === 'recipe_images') {
-      return { insert: async (rows: Record<string, unknown>[]) => { db.images.push(...rows); return { error: null }; } };
+      const down = { message: 'gallery down' };
+      const filters: Record<string, unknown> = {};
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => { filters[column] = value; return chain; },
+        limit: async () => (db.galleryFails
+          ? { data: null, error: down }
+          : { data: db.images.filter((r) => Object.entries(filters).every(([c, v]) => r[c] === v)), error: null }),
+        insert: async (rows: Record<string, unknown>[] | Record<string, unknown>) => {
+          if (db.galleryFails) return { error: down };
+          db.images.push(...(Array.isArray(rows) ? rows : [rows]));
+          return { error: null };
+        },
+      };
+      return chain;
     }
     throw new Error(`unexpected table ${name}`);
   };
@@ -114,6 +130,7 @@ vi.mock('./_lib/enrich.js', async (importOriginal) => {
 });
 
 import { REPLY_WITHIN_MS, handleShortcutImport, hashShortcutKey, newShortcutKey, readSharedPage, summarise } from './_lib/shortcutImport';
+import { captureException } from './_lib/sentry.js';
 
 const KEY = newShortcutKey();
 const recipe = (title: string) => ({
@@ -152,6 +169,7 @@ beforeEach(() => {
   h.db.images.length = 0;
   h.db.uploads.length = 0;
   h.db.noYieldUnitColumn = false;
+  h.db.galleryFails = false;
   h.rateAllowed.value = true;
   h.extract.mockReset();
   h.extract.mockImplementation(async ({ images }: { images: unknown[] }) => recipe(images.length > 1 ? 'Grandma\'s soup' : 'Pancakes'));
@@ -352,6 +370,31 @@ describe('a web page from the Safari Shortcut', () => {
     expect(h.db.imports).toEqual([expect.objectContaining({ user_id: 'user-1', status: 'saved', page_count: 1, source: 'page', recipe_id: 'recipe-1' })]);
   });
 
+  // Migration 0096: every cover is one of the recipe's photos, so it can be
+  // chosen again once a painting is shown, and travels with a copy.
+  it('keeps the page\'s picture among the recipe\'s photos', async () => {
+    await send({ page });
+    expect(h.db.images).toEqual([expect.objectContaining({
+      recipe_id: 'recipe-1', user_id: 'user-1', url: 'https://www.rewe.de/images/kuerbissuppe.jpg', storage_path: null, source: 'website', sort_order: 0,
+    })]);
+  });
+
+  it('adds no photo for a page without a picture', async () => {
+    h.generateJson.mockResolvedValue(recipe('Suppe'));
+    await send({ page });
+    expect(h.db.recipes).toHaveLength(1);
+    expect(h.db.images).toHaveLength(0);
+  });
+
+  it('saves the recipe when its picture cannot be added to the photos', async () => {
+    h.db.galleryFails = true;
+    const { res } = await send({ page });
+    expect(res.statusCode).toBe(200);
+    expect(h.db.recipes).toHaveLength(1);
+    expect(h.db.imports[0]).toMatchObject({ status: 'saved', recipe_id: 'recipe-1' });
+    expect(vi.mocked(captureException)).toHaveBeenCalledWith(expect.objectContaining({ message: 'gallery down' }));
+  });
+
   it('takes the page however Shortcuts sends it', async () => {
     await send({ page: { url: REWE, html: HTML } });
     await send({ url: REWE, html: HTML });
@@ -444,6 +487,8 @@ describe('a link from the link Shortcut (Instagram and any other app)', () => {
       source_name: 'kochmal',
       image_url: `https://storage.test/${h.db.uploads[0].path}`,
     });
+    // And it is one of the recipe's photos, like a Safari page's picture.
+    expect(h.db.images).toEqual([expect.objectContaining({ recipe_id: 'recipe-1', url: `https://storage.test/${h.db.uploads[0].path}`, source: 'website' })]);
     expect(h.tag).toHaveBeenCalledTimes(1);
     expect(h.db.imports).toEqual([expect.objectContaining({ status: 'saved', source: 'link', page_count: 1, recipe_id: 'recipe-1' })]);
   });

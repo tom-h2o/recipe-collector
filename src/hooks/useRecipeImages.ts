@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { encodeForGallery } from '@/lib/imageUtils';
 import type { RecipeImage, RecipeImageSource } from '@/types';
+import { isOwnPhotoUrl } from '../../shared/photoUrl';
 import { t, translateMessage } from '@/i18n';
 
 const BUCKET = 'recipe-images';
@@ -41,6 +42,43 @@ export async function attachRecipeImages(
   }));
   const { error } = await supabase.from('recipe_images').insert(rows);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Makes a recipe's cover one of its photos, unless a row already names it:
+ * every cover is a gallery row (migration 0096), so it can be chosen again
+ * once a painting is shown. First in the gallery's order. Throws on a
+ * database error.
+ */
+export async function addCoverToGallery(
+  recipeId: string,
+  userId: string,
+  url: string,
+  source: RecipeImageSource,
+): Promise<void> {
+  const { data, error } = await supabase.from('recipe_images').select('id').eq('recipe_id', recipeId).eq('url', url).limit(1);
+  if (error) throw new Error(error.message);
+  if (data?.length) return;
+  const { error: insertError } = await supabase.from('recipe_images').insert({
+    recipe_id: recipeId,
+    user_id: userId,
+    url,
+    storage_path: pathInOurBucket(url),
+    source,
+    sort_order: 0,
+  });
+  if (insertError) throw new Error(insertError.message);
+}
+
+/** The file an address names in our bucket, or null for any other address. */
+function pathInOurBucket(url: string): string | null {
+  if (!isOwnPhotoUrl(url, import.meta.env.VITE_SUPABASE_URL)) return null;
+  const path = new URL(url).pathname.slice(`/storage/v1/object/public/${BUCKET}/`.length);
+  try {
+    return decodeURIComponent(path) || null;
+  } catch {
+    return null;
+  }
 }
 
 export function useRecipeImages(recipeId: string | null, userId: string | null) {
