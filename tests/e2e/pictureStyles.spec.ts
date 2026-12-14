@@ -558,6 +558,50 @@ test('closing the overview within 5 s deletes at once, once', async ({ page }) =
   await expect(scenesBlock(page).getByRole('status')).toHaveCount(0);
 });
 
+test('a delete waiting behind one still being sent stays hidden, also after closing and opening again', async ({ page }) => {
+  await page.clock.install();
+  const MARBLE: MockScene = {
+    id: 'scene-2', recipe_id: 'recipe-a', kind: 'scene', created_at: at(20), created_by: null,
+    title_en: 'On a marble counter with flour dust', title_de: 'Auf einer Marmorplatte mit Mehlstaub',
+  };
+  const TERRACE: MockScene = {
+    id: 'scene-3', recipe_id: 'recipe-a', kind: 'scene', created_at: at(15), created_by: null,
+    title_en: 'On a sunny terrace table', title_de: 'Auf einem sonnigen Terrassentisch',
+  };
+  const { pictures } = await openPizza(page, {
+    people: [],
+    scenes: [SCENE, CHARLOTTES, MARBLE, TERRACE],
+    pictures: [...PICTURES, picture('p-marble', 'scene-2', 'cezanne', 21), picture('p-terrace', 'scene-3', 'cezanne', 16)],
+  });
+  await openOverview(page);
+  const block = scenesBlock(page);
+  const deleteRow = (title: string) => block.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Delete scene' });
+
+  pictures.hold();
+  // The picnic is sent (and held); the marble counter waits behind it; the terrace waits for its Undo.
+  await deleteRow('On a picnic blanket in the sun').click();
+  await deleteRow('On a marble counter with flour dust').click();
+  await expect.poll(() => deletes(pictures).length).toBe(1);
+  await deleteRow('On a sunny terrace table').click();
+
+  await expect(sceneRow(page, /On a picnic blanket/)).toHaveCount(0);
+  await expect(sceneRow(page, /On a marble counter/)).toHaveCount(0);
+  await expect(block.getByRole('status')).toHaveCount(1);
+  await expect(block.getByRole('button', { name: 'Delete scene' })).toHaveCount(0);
+
+  // Closing sends the terrace too; opened again, all three stay hidden while the first is held.
+  await page.keyboard.press('Escape');
+  await expect(overview(page)).toHaveCount(0);
+  await openOverview(page);
+  await expect(currentScene(page)).toHaveText('Fresh from the oven on the windowsill');
+  await expect(block.getByRole('listitem')).toHaveCount(0);
+
+  pictures.release();
+  await expect.poll(() => deletes(pictures).map((r) => r.body.sceneId)).toEqual(['scene-0', 'scene-2', 'scene-3']);
+  await expect(overview(page).getByRole('alert')).toHaveCount(0);
+  await expect(block.getByRole('listitem')).toHaveCount(0);
+});
+
 test('with a connected person the line names them', async ({ page }) => {
   await page.clock.install();
   const { pictures } = await openPizza(page, { people: [CHARLOTTE, { id: 'max-id', name: 'Max', email: 'max@example.com' }] });

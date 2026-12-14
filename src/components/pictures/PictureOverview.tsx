@@ -76,11 +76,14 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
   const removal = usePendingDelete<Removal>(commitRemoval);
   const pendingId = removal.pending?.id ?? null;
 
-  // The scenes as shown: without what was deleted, and without a picture whose delete waits for its Undo.
+  // The scenes as shown: without what was deleted or is being sent (from the
+  // moment it is taken, even while it waits behind another delete), and
+  // without a picture whose delete waits for its Undo.
+  const hidden = useMemo(() => new Set([...gone, ...removal.queued.map((item) => item.id)]), [gone, removal.queued]);
   const scenes = useMemo(() => pictures.scenes
-    .filter((s) => !gone.has(s.id))
-    .map((s) => ({ ...s, pictures: s.pictures.filter((p) => !gone.has(p.id) && p.id !== pendingId) })),
-  [pictures.scenes, gone, pendingId]);
+    .filter((s) => !hidden.has(s.id))
+    .map((s) => ({ ...s, pictures: s.pictures.filter((p) => !hidden.has(p.id) && p.id !== pendingId) })),
+  [pictures.scenes, hidden, pendingId]);
   const saved = scenes.find((s) => s.id === view?.scene_id) ?? null;
   // A scene tapped is shown at once, while its choice is saved.
   const [switching, setSwitching] = useState<string | null>(null);

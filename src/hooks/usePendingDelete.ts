@@ -6,7 +6,10 @@ export const UNDO_MS = 5000;
 /**
  * A delete that waits for its Undo (the picture overview's scenes and
  * pictures). Scheduling hides nothing by itself: the caller hides `pending`
- * and shows "… deleted · Undo" in its place. The delete itself (`commit`) is
+ * and shows "… deleted · Undo" in its place, and hides `queued`, the items
+ * taken and not answered yet, from the moment they are taken: one may wait
+ * behind a commit still in flight, and must not come back as a live row
+ * meanwhile (a second Delete on it would send it twice). The delete itself (`commit`) is
  * sent only when the window ends, when another item is scheduled (the first
  * goes at once), or on `flush`, which the overview calls when it closes or
  * before any other action, and which runs on unmount too.
@@ -20,11 +23,14 @@ export const UNDO_MS = 5000;
  */
 export function usePendingDelete<T extends { id: string }>(commit: (item: T) => Promise<void>, ms: number = UNDO_MS): {
   pending: T | null;
+  /** Taken from `pending` (or the window ended) and not answered yet, oldest first. */
+  queued: T[];
   schedule(item: T): void;
   undo(): void;
   flush(): Promise<void>;
 } {
   const [pending, setPending] = useState<T | null>(null);
+  const [queued, setQueued] = useState<T[]>([]);
   const current = useRef<T | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const chain = useRef<Promise<void>>(Promise.resolve());
@@ -47,9 +53,11 @@ export function usePendingDelete<T extends { id: string }>(commit: (item: T) => 
 
   const send = useCallback((item: T | null) => {
     if (!item) return;
+    setQueued((q) => [...q, item]);
     chain.current = chain.current
       .then(() => commitRef.current(item))
-      .catch(() => { /* the caller says what went wrong */ });
+      .catch(() => { /* the caller says what went wrong */ })
+      .finally(() => setQueued((q) => q.filter((x) => x !== item)));
   }, []);
 
   const flush = useCallback(async () => {
@@ -71,5 +79,5 @@ export function usePendingDelete<T extends { id: string }>(commit: (item: T) => 
   // Leaving does not cancel a delete: it is carried out now.
   useEffect(() => () => { void flush(); }, [flush]);
 
-  return { pending, schedule, undo, flush };
+  return { pending, queued, schedule, undo, flush };
 }

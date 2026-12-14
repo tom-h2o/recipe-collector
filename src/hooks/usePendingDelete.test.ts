@@ -110,6 +110,35 @@ describe('usePendingDelete', () => {
     expect(commit).toHaveBeenLastCalledWith(b);
   });
 
+  it('an item taken is queued from that moment until its commit answers, behind one still in flight too', async () => {
+    const answers: (() => void)[] = [];
+    commit.mockImplementation(() => new Promise<void>((resolve) => { answers.push(resolve); }));
+    const c: Item = { id: 'scene-c' };
+    const { result } = setup();
+    expect(result.current.queued).toEqual([]);
+    act(() => result.current.schedule(a));
+    // a is sent and held; b is taken by the next schedule and waits behind it.
+    await act(async () => { result.current.schedule(b); });
+    expect(result.current.queued.map((item) => item.id)).toEqual(['scene-a']);
+    await act(async () => { result.current.schedule(c); });
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(result.current.queued.map((item) => item.id)).toEqual(['scene-a', 'scene-b']);
+    expect(result.current.pending).toEqual(c);
+
+    await act(async () => { answers[0](); });
+    expect(result.current.queued.map((item) => item.id)).toEqual(['scene-b']);
+    await act(async () => { answers[1](); });
+    expect(result.current.queued).toEqual([]);
+  });
+
+  it('a refused commit leaves the queue too', async () => {
+    commit.mockRejectedValueOnce(new Error('refused'));
+    const { result } = setup();
+    act(() => result.current.schedule(a));
+    await act(async () => { await result.current.flush(); });
+    expect(result.current.queued).toEqual([]);
+  });
+
   it('a commit that fails does not stop the next one', async () => {
     commit.mockRejectedValueOnce(new Error('refused'));
     const { result } = setup();
