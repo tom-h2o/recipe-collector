@@ -67,7 +67,7 @@ export interface PictureFixture {
 const ACTIONS = ['new-scene', 'repaint', 'use-scene', 'delete-pictures', 'collect-pictures'] as const;
 export type PictureAction = typeof ACTIONS[number];
 
-interface RecipeChoice { user_id: string; recipe_id: string; scene_id?: string | null; style?: string | null; painting_over_photo?: boolean | null }
+interface RecipeChoice { user_id: string; recipe_id: string; scene_id?: string | null; style?: string | null; painting_over_photo?: boolean | null; photo_url?: string | null }
 interface SceneChoice { user_id: string; scene_id: string; style: string; picture_id: string }
 
 export interface MockPictures {
@@ -134,7 +134,8 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       ?? null;
     const none = {
       scene_id: null, style: null, wanted_style: wanted, own_style: own, recipe_style: recipeStyle,
-      picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null, photo_url: null, owner_painting_over_photo: null,
+      picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null, photo_url: mine?.photo_url ?? null,
+      owner_painting_over_photo: viewer === owner ? mine?.painting_over_photo ?? null : null,
     };
     if (!scene) return none;
     const pictures = state.pictures.filter((p) => p.scene_id === scene.id).sort(byTime);
@@ -166,7 +167,7 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       .map((r) => {
         if (r.id !== 'recipe-a') return r;
         const view = viewFor(String(r.id));
-        return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo };
+        return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo, cover_photo: view.photo_url };
       });
     return json(route, rows);
   });

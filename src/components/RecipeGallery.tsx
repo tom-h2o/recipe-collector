@@ -21,7 +21,7 @@ interface Props {
   readOnly?: boolean;
   onAdd: (files: File[]) => void;
   onDelete: (image: RecipeImage) => void;
-  onSetCover: (image: RecipeImage) => void;
+  onSetCover: (image: RecipeImage) => void | Promise<void>;
 }
 
 /**

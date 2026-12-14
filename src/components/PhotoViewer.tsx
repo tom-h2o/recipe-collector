@@ -19,7 +19,7 @@ interface Props {
   onIndexChange: (index: number) => void;
   onClose: () => void;
   onDelete: (image: RecipeImage) => void;
-  onSetCover: (image: RecipeImage) => void;
+  onSetCover: (image: RecipeImage) => void | Promise<void>;
 }
 
 /**
@@ -193,7 +193,7 @@ export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexCh
                 </a>
               </div>
 
-              {!readOnly && (confirming ? (
+              {(confirming && !readOnly ? (
                 <div className="space-y-3" data-photo-confirm>
                   <div className="space-y-1 text-center">
                     <p className="text-base font-semibold">{t('Delete this photo?')}</p>
@@ -239,7 +239,7 @@ export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexCh
                       <Star className="w-4 h-4 shrink-0" /> {t('Use as cover')}
                     </button>
                   )}
-                  <button
+                  {!readOnly && <button
                     type="button"
                     disabled={busy}
                     onClick={() => setConfirmFor(shown.id)}
@@ -247,7 +247,7 @@ export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexCh
                     className="shrink-0 h-12 px-5 inline-flex items-center justify-center gap-2 rounded-full bg-white/10 hover:bg-red-600/80 text-red-300 hover:text-white text-sm font-semibold transition-colors disabled:opacity-50"
                   >
                     <Trash2 className="w-4 h-4 shrink-0" /> {t('Delete')}
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>

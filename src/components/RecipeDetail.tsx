@@ -29,6 +29,7 @@ import { PictureCollageTile } from '@/components/pictures/PictureCollageTile';
 import { PictureOverview } from '@/components/pictures/PictureOverview';
 import { StyleLabel } from '@/components/pictures/StyleLabel';
 import { peopleNames, recipeAsSeen } from '@/lib/pictureStyles';
+import { coverChoice, ownerShowsOf } from '@/lib/coverChoice';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
@@ -199,11 +200,19 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   }
 
   /** Points the recipe at a different picture. The previous one stays in the gallery. */
-  function setCoverImage(image: { url: string }) {
+  async function setCoverImage(image: { url: string }) {
     if (!recipe) return;
-    // Chosen by the person, so shown whatever it is (migration 0085).
-    onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true });
-    toast.success(t('Recipe image updated'));
+    const patch = coverChoice({ kind: 'photo', url: image.url }, {
+      isOwner: !isLinked,
+      ownerCover: recipe.image_url ?? null,
+      ownerShows: ownerShowsOf(recipe, pictures.view),
+    });
+    // The owner's choice is the recipe's cover, shown whatever it is (migration 0085);
+    // a reader's is a row of their own, and never touches the recipe.
+    if (!isLinked) onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true });
+    const done = await pictures.chooseCover(patch);
+    if (done) toast.success(t('Recipe image updated'));
+    else toast.error(t('Could not save your choice.'));
   }
   const [showLangPicker, setShowLangPicker] = useState(false);
   const cachedTranslation = recipe && preferredLanguage
@@ -1170,7 +1179,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
                 <RecipeGallery
                   images={images}
-                  coverUrl={recipe.image_url || null}
+                  coverUrl={shownPicture?.kind === 'photo' ? shownPicture.url : null}
                   busy={galleryBusy}
                   drawing={painting}
                   readOnly={isLinked}
@@ -1179,6 +1188,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       scene={collageScene}
                       shown={collageScene === seenScene ? view?.shown : null}
                       first={collageScene === seenScene ? view?.style : view?.wanted_style}
+                      isCover={shownPicture?.kind === 'sketch'}
                       onOpen={openOverview}
                     />
                   )}

@@ -16,7 +16,7 @@ const pictures: Record<string, string> = {
   'Illustration': 'Illustration',
 
   // ── The collage in the gallery, the label on the recipe's picture ──────────
-  'Pictures in every style': 'Bilder in jedem Stil',
+  'Paintings': 'Gemälde',
   '{style} · this recipe only': '{style} · nur hier',
 
   // ── The overview ───────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
-import { ChevronRight, Palette } from 'lucide-react';
+import { ChevronRight, Palette, Star } from 'lucide-react';
 import { useT } from '@/i18n';
 import { CollectionCover } from '@/components/CollectionCover';
-import { collageOf, sceneTitle } from '@/lib/pictureStyles';
+import { collageOf } from '@/lib/pictureStyles';
 import type { SceneWithPictures } from '@/types';
 
 /**
@@ -14,12 +14,14 @@ import type { SceneWithPictures } from '@/types';
  * account painted): without it nothing would lead to the overview, where it
  * can be chosen. A scene with no picture yet is a plain tile.
  */
-export function PictureCollageTile({ scene, shown, first, onOpen }: {
+export function PictureCollageTile({ scene, shown, first, isCover, onOpen }: {
   scene: SceneWithPictures;
   /** Of each style, the picture the person sees. */
   shown?: Record<string, string> | null;
   /** The style seen, which comes first. */
   first?: string | null;
+  /** The recipe shows a painting: this tile carries the Cover badge a photo would. */
+  isCover: boolean;
   onOpen: () => void;
 }) {
   const t = useT();
@@ -40,12 +42,14 @@ export function PictureCollageTile({ scene, shown, first, onOpen }: {
         </span>
       )}
       <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="block text-[10px] font-sans font-semibold uppercase tracking-wider text-sk-primary dark:text-primary">
-          {t('Pictures in every style')}
+        <span className="block font-serif text-sm leading-snug text-sk-on-surface dark:text-foreground">
+          {t('Paintings')}
         </span>
-        <span className="line-clamp-3 font-serif text-sm leading-snug text-sk-on-surface dark:text-foreground">
-          {sceneTitle(scene)}
-        </span>
+        {isCover && (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-sk-primary text-white dark:text-primary-foreground text-[10px] font-bold leading-none">
+            <Star className="w-2.5 h-2.5 fill-current" /> {t('Cover')}
+          </span>
+        )}
       </span>
       <ChevronRight className="w-4 h-4 shrink-0 text-sk-outline" aria-hidden="true" />
     </button>

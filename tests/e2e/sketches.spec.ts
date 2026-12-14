@@ -265,7 +265,7 @@ test('"Create a picture" paints the first scene, which becomes the picture of a 
   // The painting shows where it lands, at the end of the photos and on the
   // recipe; no notification while the recipe is open.
   await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', PAINTED);
-  await expect(dialog.locator('#recipe-gallery').getByRole('button', { name: /Pictures in every style/ })).toBeVisible();
+  await expect(dialog.locator('#recipe-gallery').getByRole('button', { name: /Paintings/ })).toBeVisible();
   expect(pictures.requests).toEqual([{ action: 'new-scene', body: { recipeId: 'recipe-a' } }]);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   // A recipe with a scene has its next ones in the overview, not the menu.

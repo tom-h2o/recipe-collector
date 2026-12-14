@@ -66,7 +66,7 @@ async function openPizza(page: Page, fixture: Partial<PictureFixture> = {}) {
   return { pictures, recipe };
 }
 
-const collage = (page: Page) => page.locator('#recipe-gallery').getByRole('button', { name: /Pictures in every style/ });
+const collage = (page: Page) => page.locator('#recipe-gallery').getByRole('button', { name: /Paintings/ });
 const overview = (page: Page) => page.getByRole('dialog', { name: 'Classic Margherita Pizza in every style' });
 const styles = (page: Page) => overview(page).getByRole('group', { name: 'Styles' });
 
@@ -85,7 +85,7 @@ test('the gallery shows one collage of the scene seen, not a tile per style', as
   // Add photo and the collage; no tile of its own for any style.
   await expect(gallery.getByRole('button')).toHaveCount(2);
   await expect(collage(page)).toHaveCount(1);
-  await expect(collage(page)).toContainText('Fresh from the oven on the windowsill');
+  await expect(collage(page)).toContainText('Paintings');
   await expect(collage(page).locator('img')).toHaveCount(4);
   // The style seen comes first.
   await expect(collage(page).locator('img').first()).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
@@ -259,7 +259,7 @@ test("the owner whose only scene a connected account painted is led to it, and o
   // sees none until she chooses it, and must not be asked to paint again.
   const { recipe, pictures } = await openPizza(page, { scenes: [CHARLOTTES], pictures: PICTURES.filter((p) => p.scene_id === 'scene-0'), waiting: [] });
   await expect(recipe.locator('[data-hero="placeholder"]')).toBeVisible();
-  await expect(collage(page)).toContainText('On a picnic blanket in the sun');
+  await expect(collage(page)).toContainText('Paintings');
 
   await recipe.getByTitle('More options').click();
   const menu = page.getByRole('menu');
@@ -314,7 +314,7 @@ test('closed and opened again while the first picture is painted, it still shows
   await menu.getByRole('button', { name: 'Creating the picture…' }).dispatchEvent('click');
 
   pictures.release();
-  await expect(collage(page)).toContainText('A new scene');
+  await expect(collage(page)).toContainText('Paintings');
   await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-new-1.svg');
   expect(pictures.requests.filter((r) => r.action === 'new-scene')).toHaveLength(1);
   // The recipe is open again and shows it: nothing to announce.
@@ -383,7 +383,7 @@ test.describe('in German', () => {
     await page.goto('/');
     await page.getByText('Classic Margherita Pizza').first().click();
     const recipe = page.getByRole('dialog', { name: 'Classic Margherita Pizza', exact: true });
-    await page.locator('#recipe-gallery').getByRole('button', { name: /Bilder in jedem Stil/ }).click();
+    await page.locator('#recipe-gallery').getByRole('button', { name: /Gemälde/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Classic Margherita Pizza in jedem Stil' });
     await expect(sheet.getByText('Szene: Frisch aus dem Ofen auf der Fensterbank')).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Neue Szene' })).toBeVisible();
