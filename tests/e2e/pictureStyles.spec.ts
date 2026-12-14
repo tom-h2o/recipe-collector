@@ -293,6 +293,37 @@ test('Use as cover on a variant chooses the one previewed', async ({ page }) => 
   await expect(sheet.getByText('Your style from Settings: Pop Art')).toBeVisible();
 });
 
+test('Use as cover on the painting shown while the recipe shows its photo switches to the painting and writes only that choice', async ({ page }) => {
+  const PHOTO = 'https://pictures.test/photo-cover.svg';
+  const { pictures, recipe } = await openPizza(page, { recipe: { image_url: PHOTO, cover_shows_dish: true } });
+  // A painting exists, but the recipe shows its photo.
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', PHOTO);
+
+  const sheet = await openOverview(page);
+  // The large picture is the painting this person sees; it is not the cover.
+  await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+  await expect(thisPicture(page)).not.toContainText('This is the cover');
+  // Their own style: nothing to warn about.
+  await expect(thisPicture(page)).not.toContainText('instead of your style');
+  expect(pictures.writes).toEqual([]);
+
+  await thisPicture(page).getByRole('button', { name: 'Use as cover' }).click();
+  await expect(thisPicture(page)).toContainText('This is the cover');
+  await expect(thisPicture(page).getByRole('button', { name: 'Use as cover' })).toHaveCount(0);
+  // One write, the painting over the photo: no scene, no style, no picture of a style.
+  expect(pictures.writes).toEqual([
+    { table: 'recipe_picture_choices', row: { user_id: MOCK_USER.id, recipe_id: 'recipe-a', painting_over_photo: true, photo_url: null } },
+  ]);
+  await expect(sheet.getByText('Your style from Settings: Post-Impressionism')).toBeVisible();
+  // Choosing is never painting.
+  expect(pictures.requests.filter((r) => r.action !== 'collect-pictures')).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(overview(page)).toHaveCount(0);
+  await expect(recipe.locator('[data-hero="photo"] img')).toHaveAttribute('src', 'https://pictures.test/p-cezanne.svg');
+  await expect(recipe.getByRole('button', { name: /for this recipe only/ })).toHaveCount(0);
+});
+
 test('an earlier scene offers no Paint now and points to New scene', async ({ page }) => {
   const EARLIER: MockScene = {
     id: 'scene-earlier', recipe_id: 'recipe-a', kind: 'legacy', created_at: at(5), created_by: null,
