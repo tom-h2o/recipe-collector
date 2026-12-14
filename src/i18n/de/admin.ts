@@ -222,6 +222,15 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Sent recipes keep their photos': 'Geschickte Rezepte behalten ihre Fotos',
+  'A recipe someone sends you, alone or in a collection, now arrives with all its photos, not only the cover.':
+    'Ein Rezept, das dir jemand schickt, allein oder in einer Sammlung, kommt jetzt mit allen Fotos an, nicht nur mit dem Titelbild.',
+  'Saving a connected account\'s recipe to your own takes its photos too.':
+    'Speicherst du ein Rezept eines verbundenen Kontos bei dir, kommen seine Fotos mit.',
+  'A recipe\'s cover is now always among its photos, so you can switch back to it from a painting.':
+    'Das Titelbild eines Rezepts ist jetzt immer bei seinen Fotos, so kannst du vom Gemälde jederzeit zurück zum Foto wechseln.',
+  'Deleting a photo from your recipe no longer removes it from the copies you have sent.':
+    'Löschst du ein Foto aus deinem Rezept, verschwindet es nicht mehr aus den Kopien, die du verschickt hast.',
   'Paintings: clearer, and a cover of your own':
     'Gemälde: übersichtlicher, und ein eigenes Titelbild',
   'A recipe\'s paintings now have their own overview, which keeps the large picture in view while you look through the styles.':

@@ -6,7 +6,7 @@ import { captureException } from './_lib/sentry.js';
 import { shareSchema } from './_lib/schemas.js';
 import { isOwnPhotoUrl } from '../shared/photoUrl.js';
 import { acceptCollectionShare, copyOfRecipe, MAX_COLLECTION_SHARE, prepareCollectionShare } from './_lib/collectionShare.js';
-import { copyPictures } from './_lib/pictureCopies.js';
+import { copyGallery, copyPictures } from './_lib/pictureCopies.js';
 import { recordExchange, recordSent } from './_lib/contacts.js';
 
 /** Recipes and collections one account may send in a UTC day. */
@@ -145,6 +145,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       // The scenes and pictures travel too; it never throws and never undoes the share.
       await copyPictures(supabase, { fromRecipeId: original.id, toRecipeId: newRecipe.id, ownerOfCopy: user.id, originalOwner: share.sender_id });
+      await copyGallery(supabase, { fromRecipeId: original.id, toRecipeId: newRecipe.id, ownerOfCopy: user.id });
       const { data: translations } = await supabase.from('recipe_translations').select('*').eq('recipe_id', original.id);
       if (translations && translations.length > 0) {
         await supabase.from('recipe_translations').insert(translations.map((t) => ({ recipe_id: newRecipe.id, language_code: t.language_code, title: t.title, description: t.description, instructions: t.instructions, ingredients: t.ingredients })));

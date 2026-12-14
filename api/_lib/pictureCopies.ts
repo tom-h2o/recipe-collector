@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureException } from './sentry.js';
+import { keepCoverInGallery } from './sketch.js';
 
 /**
  * A copy of a recipe (an accepted share, a collection share) takes the
@@ -138,5 +139,49 @@ export async function copyPictures(supabase: SupabaseClient, input: CopyPictures
   } catch (err) {
     captureException(err);
     console.error('Copying a recipe\'s pictures failed:', err instanceof Error ? err.message : err);
+  }
+}
+
+export interface CopyGalleryInput {
+  fromRecipeId: string;
+  toRecipeId: string;
+  ownerOfCopy: string;
+}
+
+/**
+ * The original's gallery rows (`recipe_images`) for the copy: the same files
+ * under rows of the copy's owner, in the original's order. A cover no copied
+ * row names is added as a row too, so every cover is one of the photos (0096).
+ * Never throws: a failure is reported, and the copy keeps its text and cover.
+ */
+export async function copyGallery(supabase: SupabaseClient, input: CopyGalleryInput): Promise<void> {
+  try {
+    const { fromRecipeId, toRecipeId, ownerOfCopy } = input;
+    const rows = (await must<Row[]>(
+      supabase
+        .from('recipe_images')
+        .select('url, storage_path, source, sort_order')
+        .eq('recipe_id', fromRecipeId)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true }),
+    )) ?? [];
+    if (rows.length > 0) {
+      await must(supabase.from('recipe_images').insert(rows.map((r) => ({
+        recipe_id: toRecipeId,
+        user_id: ownerOfCopy,
+        url: r.url,
+        storage_path: r.storage_path,
+        source: r.source,
+        sort_order: r.sort_order,
+      }))));
+    }
+    const copy = (await must<Row[]>(supabase.from('recipes').select('id, user_id, image_url').eq('id', toRecipeId))) ?? [];
+    const cover = copy[0]?.image_url;
+    if (typeof cover === 'string' && cover !== '' && !rows.some((r) => r.url === cover)) {
+      await keepCoverInGallery(supabase, { id: toRecipeId, user_id: ownerOfCopy, image_url: cover });
+    }
+  } catch (err) {
+    captureException(err);
+    console.error('Copying a recipe\'s gallery failed:', err instanceof Error ? err.message : err);
   }
 }

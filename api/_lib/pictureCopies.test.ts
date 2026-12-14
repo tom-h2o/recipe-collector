@@ -4,12 +4,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const captured = vi.hoisted(() => vi.fn());
 vi.mock('./sentry.js', () => ({ captureException: captured }));
 
-import { copyPictures } from './pictureCopies';
+const keepCover = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('./sketch.js', () => ({ keepCoverInGallery: keepCover }));
+
+import { copyGallery, copyPictures } from './pictureCopies';
 
 type Row = Record<string, unknown>;
 
 /** Tables in memory: filters, inserts (ids made when missing) and column lists. */
-function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: string; view?: Row | null; viewFails?: boolean } = {}) {
+function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: string; failSelectFrom?: string; view?: Row | null; viewFails?: boolean } = {}) {
   let n = 0;
   const rowsOf = (table: string) => (tables[table] ??= []);
   const from = (table: string) => {
@@ -29,6 +32,7 @@ function memoryDb(tables: Record<string, Row[]>, options: { failInsertInto?: str
         tables[table] = rowsOf(table).filter((row) => !hit.includes(row));
         return { data: null, error: null };
       }
+      if (options.failSelectFrom === table) return { data: null, error: { message: `read of ${table} refused` } };
       let out = rowsOf(table).filter((row) => filters.every((f) => f(row)));
       if (order) {
         const { column, ascending } = order;
@@ -189,5 +193,59 @@ describe('copyPictures', () => {
     await copyPictures(supabase, input);
     expect(tables.recipe_scenes.filter((s) => s.recipe_id === 'copy')).toHaveLength(2);
     expect(tables.recipe_picture_choices).toEqual([]);
+  });
+});
+
+describe('copyGallery', () => {
+  const galleryInput = { fromRecipeId: 'orig', toRecipeId: 'copy', ownerOfCopy: COPIER };
+  const gallery = () => ({
+    recipes: [{ id: 'copy', user_id: COPIER, image_url: URL_OF('a.jpg') }],
+    recipe_images: [
+      { id: 'i2', recipe_id: 'orig', user_id: OWNER, url: URL_OF('b.jpg'), storage_path: 'b.jpg', source: 'upload', sort_order: 1, created_at: '2026-12-02T10:00:00Z' },
+      { id: 'i1', recipe_id: 'orig', user_id: OWNER, url: URL_OF('a.jpg'), storage_path: 'a.jpg', source: 'upload', sort_order: 0, created_at: '2026-12-01T10:00:00Z' },
+      { id: 'i3', recipe_id: 'orig', user_id: OWNER, url: 'https://site.example/c.jpg', storage_path: null, source: 'website', sort_order: 1, created_at: '2026-12-03T10:00:00Z' },
+      { id: 'x', recipe_id: 'other', user_id: OWNER, url: URL_OF('z.jpg'), storage_path: 'z.jpg', source: 'upload', sort_order: 0, created_at: '2026-12-01T10:00:00Z' },
+    ],
+  } as Record<string, Row[]>);
+
+  beforeEach(() => {
+    captured.mockClear();
+    keepCover.mockClear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('writes one row per original row for the copy and its owner, same files, in order', async () => {
+    const { supabase, tables } = memoryDb(gallery());
+    await copyGallery(supabase, galleryInput);
+    const rows = tables.recipe_images.filter((r) => r.recipe_id === 'copy');
+    expect(rows.map((r) => r.url)).toEqual([URL_OF('a.jpg'), URL_OF('b.jpg'), 'https://site.example/c.jpg']);
+    expect(rows.every((r) => r.user_id === COPIER)).toBe(true);
+    expect(rows[1]).toMatchObject({ storage_path: 'b.jpg', source: 'upload', sort_order: 1 });
+    expect(rows[2]).toMatchObject({ storage_path: null, source: 'website' });
+    expect(keepCover).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the original has none', async () => {
+    const t = gallery();
+    t.recipe_images = [];
+    t.recipes = [{ id: 'copy', user_id: COPIER, image_url: '' }];
+    const { supabase, tables } = memoryDb(t);
+    await copyGallery(supabase, galleryInput);
+    expect(tables.recipe_images).toHaveLength(0);
+  });
+
+  it('adds the copy\'s cover as a row when no copied row names it', async () => {
+    const t = gallery();
+    t.recipes = [{ id: 'copy', user_id: COPIER, image_url: URL_OF('cover.jpg') }];
+    const { supabase } = memoryDb(t);
+    await copyGallery(supabase, galleryInput);
+    expect(keepCover).toHaveBeenCalledWith(supabase, { id: 'copy', user_id: COPIER, image_url: URL_OF('cover.jpg') });
+  });
+
+  it('resolves and logs when the read or the insert fails', async () => {
+    await expect(copyGallery(memoryDb(gallery(), { failSelectFrom: 'recipe_images' }).supabase, galleryInput)).resolves.toBeUndefined();
+    await expect(copyGallery(memoryDb(gallery(), { failInsertInto: 'recipe_images' }).supabase, galleryInput)).resolves.toBeUndefined();
+    expect(captured).toHaveBeenCalledTimes(2);
+    expect(console.error).toHaveBeenCalled();
   });
 });

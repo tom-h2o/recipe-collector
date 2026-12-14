@@ -1,4 +1,6 @@
 import { supabase } from '@/lib/supabase';
+import { addCoverToGallery } from '@/hooks/useRecipeImages';
+import { isOwnPhotoUrl } from '../../shared/photoUrl';
 
 /**
  * Copies a linked account's recipe into your own vault, recording where it came
@@ -54,5 +56,44 @@ export async function adoptRecipe(recipe: Record<string, unknown>, userId: strin
     );
   }
 
+  await copyGallery(originalId, copy.id as string, userId, recipe.image_url);
+
   return copy.id as string;
+}
+
+/**
+ * The original's gallery rows (the same files) for the copy, then its cover as
+ * a row when none names it. Under RLS, and best effort: the copy stands
+ * without them, so a failure is ignored.
+ */
+async function copyGallery(originalId: string, copyId: string, userId: string, cover: unknown): Promise<void> {
+  try {
+    const { data, error } = await supabase
+      .from('recipe_images')
+      .select('url, storage_path, source, sort_order')
+      .eq('recipe_id', originalId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Record<string, unknown>[];
+    if (rows.length > 0) {
+      const { error: insertError } = await supabase.from('recipe_images').insert(
+        rows.map((r) => ({
+          recipe_id: copyId,
+          user_id: userId,
+          url: r.url,
+          storage_path: r.storage_path,
+          source: r.source,
+          sort_order: r.sort_order,
+        })),
+      );
+      if (insertError) throw new Error(insertError.message);
+    }
+    if (typeof cover === 'string' && cover !== '' && !rows.some((r) => r.url === cover)) {
+      const source = isOwnPhotoUrl(cover, import.meta.env.VITE_SUPABASE_URL) ? 'upload' : 'website';
+      await addCoverToGallery(copyId, userId, cover, source);
+    }
+  } catch (err) {
+    console.error('Copying the gallery failed:', err);
+  }
 }

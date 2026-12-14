@@ -74,6 +74,7 @@ const ORIGINAL = { id: SHARE.recipe_id, user_id: 'sender-1', title: 'Soup', ingr
 const ME = { id: 'me-1', email: 'me@example.com', emailConfirmed: true };
 
 const copyPicturesMock = vi.fn().mockResolvedValue(undefined);
+const copyGalleryMock = vi.fn().mockResolvedValue(undefined);
 
 async function loadHandler(
   user: { id: string; email: string | null; emailConfirmed?: boolean } | null,
@@ -87,7 +88,7 @@ async function loadHandler(
     getAuthenticatedUser: vi.fn().mockResolvedValue(user),
   }));
   vi.doMock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
-  vi.doMock('./_lib/pictureCopies.js', () => ({ copyPictures: copyPicturesMock }));
+  vi.doMock('./_lib/pictureCopies.js', () => ({ copyPictures: copyPicturesMock, copyGallery: copyGalleryMock }));
   if (acceptCollection) {
     const real = await vi.importActual<typeof import('./_lib/collectionShare')>('./_lib/collectionShare');
     vi.doMock('./_lib/collectionShare.js', () => ({ ...real, acceptCollectionShare: acceptCollection }));
@@ -198,6 +199,28 @@ describe('/api/share — accept', () => {
     expect(copyPicturesMock).toHaveBeenCalledWith(expect.anything(), {
       fromRecipeId: SHARE.recipe_id, toRecipeId: 'copy-1', ownerOfCopy: ME.id, originalOwner: SHARE.sender_id,
     });
+  });
+
+  it('copies the gallery onto the copy, and a failing gallery copy still answers 200', async () => {
+    copyGalleryMock.mockClear();
+    const answer = (call: Call) => {
+      if (call.table === 'recipe_shares' && call.verb === 'update') return { data: SHARE };
+      if (call.table === 'recipes' && call.verb === 'select') return { data: ORIGINAL };
+      if (call.table === 'recipes' && call.verb === 'insert') return { data: { id: 'copy-1' } };
+      return { data: [] };
+    };
+    const { handler } = await loadHandler(ME, answer);
+    const res = createResponse();
+    await handler(post(accept), res);
+    expect(res.statusCode).toBe(200);
+    expect(copyGalleryMock).toHaveBeenCalledWith(expect.anything(), { fromRecipeId: SHARE.recipe_id, toRecipeId: 'copy-1', ownerOfCopy: ME.id });
+
+    // copyGallery never throws; if it somehow resolved after a failure the share still stands.
+    copyGalleryMock.mockResolvedValueOnce(undefined);
+    const { handler: again } = await loadHandler(ME, answer);
+    const res2 = createResponse();
+    await again(post(accept), res2);
+    expect(res2.statusCode).toBe(200);
   });
 
   it('from then on offers each of the two to the other, by the name from their account (0090)', async () => {

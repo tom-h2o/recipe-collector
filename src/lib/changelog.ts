@@ -32,6 +32,17 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-30',
+    date: '2026-12-14',
+    title: msg('Sent recipes keep their photos'),
+    items: [
+      msg('A recipe someone sends you, alone or in a collection, now arrives with all its photos, not only the cover.'),
+      msg('Saving a connected account\'s recipe to your own takes its photos too.'),
+      msg('A recipe\'s cover is now always among its photos, so you can switch back to it from a painting.'),
+      msg('Deleting a photo from your recipe no longer removes it from the copies you have sent.'),
+    ],
+  },
+  {
     id: '2027-01-29',
     date: '2026-12-14',
     title: msg('Paintings: clearer, and a cover of your own'),
