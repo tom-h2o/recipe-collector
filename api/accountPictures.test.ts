@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
   owns: vi.fn<() => Promise<boolean>>(),
   admin: vi.fn<() => Promise<boolean>>(),
   model: vi.fn<() => Promise<string | null>>(),
-  allowed: vi.fn<() => Promise<{ allowed: boolean; limit: number }>>(),
+  allowed: vi.fn<(bucket: string, limit?: number) => Promise<{ allowed: boolean; limit: number }>>(),
   paint: vi.fn<(supabase: unknown, input: Record<string, unknown>) => Promise<Row>>(),
   queue: vi.fn<(supabase: unknown, input: { styles: string[] }) => Promise<unknown>>(),
   collect: vi.fn<(supabase: unknown, input: Record<string, unknown>) => Promise<unknown>>(),
@@ -102,7 +102,9 @@ vi.mock('./_lib/recipeFiles.js', () => ({
   deleteRecipeAndFiles: vi.fn(),
   removeUnusedFiles: (s: unknown, paths: string[]) => h.removeFiles(s, paths),
 }));
-vi.mock('./_lib/rateLimit.js', () => ({ checkRateLimit: () => h.allowed() }));
+vi.mock('./_lib/rateLimit.js', () => ({
+  checkRateLimit: (_s: unknown, _u: string, opts?: { endpoint?: string; limit?: number }) => h.allowed(opts?.endpoint ?? 'ai', opts?.limit),
+}));
 vi.mock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
 
 import handler from './account';
@@ -124,6 +126,9 @@ const FOREIGN_SCENE = '22222222-2222-4222-8222-555555555555';
 const scene = (id = SCENE, direction = 'from above') => ({ id, recipe_id: RECIPE, scene: 'on a table', direction, kind: 'scene' });
 const picture = (style: string, id = `p-${style}`) => ({ id, scene_id: SCENE, style, storage_path: `sketches/${id}.png`, url: `https://x/${id}.png` });
 const ALL = ['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise'];
+/** Which counters were asked, in order: 'sketch' is the day's paintings, 'ai' the general allowance. */
+const buckets = () => h.allowed.mock.calls.map(([bucket]) => bucket);
+const refuse = (refused: string) => h.allowed.mockImplementation(async (bucket) => ({ allowed: bucket !== refused, limit: bucket === 'sketch' ? 20 : 100 }));
 const view = (extra: Row = {}) => ({ scene_id: SCENE, wanted_style: 'baroque', picture_id: PIC, shown: { baroque: PIC }, ...extra });
 
 beforeEach(() => {
@@ -153,10 +158,11 @@ beforeEach(() => {
 });
 
 describe('POST /api/account?action=new-scene', () => {
-  it('lets a connected reader paint, takes one unit, paints their style now and queues the rest', async () => {
+  it('lets a connected reader paint, takes one painting and one unit, paints their style now and queues the rest', async () => {
     const res = await call('new-scene', { recipeId: RECIPE });
     expect(res.statusCode).toBe(200);
-    expect(h.allowed).toHaveBeenCalledTimes(1);
+    expect(buckets()).toEqual(['sketch', 'ai']);
+    expect(h.allowed).toHaveBeenCalledWith('sketch', 20);
     expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'baroque', userId: 'me', chooseFor: 'me', model: 'image-model' }));
     expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ALL.filter((s) => s !== 'baroque') }));
     expect(res.body).toEqual({ view: view() });
@@ -205,9 +211,19 @@ describe('POST /api/account?action=new-scene', () => {
   });
 
   it('stops at an used-up allowance without calling the AI', async () => {
-    h.allowed.mockResolvedValueOnce({ allowed: false, limit: 100 });
+    refuse('ai');
     const res = await call('new-scene', { recipeId: RECIPE });
     expect(res.statusCode).toBe(429);
+    expect(h.writeScene).not.toHaveBeenCalled();
+    expect(h.paint).not.toHaveBeenCalled();
+  });
+
+  it('stops at the day\'s 20 paintings in words, before the allowance is touched or the AI called', async () => {
+    refuse('sketch');
+    const res = await call('new-scene', { recipeId: RECIPE });
+    expect(res.statusCode).toBe(429);
+    expect(res.body).toEqual({ error: 'You have had 20 pictures painted today, the most for one day. More tomorrow.' });
+    expect(buckets()).toEqual(['sketch']);
     expect(h.writeScene).not.toHaveBeenCalled();
     expect(h.paint).not.toHaveBeenCalled();
   });
@@ -246,10 +262,10 @@ describe('POST /api/account?action=repaint', () => {
     expect(h.allowed).not.toHaveBeenCalled();
   });
 
-  it('paints the style now for the caller with one unit, and they pick the new picture', async () => {
+  it('paints the style now for the caller with one painting and one unit, and they pick the new picture', async () => {
     const res = await call('repaint', { ...body, style: 'pop', variant: 'sculpture' });
     expect(res.statusCode).toBe(200);
-    expect(h.allowed).toHaveBeenCalledTimes(1);
+    expect(buckets()).toEqual(['sketch', 'ai']);
     expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'pop', variant: 'sculpture', userId: 'me', chooseFor: 'me', pick: true }));
   });
 
@@ -258,6 +274,14 @@ describe('POST /api/account?action=repaint', () => {
     h.canRead.mockResolvedValueOnce(false);
     expect((await call('repaint', body)).statusCode).toBe(403);
     expect(h.allowed).not.toHaveBeenCalled();
+  });
+
+  it('stops at the day\'s 20 paintings without painting', async () => {
+    refuse('sketch');
+    const res = await call('repaint', body);
+    expect(res.statusCode).toBe(429);
+    expect(buckets()).toEqual(['sketch']);
+    expect(h.paint).not.toHaveBeenCalled();
   });
 
   it('says 502 when the paint fails', async () => {
@@ -280,15 +304,25 @@ describe('POST /api/account?action=use-scene', () => {
     expect(h.db.recipe_picture_choices).toEqual([{ user_id: 'me', recipe_id: RECIPE, scene_id: SCENE }]);
   });
 
-  it('on an incomplete scene takes one unit, paints the missing wanted style now and queues the missing styles', async () => {
+  it('on an incomplete scene takes one painting and one unit, paints the missing wanted style now and queues the missing styles', async () => {
     h.db.scene_pictures = [picture('cezanne')];
     const res = await call('use-scene', body);
     expect(res.statusCode).toBe(200);
-    expect(h.allowed).toHaveBeenCalledTimes(1);
+    expect(buckets()).toEqual(['sketch', 'ai']);
     expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'baroque', userId: 'me' }));
     // paintNow is mocked, so baroque has no row yet: it is excluded by name
     expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ALL.filter((s) => s !== 'baroque' && s !== 'cezanne') }));
     expect(h.db.recipe_picture_choices).toHaveLength(1);
+  });
+
+  it('a scene that has the wanted style and only queues the others takes a unit but none of the day\'s paintings', async () => {
+    h.db.scene_pictures = [picture('baroque')];
+    refuse('sketch');
+    const res = await call('use-scene', body);
+    expect(res.statusCode).toBe(200);
+    expect(buckets()).toEqual(['ai']);
+    expect(h.paint).not.toHaveBeenCalled();
+    expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ALL.filter((s) => s !== 'baroque') }));
   });
 
   it('does not send a style again that a waiting job already has', async () => {

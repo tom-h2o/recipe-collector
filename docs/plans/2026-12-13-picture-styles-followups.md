@@ -35,7 +35,7 @@ What was decided while building `docs/plans/2026-12-13-picture-styles.md` (spec 
 
 ## Known gaps, for the owner
 
-- **No per-person spending ceiling.** Every painting takes one unit of the 100-a-day allowance, and one unit buys about 14 cents of image output, so one person can spend about 14 $ a day. Whether to cap paintings separately is the owner's call.
+- ~~No per-person spending ceiling.~~ Decided on 2026-12-14: at most 20 paintings a day per person (`PICTURE_DAILY_LIMIT`), Batch pictures not counted.
 - **The backfill also paints scenes nobody sees** (every style of every scene). Revisit before an eighth style is added: it multiplies the backfill.
 - **Suggest shows the owner's painting**, not the viewer's (it reads with the service key).
 - **`picture_view` runs twice per row** (`painting` and `painting_over_photo` each call it). Measure before a large list selects both.
