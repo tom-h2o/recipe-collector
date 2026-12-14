@@ -12,9 +12,10 @@ import type { PictureStyleId } from '../../shared/sketchPrompt';
  * can do about it: the view (`my_picture_view`), every scene with its
  * pictures, and the styles still being painted.
  *
- * Choosing (a style for this recipe, a picture of a style, painting or photo)
- * is a write to the person's own choice rows and never an AI call. Painting
- * (New scene, Repaint) and choosing a scene or deleting go through
+ * Choosing (a picture as the cover, which also sets the style for this
+ * recipe when it is not the person's own; painting or photo; back to one's
+ * own style) is a write to the person's own choice rows and never an AI call.
+ * Painting (New scene, Repaint) and choosing a scene or deleting go through
  * /api/account. While one of them runs every other is a no-op, so a second
  * tap cannot paint twice. That is kept per recipe outside the component
  * (`underWay`): the recipe closed and opened again while it paints, or drawn
@@ -40,10 +41,8 @@ export interface PictureViewState {
   newScene(options?: { onFailure?: (message: string | null) => void }): Promise<boolean>;
   repaint(sceneId: string, style: PictureStyleId, variant?: string): Promise<boolean>;
   useScene(sceneId: string): Promise<boolean>;
-  useStyleHere(style: string): Promise<boolean>;
+  /** Clears the style chosen for this recipe; the scene and the cover choice stay. */
   backToMyStyle(): Promise<boolean>;
-  showPicture(sceneId: string, style: string, pictureId: string): Promise<boolean>;
-  setPaintingOverPhoto(value: boolean | null): Promise<boolean>;
   /** Writes the person's painting-or-photo choice and cover photo (what `coverChoice` decided); never the recipe's own cover. */
   chooseCover(patch: CoverPatch): Promise<boolean>;
   /** Uses a picture as the cover: the recipe's scene and style, the picture of that style, and the cover choice. */
@@ -280,23 +279,13 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   const useScene = useCallback((sceneId: string) =>
     act('use-scene', () => post('use-scene', { recipeId, sceneId })), [act, recipeId]);
 
-  // A written or cleared style changes which recipes show another one.
-  const chooseStyle = useCallback(async (style: string | null) => {
-    await choose('recipe_picture_choices', { recipe_id: recipeId, style }, 'user_id,recipe_id');
-    await useRecipeStore.getState().reloadStyleChoices();
-  }, [choose, recipeId]);
-
-  const useStyleHere = useCallback((style: string) => act(null, () => chooseStyle(style)), [act, chooseStyle]);
-
   // Clears the style only: the scene and the painting-or-photo choice stay.
+  // A cleared style changes which recipes show another one.
   const backToMyStyle = useCallback(() =>
-    act(null, () => chooseStyle(null)), [act, chooseStyle]);
-
-  const showPicture = useCallback((sceneId: string, style: string, pictureId: string) =>
-    act(null, () => choose('scene_picture_choices', { scene_id: sceneId, style, picture_id: pictureId }, 'user_id,scene_id,style')), [act, choose]);
-
-  const setPaintingOverPhoto = useCallback((value: boolean | null) =>
-    act(null, () => choose('recipe_picture_choices', { recipe_id: recipeId, painting_over_photo: value }, 'user_id,recipe_id')), [act, choose, recipeId]);
+    act(null, async () => {
+      await choose('recipe_picture_choices', { recipe_id: recipeId, style: null }, 'user_id,recipe_id');
+      await useRecipeStore.getState().reloadStyleChoices();
+    }), [act, choose, recipeId]);
 
   const chooseCover = useCallback((patch: CoverPatch) =>
     act(null, () => choose('recipe_picture_choices', {
@@ -327,6 +316,6 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
     waiting: mine?.waiting ?? NOTHING,
     busy,
     error: failure?.recipeId === recipeId ? failure.message : null,
-    newScene, repaint, useScene, useStyleHere, backToMyStyle, showPicture, setPaintingOverPhoto, chooseCover, useAsCover, deletePicture, refresh,
+    newScene, repaint, useScene, backToMyStyle, chooseCover, useAsCover, deletePicture, refresh,
   };
 }

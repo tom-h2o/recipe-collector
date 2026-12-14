@@ -1305,8 +1305,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           pictures={pictures}
           drawingOn={drawingOn}
           canDelete={!isLinked}
-          hasPhoto={!!recipe.image_url}
           showsPainting={shownPicture?.kind === 'sketch'}
+          cover={{ isOwner: !isLinked, ownerCover: recipe.image_url ?? null, ownerShows: ownerShowsOf(recipe, view) }}
           viewerId={userId ?? null}
           names={names}
         />

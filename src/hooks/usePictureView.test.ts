@@ -103,7 +103,7 @@ describe('usePictureView', () => {
     await waitFor(() => expect(result.current.busy).toBe('new-scene'));
     await expect(second).resolves.toBe(false);
     // Choosing waits too.
-    await act(async () => { await expect(result.current.useStyleHere('baroque')).resolves.toBe(false); });
+    await act(async () => { await expect(result.current.backToMyStyle()).resolves.toBe(false); });
     finish(answer({ view: { ...VIEW, url: 'https://pictures.test/new.png' } }));
     await act(async () => { await expect(first).resolves.toBe(true); });
     expect(actions()).toEqual(['new-scene']);
@@ -169,18 +169,16 @@ describe('usePictureView', () => {
 
   it('writes a choice to the person\'s own row and asks it back, with no AI call', async () => {
     const { result } = await loaded();
-    await act(async () => { await expect(result.current.useStyleHere('baroque')).resolves.toBe(true); });
-    await act(async () => { await result.current.showPicture('scene-1', 'pop', 'p-2'); });
-    await act(async () => { await result.current.backToMyStyle(); });
+    await act(async () => { await expect(result.current.chooseCover({ painting_over_photo: true, photo_url: null })).resolves.toBe(true); });
+    await act(async () => { await expect(result.current.backToMyStyle()).resolves.toBe(true); });
     expect(upserts).toEqual([
-      { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', style: 'baroque' }, onConflict: 'user_id,recipe_id' },
-      { table: 'scene_picture_choices', row: { user_id: 'u1', scene_id: 'scene-1', style: 'pop', picture_id: 'p-2' }, onConflict: 'user_id,scene_id,style' },
+      { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', painting_over_photo: true, photo_url: null }, onConflict: 'user_id,recipe_id' },
       { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', style: null }, onConflict: 'user_id,recipe_id' },
     ]);
     expect(apiFetch).not.toHaveBeenCalled();
     expect(mergeRecipe).toHaveBeenCalledWith('recipe-a', { painting: VIEW.url, painting_over_photo: null, cover_photo: null });
-    // Only the two writes of a recipe's style, not the choice of a picture.
-    expect(reloadStyleChoices).toHaveBeenCalledTimes(2);
+    // Only the write of a recipe's style, not the cover choice.
+    expect(reloadStyleChoices).toHaveBeenCalledTimes(1);
   });
 
   it('useAsCover writes the recipe style only when it differs from the person\'s own, and the picture choice', async () => {
@@ -235,7 +233,7 @@ describe('usePictureView', () => {
   it('says so when the row does not come back (refused by RLS)', async () => {
     upsertAnswer.mockReturnValue({ data: [], error: null });
     const { result } = await loaded();
-    await act(async () => { await expect(result.current.useStyleHere('baroque')).resolves.toBe(false); });
+    await act(async () => { await expect(result.current.backToMyStyle()).resolves.toBe(false); });
     expect(result.current.error).toBe('Could not save your choice.');
   });
 

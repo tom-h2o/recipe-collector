@@ -1,6 +1,6 @@
 import { getLanguage, msg, t } from '@/i18n';
 import { PICTURE_STYLES, type PictureStyleId } from '../../shared/sketchPrompt';
-import type { LinkedPerson, PictureView, Recipe, SceneWithPictures } from '@/types';
+import type { LinkedPerson, PictureView, Recipe, ScenePicture, SceneWithPictures } from '@/types';
 
 /**
  * How the app names the styles of pictures and what is shown with them
@@ -114,6 +114,47 @@ export function sceneTitle(scene: Pick<SceneWithPictures, 'title_en' | 'title_de
 export function stylesOfScene(scene: SceneWithPictures): string[] {
   const have = new Set(scene.pictures.map((p) => p.style));
   return [...OFFERED_STYLES.filter((s) => have.has(s)), ...[...have].filter((s) => !(OFFERED_STYLES as readonly string[]).includes(s))];
+}
+
+/** A style's tile in the overview: painted, ordered in Batch mode and on its way, or neither. */
+export type StyleTileState = 'painted' | 'waiting' | 'missing';
+
+/**
+ * The overview's row of styles: the seven offered ones in order (an earlier
+ * marker drawing is not among them). Of each, the picture the person sees
+ * (`chosen`, their view's `shown`), else the oldest; with none, whether a
+ * batch job for it is waiting (`waiting`: the scene's waiting styles).
+ */
+export function styleTiles(
+  scene: SceneWithPictures,
+  chosen: Record<string, string> | null | undefined,
+  waiting: string[],
+): { style: PictureStyleId; picture: ScenePicture | null; state: StyleTileState }[] {
+  return OFFERED_STYLES.map((style) => {
+    const own = scene.pictures.filter((p) => p.style === style);
+    const picture = own.find((p) => p.id === chosen?.[style]) ?? own[0] ?? null;
+    const state: StyleTileState = picture ? 'painted' : waiting.includes(style) ? 'waiting' : 'missing';
+    return { style, picture, state };
+  });
+}
+
+/**
+ * The row under the styles for one style of a scene. Pop Art and Modern:
+ * every variant, with its picture or null where it is not painted (then any
+ * picture of the style without a known variant). Creative: every idea painted
+ * so far. Any other style: its pictures when there is more than one (painted
+ * again before a style was painted once per scene), else none.
+ */
+export function variantTiles(scene: SceneWithPictures, style: PictureStyleId): { variant: string | null; picture: ScenePicture | null }[] {
+  const own = scene.pictures.filter((p) => p.style === style);
+  const variants = variantsOf(style);
+  if (variants.length) {
+    const known = variants.map((variant) => ({ variant, picture: own.find((p) => p.variant === variant) ?? null }));
+    const rest = own.filter((p) => !p.variant || !variants.includes(p.variant)).map((p) => ({ variant: p.variant, picture: p }));
+    return [...known, ...rest];
+  }
+  if (style === 'surprise' || own.length > 1) return own.map((p) => ({ variant: p.variant, picture: p }));
+  return [];
 }
 
 /**

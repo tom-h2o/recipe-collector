@@ -4,7 +4,7 @@ import { PICTURE_STYLES } from '../../shared/sketchPrompt';
 import type { LinkedPerson, SceneWithPictures } from '@/types';
 import {
   LABELS_FOR_TESTS, OFFERED_STYLES, collageOf, creatorName, peopleNames, recipeAsSeen, sceneTitle,
-  styleAndVariant, styleEntry, styleLabel, stylesOfScene, variantLabel, variantsOf,
+  styleAndVariant, styleEntry, styleLabel, styleTiles, stylesOfScene, variantLabel, variantTiles, variantsOf,
 } from './pictureStyles';
 
 afterEach(() => setLanguagePreference('system'));
@@ -63,6 +63,51 @@ describe('scenes', () => {
     const s = scene([['a', 'baroque'], ['b', 'cezanne'], ['c', 'pop'], ['d', 'pop'], ['e', 'cubism'], ['f', 'modern']]);
     expect(collageOf(s)).toEqual(['u/a', 'u/b', 'u/e', 'u/c']);
     expect(collageOf(s, { pop: 'd' }, 'pop')).toEqual(['u/d', 'u/a', 'u/b', 'u/e']);
+  });
+});
+
+/** A scene of pictures given as [id, style, variant?], oldest first. */
+const painted = (pictures: [string, string, string?][]): SceneWithPictures => ({
+  ...scene([]),
+  pictures: pictures.map(([id, style, variant], i) => ({
+    id, scene_id: 's', style, variant: variant ?? null, url: `u/${id}`, created_at: `2026-12-13T10:0${i}:00Z`, created_by: null,
+  })),
+});
+
+describe('the overview\'s tiles', () => {
+  it('styleTiles marks waiting and missing styles and uses the chosen picture', () => {
+    const s = painted([['b1', 'baroque'], ['c1', 'cezanne'], ['pop1', 'pop', 'frosting'], ['pop2', 'pop', 'screen-print'], ['m1', 'marker'], ['cu1', 'cubism']]);
+    const tiles = styleTiles(s, { pop: 'pop2' }, ['impressionism', 'cubism']);
+    // The seven offered styles in order; a marker drawing is no tile.
+    expect(tiles.map((tile) => tile.style)).toEqual(['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise']);
+    expect(tiles.map((tile) => [tile.style, tile.picture?.id ?? null, tile.state])).toEqual([
+      ['baroque', 'b1', 'painted'],
+      ['impressionism', null, 'waiting'],
+      ['cezanne', 'c1', 'painted'],
+      // Painted wins over a job still waiting (painted at once meanwhile).
+      ['cubism', 'cu1', 'painted'],
+      ['pop', 'pop2', 'painted'],
+      ['modern', null, 'missing'],
+      ['surprise', null, 'missing'],
+    ]);
+    // With no choice, the oldest; a chosen id that is not in the scene is ignored.
+    expect(styleTiles(s, {}, []).find((tile) => tile.style === 'pop')?.picture?.id).toBe('pop1');
+    expect(styleTiles(s, { pop: 'gone' }, []).find((tile) => tile.style === 'pop')?.picture?.id).toBe('pop1');
+  });
+
+  it('variantTiles lists every Pop Art variant with null for the missing; Creative lists its pictures; Baroque with one picture lists none', () => {
+    const s = painted([['f', 'pop', 'frosting'], ['sc', 'pop', 'sculpture'], ['i1', 'surprise'], ['i2', 'surprise'], ['b1', 'baroque']]);
+    expect(variantTiles(s, 'pop').map((tile) => [tile.variant, tile.picture?.id ?? null])).toEqual([
+      ['frosting', 'f'], ['screen-print', null], ['sculpture', 'sc'],
+    ]);
+    expect(variantTiles(s, 'modern').map((tile) => [tile.variant, tile.picture])).toEqual([['abstract', null], ['illustration', null]]);
+    expect(variantTiles(s, 'surprise').map((tile) => [tile.variant, tile.picture?.id])).toEqual([[null, 'i1'], [null, 'i2']]);
+    expect(variantTiles(s, 'baroque')).toEqual([]);
+    // Two pictures of a style without variants (painted again before 2026-12-14): both.
+    const twice = painted([['b1', 'baroque'], ['b2', 'baroque']]);
+    expect(variantTiles(twice, 'baroque').map((tile) => tile.picture?.id)).toEqual(['b1', 'b2']);
+    // Creative with no idea yet: nothing to list.
+    expect(variantTiles(twice, 'surprise')).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
 
 /**
  * Pictures of dishes for the mock backend (migration 0093): the scene tables,
@@ -12,6 +13,10 @@ import type { Page, Route } from '@playwright/test';
  * else its oldest picture; the viewer's chosen picture of a style, else the
  * oldest. Only what the specs need: owners' choices, read by everyone else in
  * the real function, are left out.
+ *
+ * Repaint refuses what the server refuses (api/_lib/pictureActions.ts): any
+ * painting on an earlier scene (422), and a style, or a variant of it, the
+ * scene already has (409), except Creative, which always paints a new idea.
  */
 
 export interface MockScene {
@@ -274,8 +279,17 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       state.pictures.push({ id: `p-new-${made}`, scene_id: id, style: fixture.ownStyle ?? 'cezanne', url: `https://pictures.test/p-new-${made}.svg`, created_at: now(), created_by: viewer });
       chooseScene(recipeId, id);
     } else if (action === 'repaint') {
+      const sceneId = String(body.sceneId);
+      const style = String(body.style);
+      const variant = (body.variant as string | undefined) ?? variantFor(style as PictureStyleId, sceneId);
+      if (state.scenes.find((s) => s.id === sceneId)?.kind === 'legacy') {
+        return json(route, { error: 'An earlier picture cannot be painted in other styles. Make a new scene.' }, 422);
+      }
+      if (style !== 'surprise' && state.pictures.some((p) => p.scene_id === sceneId && p.style === style && (p.variant ?? null) === variant)) {
+        return json(route, { error: 'This style is painted once per scene. A new scene paints it again.' }, 409);
+      }
       made += 1;
-      const picture = { id: `p-repaint-${made}`, scene_id: String(body.sceneId), style: String(body.style), variant: (body.variant as string) ?? null, url: `https://pictures.test/p-repaint-${made}.svg`, created_at: now(), created_by: viewer };
+      const picture = { id: `p-repaint-${made}`, scene_id: sceneId, style, variant, url: `https://pictures.test/p-repaint-${made}.svg`, created_at: now(), created_by: viewer };
       state.pictures.push(picture);
       const row = state.sceneChoices.find((c) => c.scene_id === picture.scene_id && c.style === picture.style);
       if (row) row.picture_id = picture.id;
