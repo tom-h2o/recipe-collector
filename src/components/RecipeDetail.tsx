@@ -207,12 +207,16 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       ownerCover: recipe.image_url ?? null,
       ownerShows: ownerShowsOf(recipe, pictures.view),
     });
+    // The choice first: it is refused while a New scene or a Repaint is under
+    // way, and then the recipe's cover must not move either.
+    if (!(await pictures.chooseCover(patch))) {
+      toast.error(t('Could not save your choice.'));
+      return;
+    }
     // The owner's choice is the recipe's cover, shown whatever it is (migration 0085);
     // a reader's is a row of their own, and never touches the recipe.
-    if (!isLinked) onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true });
-    const done = await pictures.chooseCover(patch);
-    if (done) toast.success(t('Recipe image updated'));
-    else toast.error(t('Could not save your choice.'));
+    if (!isLinked && !(await onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true }))) return;
+    toast.success(t('Recipe image updated'));
   }
   const [showLangPicker, setShowLangPicker] = useState(false);
   const cachedTranslation = recipe && preferredLanguage
@@ -1181,6 +1185,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 <RecipeGallery
                   images={images}
                   coverUrl={shownPicture?.kind === 'photo' ? shownPicture.url : null}
+                  recipeCover={recipe.image_url ?? null}
                   busy={galleryBusy}
                   drawing={painting}
                   readOnly={isLinked}

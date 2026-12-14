@@ -12,7 +12,10 @@ interface Props {
   images: RecipeImage[];
   /** The photo shown, or null when the viewer is closed. */
   index: number | null;
+  /** The photo the recipe shows at the top, if it shows a photo. */
   coverUrl: string | null;
+  /** `recipes.image_url`: deleting the photo it names warns, whatever the recipe shows. */
+  recipeCover?: string | null;
   busy?: boolean;
   /** A connected account's recipe: look, never change. */
   readOnly?: boolean;
@@ -35,7 +38,7 @@ interface Props {
  * the recipe, and as a portal it is not positioned by the recipe sheet's own
  * `translate`, which a fixed element inside the sheet would be.
  */
-export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexChange, onClose, onDelete, onSetCover }: Props) {
+export function PhotoViewer({ images, index, coverUrl, recipeCover, busy, readOnly, onIndexChange, onClose, onDelete, onSetCover }: Props) {
   const t = useT();
   const open = index !== null && images.length > 0;
   const current = open ? Math.min(index, images.length - 1) : 0;
@@ -107,6 +110,10 @@ export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexCh
   }
 
   const isCover = !!shown && !!coverUrl && shown.url === coverUrl;
+  // The recipe's own image (the owner's `image_url`), shown at the top or not:
+  // deleting it leaves the recipe, and whoever follows the owner, pointing at
+  // a photo that is gone.
+  const isRecipeImage = isCover || (!!shown && !!recipeCover && shown.url === recipeCover);
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
@@ -201,7 +208,7 @@ export function PhotoViewer({ images, index, coverUrl, busy, readOnly, onIndexCh
                       {shown.storage_path
                         ? t('The file is removed permanently and cannot be recovered.')
                         : t('This removes the link from the gallery. The original stays on the website it came from.')}
-                      {isCover && ` ${t('It is currently the recipe image, so pick another one afterwards.')}`}
+                      {isRecipeImage && ` ${t('It is currently the recipe image, so pick another one afterwards.')}`}
                     </p>
                   </div>
                   <div className="flex gap-2">
