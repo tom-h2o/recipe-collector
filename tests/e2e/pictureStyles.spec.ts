@@ -80,6 +80,17 @@ const sceneRow = (page: Page, title: RegExp) => scenesBlock(page).getByRole('but
 const deletes = (pictures: { requests: { action: string; body: Record<string, unknown> }[] }) =>
   pictures.requests.filter((r) => r.action === 'delete-pictures');
 
+/**
+ * Stops the page's clock, installed before the page loaded: from here on only
+ * `runFor` moves it, so the 5 s a delete waits for its Undo pass exactly when
+ * the test says, however slow the machine (with the clock running, real time
+ * spent on the steps between ate into the 5 s). A second ahead of the page's
+ * time, since the clock runs on until this call arrives and cannot go back.
+ */
+async function stopClock(page: Page) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+}
+
 async function openOverview(page: Page) {
   await collage(page).click();
   await expect(overview(page)).toBeVisible();
@@ -505,6 +516,7 @@ test('deleting a scene asks nothing, offers Undo for 5 s, and Undo keeps it', as
   const { pictures } = await openPizza(page, { people: [] });
   const sheet = await openOverview(page);
   const block = scenesBlock(page);
+  await stopClock(page);
   await block.getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
 
   // No question: the row says so in its place, with Undo.
@@ -516,23 +528,26 @@ test('deleting a scene asks nothing, offers Undo for 5 s, and Undo keeps it', as
   await expect(sheet.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
   await expect(sheet.getByText(/for everyone\?/)).toHaveCount(0);
 
-  await page.clock.fastForward(3000);
+  await page.clock.runFor(3000);
   await page.waitForTimeout(200);
   expect(deletes(pictures)).toEqual([]);
   await undoRow.getByRole('button', { name: 'Undo' }).click();
   await expect(sceneRow(page, /On a picnic blanket in the sun/)).toBeVisible();
   await expect(block.getByRole('status')).toHaveCount(0);
-  await page.clock.fastForward(10_000);
+  await page.clock.runFor(10_000);
   await page.waitForTimeout(300);
   expect(deletes(pictures)).toEqual([]);
 
-  // Deleted again and left alone: after 5 s it goes, once.
+  // Deleted again and left alone: after 5 s it goes, once, and not before.
   await block.getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
-  await page.clock.fastForward(5000);
+  await page.clock.runFor(4900);
+  await page.waitForTimeout(200);
+  expect(deletes(pictures)).toEqual([]);
+  await page.clock.runFor(100);
   await expect.poll(() => deletes(pictures)).toEqual([{ action: 'delete-pictures', body: { recipeId: 'recipe-a', sceneId: 'scene-0' } }]);
   await expect(block.getByRole('status')).toHaveCount(0);
   await expect(block.getByText('On a picnic blanket in the sun')).toHaveCount(0);
-  await page.clock.fastForward(10_000);
+  await page.clock.runFor(10_000);
   await page.waitForTimeout(300);
   expect(deletes(pictures)).toHaveLength(1);
 });
@@ -541,18 +556,22 @@ test('closing the overview within 5 s deletes at once, once', async ({ page }) =
   await page.clock.install();
   const { pictures } = await openPizza(page, { people: [] });
   await openOverview(page);
+  await stopClock(page);
   await scenesBlock(page).getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
   await expect(scenesBlock(page).getByRole('status')).toContainText('Scene deleted');
 
   await page.keyboard.press('Escape');
+  // A second for the sheet to close, far short of the 5 s.
+  await page.clock.runFor(1000);
   await expect(overview(page)).toHaveCount(0);
-  // At once: well before the 5 s, which run on meanwhile.
+  // At once: the 5 s have not passed.
   await expect.poll(() => deletes(pictures), { timeout: 2000 }).toEqual([{ action: 'delete-pictures', body: { recipeId: 'recipe-a', sceneId: 'scene-0' } }]);
-  await page.clock.fastForward(10_000);
+  await page.clock.runFor(10_000);
   await page.waitForTimeout(300);
   expect(deletes(pictures)).toHaveLength(1);
 
   // Opened again, it is gone.
+  await page.clock.resume();
   await openOverview(page);
   await expect(currentScene(page)).toHaveText('Fresh from the oven on the windowsill');
   await expect(scenesBlock(page).getByText('On a picnic blanket in the sun')).toHaveCount(0);
@@ -578,6 +597,7 @@ test('a delete waiting behind one still being sent stays hidden, also after clos
   const block = scenesBlock(page);
   const deleteRow = (title: string) => block.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Delete scene' });
 
+  await stopClock(page);
   pictures.hold();
   // The picnic is sent (and held); the marble counter waits behind it; the terrace waits for its Undo.
   await deleteRow('On a picnic blanket in the sun').click();
@@ -592,7 +612,10 @@ test('a delete waiting behind one still being sent stays hidden, also after clos
 
   // Closing sends the terrace too; opened again, all three stay hidden while the first is held.
   await page.keyboard.press('Escape');
+  // A second for the sheet to close, far short of the terrace's 5 s.
+  await page.clock.runFor(1000);
   await expect(overview(page)).toHaveCount(0);
+  await page.clock.resume();
   await openOverview(page);
   await expect(currentScene(page)).toHaveText('Fresh from the oven on the windowsill');
   await expect(block.getByRole('listitem')).toHaveCount(0);
@@ -607,12 +630,13 @@ test('with a connected person the line names them', async ({ page }) => {
   await page.clock.install();
   const { pictures } = await openPizza(page, { people: [CHARLOTTE, { id: 'max-id', name: 'Max', email: 'max@example.com' }] });
   await openOverview(page);
+  await stopClock(page);
   await scenesBlock(page).getByRole('listitem').filter({ hasText: 'On a picnic blanket in the sun' }).getByRole('button', { name: 'Delete scene' }).click();
   const undoRow = scenesBlock(page).getByRole('status');
   await expect(undoRow).toContainText('Scene deleted, also for Charlotte, Max');
   await undoRow.getByRole('button', { name: 'Undo' }).click();
   await expect(sceneRow(page, /On a picnic blanket in the sun/)).toBeVisible();
-  await page.clock.fastForward(10_000);
+  await page.clock.runFor(10_000);
   await page.waitForTimeout(300);
   expect(deletes(pictures)).toEqual([]);
 });
@@ -626,6 +650,7 @@ test('Delete this picture is offered for a variant not shown, and undone like a 
   // Not for the picture of the style this person sees (Frosting, the oldest).
   await expect(thisPicture(page).getByRole('button', { name: 'Delete this picture' })).toHaveCount(0);
   await variants.getByRole('button', { name: 'Screen print', exact: true }).click();
+  await stopClock(page);
   await thisPicture(page).getByRole('button', { name: 'Delete this picture' }).click();
 
   // No question; hidden at once, the large picture back to the one seen.
@@ -639,14 +664,14 @@ test('Delete this picture is offered for a variant not shown, and undone like a 
   await undoRow.getByRole('button', { name: 'Undo' }).click();
   await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toBeVisible();
   await expect(sheet.getByRole('status').filter({ hasText: 'Picture deleted' })).toHaveCount(0);
-  await page.clock.fastForward(10_000);
+  await page.clock.runFor(10_000);
   await page.waitForTimeout(300);
   expect(deletes(pictures)).toEqual([]);
 
   // Deleted for real after 5 s, once.
   await variants.getByRole('button', { name: 'Screen print', exact: true }).click();
   await thisPicture(page).getByRole('button', { name: 'Delete this picture' }).click();
-  await page.clock.fastForward(5000);
+  await page.clock.runFor(5000);
   await expect.poll(() => deletes(pictures)).toEqual([
     { action: 'delete-pictures', body: { recipeId: 'recipe-a', sceneId: 'scene-1', pictureId: 'p-pop-2' } },
   ]);
@@ -777,9 +802,10 @@ test("the owner's Delete on a picture someone else shows is refused after the 5 
   await tile(page, 'Pop Art').click();
   const variants = sheet.getByRole('group', { name: 'Pop Art', exact: true });
   await variants.getByRole('button', { name: 'Screen print', exact: true }).click();
+  await stopClock(page);
   await thisPicture(page).getByRole('button', { name: 'Delete this picture' }).click();
   await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toHaveCount(0);
-  await page.clock.fastForward(5000);
+  await page.clock.runFor(5000);
 
   await expect(sheet.getByRole('alert')).toHaveText('Someone else shows this.');
   await expect(variants.getByRole('button', { name: 'Screen print', exact: true })).toBeVisible();
