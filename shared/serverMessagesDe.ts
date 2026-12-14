@@ -25,6 +25,8 @@ const server: Record<string, string> = {
     'Das KI-Kontingent für heute ist aufgebraucht ({limit} Aufrufe pro Tag). Um Mitternacht (UTC) geht es weiter.',
   'Daily image lookup limit reached ({limit}/day). Resets at midnight UTC.':
     'Das Tageslimit für die Bildsuche ist erreicht ({limit} pro Tag). Um Mitternacht (UTC) geht es weiter.',
+  'You have had {limit} pictures painted today, the most for one day. More tomorrow.':
+    'Du hast heute schon {limit} Bilder malen lassen, mehr geht an einem Tag nicht. Morgen wieder.',
   'Your daily AI allowance could not be checked just now. Please try again in a minute.':
     'Dein KI-Kontingent für heute konnte gerade nicht geprüft werden. Bitte versuche es in einer Minute noch einmal.',
 

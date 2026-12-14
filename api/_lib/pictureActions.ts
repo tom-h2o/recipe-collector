@@ -10,6 +10,7 @@ import { sceneNeeds, type JobState } from './styleNeeds.js';
 import { removeUnusedFiles } from './recipeFiles.js';
 import { captureException } from './sentry.js';
 import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt.js';
+import { PICTURE_BUCKET, PICTURE_DAILY_LIMIT } from '../../shared/usage.js';
 
 /**
  * What a person's taps do to a recipe's pictures (migration 0093): a new scene,
@@ -18,7 +19,8 @@ import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../..
  * paints, the checks come in one order and a unit of the allowance is taken
  * only when a picture will really be painted or queued: Zod (400, in the
  * route) → may read (403) → pictures on (409) → something to do (404/422) →
- * the allowance (429) → the AI. Every answer carries `view`, the caller's
+ * the day's paintings, when one is painted now (429) → the allowance (429) →
+ * the AI. Every answer carries `view`, the caller's
  * picture_view, read with the service key (my_picture_view reads auth.uid(),
  * which is null here).
  */
@@ -68,7 +70,18 @@ async function mustHaveLook(supabase: SupabaseClient, recipeId: string) {
   return { ...row, dish_look: row.dish_look };
 }
 
-async function mustTakeUnit(supabase: SupabaseClient, userId: string) {
+/**
+ * One unit of the allowance, and first one of the day's paintings when a
+ * picture is painted now. Paintings first: a person at their twenty keeps
+ * their allowance for everything else instead of losing a unit per refused tap.
+ */
+async function mustTakeUnit(supabase: SupabaseClient, userId: string, { paints }: { paints: boolean }) {
+  if (paints) {
+    const pictures = await checkRateLimit(supabase, userId, { endpoint: PICTURE_BUCKET, limit: PICTURE_DAILY_LIMIT });
+    if (!pictures.allowed) {
+      throw new PictureActionError(429, `You have had ${pictures.limit} pictures painted today, the most for one day. More tomorrow.`);
+    }
+  }
   const rl = await checkRateLimit(supabase, userId);
   if (!rl.allowed) throw new PictureActionError(429, new DailyLimitError(rl.limit).message);
 }
@@ -124,7 +137,7 @@ export async function newScene(
   const model = await mustHaveModel(supabase);
   const recipe = await mustHaveLook(supabase, recipeId);
   const before = await viewOf(supabase, recipeId, userId);
-  await mustTakeUnit(supabase, userId);
+  await mustTakeUnit(supabase, userId, { paints: true });
 
   let avoid: string | null = null;
   if (before?.scene_id) {
@@ -165,7 +178,7 @@ export async function repaint(
   const scene = await sceneOf(supabase, recipeId, input.sceneId);
   const model = await mustHaveModel(supabase);
   await mustHaveLook(supabase, recipeId);
-  await mustTakeUnit(supabase, userId);
+  await mustTakeUnit(supabase, userId, { paints: true });
   try {
     await paintNow(supabase, {
       scene, style: input.style, variant: input.variant ?? null, model, userId, client: options.client, chooseFor: userId, pick: true,
@@ -197,7 +210,7 @@ export async function chooseScene(
   if (wantedMissing || missing.length > 0) {
     const model = await mustHaveModel(supabase);
     await mustHaveLook(supabase, recipeId);
-    await mustTakeUnit(supabase, userId);
+    await mustTakeUnit(supabase, userId, { paints: wantedMissing });
     if (wantedMissing) {
       // Now, even if a batch job for it is waiting; a failure leaves the choice as it was.
       try {
