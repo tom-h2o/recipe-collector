@@ -14,7 +14,7 @@ import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
 import { addSearchWordsAndQuestions, addYieldUnit } from './_lib/enrich.js';
-import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
+import { deletePhotoAndFile, deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
@@ -79,6 +79,7 @@ const sketchStyleSchema = z.object({
 }).strict();
 
 /** One recipe, for drawing it and for deleting it. */
+const imageIdSchema = z.object({ imageId: z.string().uuid() }).strict();
 const recipeIdSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
 /** The pictures backfill (0093): how much this request does, and which recipes and scenes the run leaves out. */
@@ -978,6 +979,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const supabase = getServerSupabase();
       if (!await userOwnsRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
       return res.status(200).json(await deleteRecipeAndFiles(supabase, parsed.data.recipeId));
+    }
+
+    // ── POST /api/account?action=delete-photo — a person: delete a gallery photo ─
+    // Own photos only. Through the server because copies of a recipe name the
+    // same file, which only the server can check before removing it.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'delete-photo') {
+      const userId = await getUserId(auth);
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      const parsed = imageIdSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+      const result = await deletePhotoAndFile(getServerSupabase(), parsed.data.imageId, userId);
+      if (result === 'not-found') return res.status(404).json({ error: 'Not found' });
+      if (result === 'forbidden') return res.status(403).json({ error: 'Forbidden' });
+      return res.status(200).json(result);
     }
 
     // ── POST /api/account?action=sketch-model — admin: drawings on or off ─────

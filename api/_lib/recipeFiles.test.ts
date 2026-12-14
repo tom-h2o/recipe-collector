@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deleteRecipeAndFiles, filesOfRecipe, ourFilePath, removeUnusedFiles } from './recipeFiles';
+import { deletePhotoAndFile, deleteRecipeAndFiles, filesOfRecipe, ourFilePath, removeUnusedFiles } from './recipeFiles';
 
 /**
  * Deleting a recipe removes its files in our bucket that nothing else names
@@ -257,5 +257,65 @@ describe('deleteRecipeAndFiles: before the scene tables exist', () => {
     expect(warn).toHaveBeenCalled();
     expect(bucket.has('photo.jpg')).toBe(false);
     warn.mockRestore();
+  });
+});
+
+describe('deletePhotoAndFile', () => {
+  const gallery = (extra: Row[] = []) => ({
+    recipes: [
+      { id: 'r1', image_url: null, sketch_url: null },
+      { id: 'copy', image_url: null, sketch_url: null },
+    ],
+    recipe_images: [
+      { id: 'i1', recipe_id: 'r1', user_id: 'me', url: OWN('a.jpg'), storage_path: 'a.jpg' },
+      ...extra,
+    ],
+  });
+
+  it('removes the row and its unused file', async () => {
+    const { supabase, tables, bucket } = memoryDb(gallery(), ['a.jpg']);
+    expect(await deletePhotoAndFile(supabase, 'i1', 'me')).toEqual({ removedFile: true });
+    expect(tables.recipe_images).toEqual([]);
+    expect([...bucket]).toEqual([]);
+  });
+
+  it('keeps the file while another recipe\'s gallery row names it', async () => {
+    const { supabase, tables, bucket } = memoryDb(
+      gallery([{ id: 'i2', recipe_id: 'copy', user_id: 'you', url: OWN('a.jpg'), storage_path: 'a.jpg' }]), ['a.jpg']);
+    expect(await deletePhotoAndFile(supabase, 'i1', 'me')).toEqual({ removedFile: false });
+    expect(tables.recipe_images.map((r) => r.id)).toEqual(['i2']);
+    expect([...bucket]).toEqual(['a.jpg']);
+  });
+
+  it('keeps the file while a recipe\'s cover names it', async () => {
+    const db = gallery();
+    db.recipes[0].image_url = OWN('a.jpg');
+    const { supabase, bucket } = memoryDb(db, ['a.jpg']);
+    expect(await deletePhotoAndFile(supabase, 'i1', 'me')).toEqual({ removedFile: false });
+    expect([...bucket]).toEqual(['a.jpg']);
+  });
+
+  it('an outside address removes the row and asks the bucket for nothing', async () => {
+    const { supabase, tables, removeCalls } = memoryDb({
+      recipes: [], recipe_images: [{ id: 'i1', recipe_id: 'r1', user_id: 'me', url: 'https://x.test/p.jpg', storage_path: null }],
+    }, []);
+    expect(await deletePhotoAndFile(supabase, 'i1', 'me')).toEqual({ removedFile: false });
+    expect(tables.recipe_images).toEqual([]);
+    expect(removeCalls).toEqual([]);
+  });
+
+  it('finds the file of a row without a path from its address', async () => {
+    const { supabase, bucket } = memoryDb({
+      recipes: [], recipe_images: [{ id: 'i1', recipe_id: 'r1', user_id: 'me', url: OWN('link/b.jpg'), storage_path: null }],
+    }, ['link/b.jpg']);
+    expect(await deletePhotoAndFile(supabase, 'i1', 'me')).toEqual({ removedFile: true });
+    expect([...bucket]).toEqual([]);
+  });
+
+  it('refuses another person\'s photo and says when there is none', async () => {
+    const { supabase, tables } = memoryDb(gallery(), ['a.jpg']);
+    expect(await deletePhotoAndFile(supabase, 'i1', 'someone')).toBe('forbidden');
+    expect(tables.recipe_images).toHaveLength(1);
+    expect(await deletePhotoAndFile(supabase, 'nope', 'me')).toBe('not-found');
   });
 });

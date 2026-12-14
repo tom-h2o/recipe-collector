@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
 import { encodeForGallery } from '@/lib/imageUtils';
 import type { RecipeImage, RecipeImageSource } from '@/types';
 import { t, translateMessage } from '@/i18n';
@@ -87,20 +88,22 @@ export function useRecipeImages(recipeId: string | null, userId: string | null) 
   );
 
   /**
-   * Removes an image from the gallery, and the underlying file when we hold one.
+   * Removes an image from the gallery, and the underlying file when we hold one
+   * and nothing else shows it.
    * External URLs have nothing to delete. True when the gallery row is gone.
    */
   const deleteImage = useCallback(
     async (image: RecipeImage): Promise<boolean> => {
       setBusy(true);
       try {
-        const { error } = await supabase.from('recipe_images').delete().eq('id', image.id);
-        if (error) throw new Error(error.message);
-        if (image.storage_path) {
-          // A failure here leaves an orphaned file, which is not worth surfacing
-          // to the user or blocking on.
-          supabase.storage.from(BUCKET).remove([image.storage_path]).then(() => {}, () => {});
-        }
+        // Through the server, which removes the file only when nothing else
+        // (a copy of the recipe, a cover) still names it.
+        const res = await apiFetch('/api/account?action=delete-photo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageId: image.id }),
+        });
+        if (!res.ok) throw new Error(t('Could not remove the photo.'));
         setImages((prev) => prev.filter((i) => i.id !== image.id));
         toast.success(t('Photo removed'));
         return true;
