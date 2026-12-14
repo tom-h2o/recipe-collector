@@ -237,7 +237,7 @@ export async function collectBatches(
             break;
           }
           const outcome = await collectOne(supabase, job, scenes.get(job.scene_id), byJob.get(job.id), modelName(batch.model));
-          if (outcome !== 'lost') totals[outcome] += 1;
+          if (outcome !== 'lost' && outcome !== 'discarded') totals[outcome] += 1;
         }
         await recordFinish(supabase, name, finishedAt(batch));
       } else if (['JOB_STATE_FAILED', 'JOB_STATE_CANCELLED', 'JOB_STATE_EXPIRED'].includes(state)) {
@@ -337,7 +337,7 @@ async function collectOne(
   scene: SceneRow | undefined,
   answer: BatchAnswer | undefined,
   model: string,
-): Promise<'done' | 'failed' | 'lost'> {
+): Promise<'done' | 'failed' | 'lost' | 'discarded'> {
   // Claimed before anything is stored: the schedule, the overview and the admin
   // card may collect at the same time, and only one of them may store the picture.
   const { data: claimed, error: claimError } = await supabase.from('picture_jobs')
@@ -354,6 +354,16 @@ async function collectOne(
     if (!answer) throw new Error('The batch gave no answer for this picture.');
     if (answer.error) throw new Error(answer.error.message || 'The image model could not paint this picture.');
     modelVersion = answer.response?.modelVersion ?? null;
+    // Painted meanwhile (Paint now): the scene has this style and variant, so a late batch picture would only be a duplicate.
+    const { data: existing, error: existingError } = await supabase.from('scene_pictures').select('style, variant').eq('scene_id', job.scene_id).limit(200);
+    if (existingError) throw existingError;
+    if (((existing ?? []) as { style: string; variant: string | null }[]).some((p) => p.style === job.style && (p.variant ?? null) === (job.variant ?? null))) {
+      const { error: discardError } = await supabase.from('picture_jobs').update({ status: 'discarded' }).eq('id', job.id);
+      // Before 0095 the check refuses the status (23514): the job stays done, and nothing is stored either way.
+      if (discardError && (discardError as { code?: string }).code !== '23514') throw discardError;
+      output = 'Discarded: painted meanwhile';
+      return 'discarded';
+    }
     const picture = pictureFromAnswer(answer.response ?? {});
     output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
     // A job's person may since have been disconnected from the recipe's owner: no choice then.
