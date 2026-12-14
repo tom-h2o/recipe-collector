@@ -187,16 +187,27 @@
 **Files:**
 - Modify (label "Surprise me" → "Creative"): `src/lib/pictureStyles.ts:21`, `shared/sketchPrompt.ts:169` and the thrown text at `:246`, `src/lib/usageLabels.ts:22`, `src/lib/constants.ts:178-179`, `src/lib/promptLabels.ts:83-84`; German `'Creative': 'Kreativ'` in `src/i18n/de/pictures.ts:10`, `admin.ts:768-769,819`, `vault.ts:216-218` (keys renamed, old ones removed). The release-note entry at `changelog.ts:39` and its German stay as history.
 - Modify: `src/components/pictures/StyleLabel.tsx`, `src/components/RecipeDetail.tsx` (~700)
-- Modify: `src/components/SettingsPicturesStyle.tsx`
+- Modify: `src/components/SettingsPicturesStyle.tsx` (rows with descriptions instead of chips)
+- Modify: `src/lib/pictureStyles.ts` (`styleDescription`), `src/lib/pictureStyles.test.ts`
 - Test: `tests/unit/sketchPrompt.test.ts`, `api/_lib/painting.test.ts:133`, `api/accountSketchStyle.test.ts:129`, `tests/e2e/pictureStyles.spec.ts`, `tests/e2e/sketches.spec.ts:268`
 
 **Interfaces:**
 - Produces: `StyleLabel` props `{ style: string; variant: string | null; recipeOnly: boolean; onOpen: () => void }`; text `styleAndVariant(style, variant)`, plus `'{style} · for this recipe only'` → `'{style} · nur für dieses Rezept'` when `recipeOnly` (replaces `'{style} · this recipe only'`). Shown in `RecipeDetail` whenever the hero shows a painting; not on cards.
 - Settings line under the chips, always: `'Applies to all recipes except those you chose a style for yourself.'` → `'Gilt für alle Rezepte, außer denen, für die du selbst einen Stil gewählt hast.'`
+- **What each style looks like (owner's request, 2026-12-14):** Settings shows the seven styles as a list of rows instead of chips: each row a button (`aria-pressed`, at least 44 px high, full width) with the style's name and, under it in smaller text, one line from `styleDescription(id)` (the button's accessible name is the style's name; the line is its `aria-describedby`). `export function styleDescription(id: PictureStyleId): string` in `src/lib/pictureStyles.ts`, translated where shown. No painter names. Texts (English → German):
+  - baroque: `'A dark, calm still life in oil, with gleaming silver and glass.'` → `'Ein dunkles, ruhiges Stillleben in Öl, mit glänzendem Silber und Glas.'`
+  - impressionism: `'Quick, loose brushstrokes and fresh, bright colours.'` → `'Schnelle, lockere Pinselstriche und frische, helle Farben.'`
+  - cezanne: `'Small patches of colour in warm earth tones, and solid, simple shapes.'` → `'Kleine Farbflecken in warmen Erdtönen und feste, einfache Formen.'`
+  - cubism: `'The dish broken into flat planes, seen from several sides at once.'` → `'Das Gericht in flache Flächen zerlegt, von mehreren Seiten zugleich gesehen.'`
+  - pop: `'Bright and bold: paint as thick as frosting, a screen print, or a giant soft sculpture.'` → `'Knallig und plakativ: Farbe dick wie Zuckerguss, ein Siebdruck oder eine riesige Stoffskulptur.'`
+  - modern: `'Reduced to a few bold shapes, or a flat illustration as in a food magazine.'` → `'Auf wenige kräftige Formen reduziert, oder eine flächige Illustration wie in einem Food-Magazin.'`
+  - surprise: `'A new idea from the AI for every picture: anything can happen.'` → `'Für jedes Bild eine neue Idee der KI: Alles ist möglich.'`
 
 - [ ] **Step 1: Failing tests:** update the "Surprise me" assertions to "Creative"; add to `pictureStyles.spec.ts`:
   - `the painting always carries its style, with the variant, and "for this recipe only" when it is not your own`
   - in `your style in Settings`: `Settings says the style applies to all recipes except those with their own choice`
+  - in `your style in Settings`: `each style is a row with a line saying what it looks like, and the rows fit a 360 px phone`
+  - unit, `src/lib/pictureStyles.test.ts`: `every offered style has a description, and German for it`
   - German case: label `"Barock · nur für dieses Rezept"`, chip `Kreativ`
 - [ ] **Step 2: Run** `npx vitest run tests/unit/sketchPrompt.test.ts api/_lib/painting.test.ts api/accountSketchStyle.test.ts` and `npx playwright test tests/e2e/pictureStyles.spec.ts tests/e2e/sketches.spec.ts --trace off` → FAIL.
 - [ ] **Step 3: Implement.** `grep -rn "Surprise me"` afterwards finds only the old changelog entry, its German, CLAUDE.md (Task 8) and code comments.
