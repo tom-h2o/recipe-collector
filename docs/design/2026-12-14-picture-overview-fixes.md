@@ -112,10 +112,11 @@ arrived within hours; none waited overnight.
 - Settings, under the style chips, always says: "Applies to all recipes except
   those you chose a style for yourself." The line counting recipes in another
   style, with Show and Use my style everywhere, stays.
-- Asked for after the round (2026-12-14): Settings says what each style looks
-  like. The styles become a list of rows, each with its name and one line
-  ("Small patches of colour in warm earth tones, and solid, simple shapes."),
-  naming no painter.
+- Asked for after the round (2026-12-14): Settings is a small art lexicon.
+  The styles become a list of rows, each with its name, the epoch, two
+  sentences on what the pictures look like (and whose still lifes they
+  follow) and the best-known painters. Painter names are wanted here; the
+  release note still names none.
 
 ## Admin card (PR 1)
 
