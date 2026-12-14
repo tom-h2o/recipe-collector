@@ -27,9 +27,19 @@ export function withoutPaintingFields(columns: string): string {
     .join(', ');
 }
 
+/** A select string without `cover_photo` (migration 0095) alone, inside an embed too. */
+export function withoutCoverPhoto(columns: string): string {
+  return columns.replace(/\s*,\s*cover_photo\b/g, '').replace(/\bcover_photo\s*,\s*/g, '');
+}
+
 /**
  * Runs `ask` with `columns`, and once more without the painting fields when the
  * answer is an error naming them. `ask` returns what a Supabase query returns.
+ *
+ * The build is live before the migration job has run, and in those minutes
+ * only 0095's `cover_photo` may be missing: then the read is asked again
+ * without it alone, so a painting from a scene is still shown; only if that
+ * fails on a painting field too are all three left out.
  */
 export async function readWithPainting<R extends { error: { message?: string } | null }>(
   ask: (columns: string) => PromiseLike<R>,
@@ -39,5 +49,10 @@ export async function readWithPainting<R extends { error: { message?: string } |
 ): Promise<R> {
   const first = await ask(columns);
   if (!missingPaintingFields(first.error)) return first;
+  const lighter = withoutCoverPhoto(columns);
+  if (first.error?.message?.includes('cover_photo') && lighter !== columns) {
+    const second = await ask(lighter);
+    if (!missingPaintingFields(second.error)) return second;
+  }
   return ask(plain ?? withoutPaintingFields(columns));
 }
