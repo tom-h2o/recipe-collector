@@ -1134,6 +1134,41 @@ test.describe('your style in Settings', () => {
     await expect(tile(page, label)).toHaveAttribute('aria-current', 'true');
   });
 
+  test('under Random, Use as cover on the drawn style\'s picture pins that style for the recipe', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Seed 7 draws Impressionism for recipe-a; the recipe shows its photo, so the painting shown can be chosen.
+    const { pictures } = await openPizza(page, {
+      pictures: WITH_CUBISM, ownSketchStyle: 'random', ownSeed: 7,
+      recipe: { image_url: 'https://pictures.test/photo-cover.svg', cover_shows_dish: true },
+    });
+    expect(randomStyleFor('recipe-a', 7)).toBe('impressionism');
+    const sheet = await openOverview(page);
+    await expect(sheet.locator('[data-style-source]')).toHaveText('Random from Settings: Impressionism');
+    await expect(large(page).locator('img')).toHaveAttribute('src', 'https://pictures.test/p-impressionism.svg');
+    // Said before the tap: the recipe then keeps this style whatever Random deals.
+    await expect(thisPicture(page)).toContainText('This recipe then shows Impressionism instead of your style.');
+
+    await thisPicture(page).getByRole('button', { name: 'Use as cover' }).click();
+    await expect(thisPicture(page)).toContainText('This is the cover');
+    expect(pictures.writes[0]).toEqual({
+      table: 'recipe_picture_choices',
+      row: { user_id: MOCK_USER.id, recipe_id: 'recipe-a', scene_id: 'scene-1', style: 'impressionism', painting_over_photo: true, photo_url: null },
+    });
+    await expect(sheet.locator('[data-style-source]')).toContainText('For this recipe only: Impressionism');
+    await expect(sheet.getByRole('button', { name: 'Back to my style' })).toBeVisible();
+  });
+
+  test('with Random off, Use as cover on the painting shown in one\'s own style pins nothing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { pictures } = await openPizza(page, { recipe: { image_url: 'https://pictures.test/photo-cover.svg', cover_shows_dish: true } });
+    await openOverview(page);
+    await expect(thisPicture(page)).not.toContainText('instead of your style');
+    await thisPicture(page).getByRole('button', { name: 'Use as cover' }).click();
+    await expect(thisPicture(page)).toContainText('This is the cover');
+    expect(pictures.writes.map((w) => w.row.style)).toEqual([undefined]);
+    await expect(overview(page).locator('[data-style-source]')).toHaveText('Your style from Settings: Post-Impressionism');
+  });
+
   test('a recipe with its own style keeps it under Random', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openPizza(page, { pictures: WITH_CUBISM, ownSketchStyle: 'random', ownSeed: 7, otherStyles: { 'recipe-a': 'baroque' } });

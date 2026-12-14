@@ -150,6 +150,7 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   const mounted = useRef(true);
   const waitingRef = useRef(NOTHING);
   const loadedOwnStyle = useRef<string | null>(null);
+  const loadedRandom = useRef(false);
   const loadSeq = useRef(0);
   const loading = useRef<Promise<PictureView | null> | null>(null);
 
@@ -204,6 +205,7 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
       setLoaded({ recipeId: id, view, scenes, waiting });
       waitingRef.current = waiting;
       loadedOwnStyle.current = view?.own_style ?? null;
+      loadedRandom.current = view?.random_style === true;
       return view;
     })().catch(() => null /* nothing readable: what was shown stays */);
     loading.current = run;
@@ -295,10 +297,13 @@ export function usePictureView(recipeId: string, enabled: boolean): PictureViewS
   const useAsCover = useCallback((input: { sceneId: string; style: string; pictureId: string; patch: CoverPatch }) =>
     act(null, async () => {
       const own = loadedOwnStyle.current;
+      // Under Random the own style is the one drawn for this recipe, and
+      // Shuffle again deals it anew: a painting chosen as the cover keeps its
+      // style only when it is written down, the drawn one too.
       await choose('recipe_picture_choices', {
         recipe_id: recipeId,
         scene_id: input.sceneId,
-        style: input.style === own ? null : input.style,
+        style: input.style === own && !loadedRandom.current ? null : input.style,
         painting_over_photo: input.patch.painting_over_photo,
         photo_url: input.patch.photo_url,
       }, 'user_id,recipe_id');

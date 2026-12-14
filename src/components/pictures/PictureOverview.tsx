@@ -174,17 +174,21 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
   // Use as cover. Already what the view shows (the recipe shows a photo):
   // only painting over photo changes, never the recipe's style. Otherwise the
   // scene, the style when it is not the person's own, and the picture.
+  // Under Random always the scene, the style and the picture, also for the
+  // style drawn and the picture shown: a style not written down moves with
+  // the next Shuffle again. An earlier picture's style is never written.
   // While a scene tapped is being saved, its guess stands for the picture the view will show.
   const isShown = !!large && large.id === (switching ? mine?.pictureId : view?.picture_id);
   const isCover = isShown && showsPainting;
   const canUse = !!large && !isCover && (isShown || isPictureStyle(large.style));
-  const setsStyle = !!large && !isShown && large.style !== view?.own_style;
+  const pinsStyle = !!large && !!view?.random_style && isPictureStyle(large.style);
+  const setsStyle = !!large && (pinsStyle ? view?.recipe_style !== large.style : !isShown && large.style !== view?.own_style);
   async function setAsCover() {
     if (!scene || !large) return;
     const patch = coverChoice({ kind: 'painting' }, cover);
     const sceneId = scene.id;
     const { style: largeStyle, id: largeId } = large;
-    await run('picture', () => isShown
+    await run('picture', () => isShown && !pinsStyle
       ? pictures.chooseCover(patch)
       : pictures.useAsCover({ sceneId, style: largeStyle, pictureId: largeId, patch }));
   }

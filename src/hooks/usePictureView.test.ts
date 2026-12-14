@@ -195,6 +195,27 @@ describe('usePictureView', () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
+  // Under Random the person's style is drawn per recipe, and Shuffle again
+  // would move a recipe whose style is not written down (Task 8 #109).
+  it('useAsCover under Random writes the style even when it is the one drawn', async () => {
+    rpc.mockResolvedValue({ data: { ...VIEW, random_style: true }, error: null });
+    const { result } = await loaded();
+    const patch = { painting_over_photo: true, photo_url: null };
+    await act(async () => { await expect(result.current.useAsCover({ sceneId: 'scene-1', style: 'cezanne', pictureId: 'p-1', patch })).resolves.toBe(true); });
+    expect(upserts).toEqual([
+      { table: 'recipe_picture_choices', row: { user_id: 'u1', recipe_id: 'recipe-a', scene_id: 'scene-1', style: 'cezanne', painting_over_photo: true, photo_url: null }, onConflict: 'user_id,recipe_id' },
+      { table: 'scene_picture_choices', row: { user_id: 'u1', scene_id: 'scene-1', style: 'cezanne', picture_id: 'p-1' }, onConflict: 'user_id,scene_id,style' },
+    ]);
+    expect(reloadStyleChoices).toHaveBeenCalledTimes(1);
+  });
+
+  it('useAsCover with Random off leaves the style unwritten when it is the person\'s own', async () => {
+    rpc.mockResolvedValue({ data: { ...VIEW, random_style: false }, error: null });
+    const { result } = await loaded();
+    await act(async () => { await result.current.useAsCover({ sceneId: 'scene-1', style: 'cezanne', pictureId: 'p-1', patch: { painting_over_photo: true, photo_url: null } }); });
+    expect(upserts[0].row.style).toBeNull();
+  });
+
   it('chooseCover retries without photo_url when the column is missing', async () => {
     upsertAnswer.mockImplementation((row: Record<string, unknown>) =>
       'photo_url' in row
