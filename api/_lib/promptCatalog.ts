@@ -1,10 +1,10 @@
-import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
+import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, scenePrompt, surprisePrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
 import { pdfPrompt, photoPrompt, textPrompt } from './photoExtraction.js';
 import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
 import { buildAskPrompt } from './askRecipe.js';
 import { CLAUDE_PROBE_PROMPT, PROBE_PROMPT } from './systemCheck.js';
-import { sketchPrompt } from '../../shared/sketchPrompt.js';
+import { PICTURE_STYLES, picturePrompt } from '../../shared/sketchPrompt.js';
 import { modelFor, thinkingFor, type AiTask, type Settings } from './supabase.js';
 
 /**
@@ -42,10 +42,28 @@ const UNIT = 'C' as const;
 const INGREDIENT_LINES = [slot('amount name, details'), slot('one line per ingredient')].join('\n');
 
 /**
- * `sketchStyle`: the style the admin chose for pictures of dishes
- * (settings.sketch_style, 0092); the drawing prompt is shown in it.
+ * The prompt of a picture in every style and variant (migration 0093), sent
+ * to the image model the admin chose in Admin → System: at once for the one
+ * style a person waits for, through Batch mode for the others. Surprise me
+ * has none here: its picture text is written per scene (the `surprise` entry)
+ * and stored with the picture.
  */
-export function promptCatalog(settings: Settings, { sketchStyle }: { sketchStyle?: string } = {}): PromptEntry[] {
+function picturePrompts(): PromptEntry[] {
+  return PICTURE_STYLES.flatMap((style) => (style.id === 'surprise' ? [] : (style.variants?.map((v) => v.id) ?? [null])).map((variant) => ({
+    id: variant ? `picture-${style.id}-${variant}` : `picture-${style.id}`,
+    endpoints: ['sketch', 'sketch-batch'],
+    runs: [],
+    text: picturePrompt({
+      style: style.id,
+      variant,
+      scene: slot('the scene, written for each picture'),
+      dishLook: slot('how the dish looks, written when the recipe is tagged'),
+      ingredients: [slot('up to three raw ingredients, chosen when the recipe is tagged; left out when there are none')],
+    }),
+  })));
+}
+
+export function promptCatalog(settings: Settings): PromptEntry[] {
   const run = (task: AiTask): PromptRun => ({ task, model: modelFor(settings, task), reasoning: thinkingFor(task) ? 'on' : 'lowered' });
 
   return [
@@ -127,18 +145,18 @@ export function promptCatalog(settings: Settings, { sketchStyle }: { sketchStyle
       text: yieldPrompt(slot('title'), slot('description'), slot('the number stored, or "no number"'), slot('ingredients, one per line'), slot('the first 1,000 characters of the steps')),
     },
     { id: 'cover-check', endpoints: ['cover-check'], runs: [run('tag')], text: coverCheckPrompt() },
-    // Sent to the image model the admin chose in Admin → System; none by
-    // default. In the style chosen there; a painted style's setting is picked
-    // per recipe.
+    ...picturePrompts(),
     {
-      id: 'sketch',
-      endpoints: ['sketch'],
-      runs: [],
-      text: sketchPrompt(
-        slot('how the dish looks, written when the recipe is tagged'),
-        [slot('up to three raw ingredients, chosen when the recipe is tagged; this sentence is left out when there are none')],
-        { style: sketchStyle, setting: slot('where the dish stands: a surface, a cloth, a background and a light, each picked by the recipe\'s id') },
-      ),
+      id: 'scene',
+      endpoints: ['scene'],
+      runs: [run('scene')],
+      text: scenePrompt(slot('title'), slot('how the dish looks'), slot('up to three raw ingredients, or "none"'), slot('a viewpoint; a moment; a place, picked by the recipe\'s id')),
+    },
+    {
+      id: 'surprise',
+      endpoints: ['surprise'],
+      runs: [run('surprise')],
+      text: surprisePrompt(slot('title'), slot('how the dish looks'), slot('a viewpoint; a moment; a place, picked by the recipe\'s id')),
     },
     { id: 'repair', endpoints: [], runs: [], text: repairJsonPrompt(slot('the parse error'), slot('the answer that was not valid JSON')) },
     { id: 'probe-gemini', endpoints: ['health-check'], runs: [], text: PROBE_PROMPT },

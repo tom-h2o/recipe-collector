@@ -32,7 +32,7 @@ async function loadHandler(generated: unknown) {
       if (table !== 'recipes') return {};
       return {
         select: vi.fn((columns?: string) => {
-          if (columns === '*') {
+          if (columns?.startsWith('*')) {
             return {
               in: finalUsersIn,
             };

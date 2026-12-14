@@ -73,6 +73,8 @@ const ORIGINAL = { id: SHARE.recipe_id, user_id: 'sender-1', title: 'Soup', ingr
 
 const ME = { id: 'me-1', email: 'me@example.com', emailConfirmed: true };
 
+const copyPicturesMock = vi.fn().mockResolvedValue(undefined);
+
 async function loadHandler(
   user: { id: string; email: string | null; emailConfirmed?: boolean } | null,
   answer: (call: Call) => Result,
@@ -85,6 +87,7 @@ async function loadHandler(
     getAuthenticatedUser: vi.fn().mockResolvedValue(user),
   }));
   vi.doMock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
+  vi.doMock('./_lib/pictureCopies.js', () => ({ copyPictures: copyPicturesMock }));
   if (acceptCollection) {
     const real = await vi.importActual<typeof import('./_lib/collectionShare')>('./_lib/collectionShare');
     vi.doMock('./_lib/collectionShare.js', () => ({ ...real, acceptCollectionShare: acceptCollection }));
@@ -178,6 +181,23 @@ describe('/api/share — accept', () => {
     expect(has(claim, 'eq', 'status', 'pending')).toBe(true);
     // The claim comes first: nothing is copied before it.
     expect(calls.indexOf(claim)).toBeLessThan(calls.findIndex((c) => c.table === 'recipes'));
+  });
+
+  it('copies the scenes and pictures to the copy, once, as the sender\'s recipe and the accepting person\'s', async () => {
+    copyPicturesMock.mockClear();
+    const { handler } = await loadHandler(ME, (call) => {
+      if (call.table === 'recipe_shares' && call.verb === 'update') return { data: SHARE };
+      if (call.table === 'recipes' && call.verb === 'select') return { data: ORIGINAL };
+      if (call.table === 'recipes' && call.verb === 'insert') return { data: { id: 'copy-1' } };
+      return { data: [] };
+    });
+    const res = createResponse();
+    await handler(post(accept), res);
+    expect(res.statusCode).toBe(200);
+    expect(copyPicturesMock).toHaveBeenCalledTimes(1);
+    expect(copyPicturesMock).toHaveBeenCalledWith(expect.anything(), {
+      fromRecipeId: SHARE.recipe_id, toRecipeId: 'copy-1', ownerOfCopy: ME.id, originalOwner: SHARE.sender_id,
+    });
   });
 
   it('from then on offers each of the two to the other, by the name from their account (0090)', async () => {

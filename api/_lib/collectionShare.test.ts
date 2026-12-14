@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+const copyPicturesMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('./pictureCopies.js', () => ({ copyPictures: copyPicturesMock }));
+
 import {
   acceptCollectionShare,
   collectionNameFor,
@@ -160,6 +163,24 @@ describe('prepareCollectionShare', () => {
 });
 
 describe('acceptCollectionShare', () => {
+  beforeEach(() => copyPicturesMock.mockClear());
+
+  it('copies the pictures of each recipe it copied, once, and of none it only linked', async () => {
+    const { supabase, tables } = memoryDb(annasShelf());
+    tables.recipes.push(recipe('had-stollen', RECIPIENT, { title: 'Stollen', source_url: 'https://example.com/stollen', instructions: 'edited' }));
+    await acceptCollectionShare(supabase, share, RECIPIENT, 'en');
+
+    const copies = tables.recipes.filter((r) => r.user_id === RECIPIENT && r.id !== 'had-stollen');
+    expect(copies).toHaveLength(2);
+    expect(copyPicturesMock).toHaveBeenCalledTimes(2);
+    for (const [, args] of copyPicturesMock.mock.calls) {
+      expect(args).toMatchObject({ ownerOfCopy: RECIPIENT, originalOwner: SENDER });
+    }
+    const pairs = copyPicturesMock.mock.calls.map(([, a]) => [a.fromRecipeId, a.toRecipeId]);
+    expect(pairs.map(([from]) => from).sort()).toEqual(['r1', 'r2']);
+    expect(pairs.map(([, to]) => to).sort()).toEqual(copies.map((c) => c.id as string).sort());
+  });
+
   it('copies the sender\'s recipes into a new collection of the same name, in the sender\'s order', async () => {
     const { supabase, tables } = memoryDb(annasShelf());
     const result = await acceptCollectionShare(supabase, share, RECIPIENT, 'en');

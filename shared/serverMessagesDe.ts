@@ -204,6 +204,7 @@ const server: Record<string, string> = {
   'Sentry, server': 'Sentry, Server',
   'Sentry, browser': 'Sentry, Browser',
   'Sentry, source maps': 'Sentry, Source Maps',
+  'Schedule secret': 'Geheimnis für den Zeitplan',
   'Allowed origin (CORS)': 'Erlaubte Herkunft (CORS)',
   'Set ({name}).': 'Gesetzt ({name}).',
   '{names} is not set. Nothing can reach the database.':
@@ -225,6 +226,8 @@ const server: Record<string, string> = {
     '{names} ist nicht gesetzt. Fehler in der App selbst werden nirgends gemeldet.',
   '{names} is not set. Errors from the app arrive, but their stack traces show minified code.':
     '{names} ist nicht gesetzt. Fehler aus der App kommen an, aber ihre Stack-Traces zeigen minifizierten Code.',
+  "{names} is not set. The daily schedule is refused, so finished pictures are collected only when a recipe's pictures or the pictures card are opened.":
+    '{names} ist nicht gesetzt. Der tägliche Zeitplan wird abgewiesen, also werden fertige Bilder nur abgeholt, wenn die Bilder eines Rezepts oder die Karte zu den Bildern geöffnet werden.',
   '{names} is not set. Any website may call the API. Sign-in still protects it, because the token travels in a header rather than a cookie.':
     '{names} ist nicht gesetzt. Jede Website darf die API aufrufen. Die Anmeldung schützt sie trotzdem, weil das Token in einem Header reist und nicht in einem Cookie.',
 
@@ -346,10 +349,16 @@ const server: Record<string, string> = {
     'Aus Sicherheitsgründen kannst du das erst in {n} Sekunden wieder anfordern.',
   'For security purposes, you can only request this once every {n} seconds':
     'Aus Sicherheitsgründen kannst du das nur alle {n} Sekunden anfordern.',
-  'Drawings need the latest database migration. Try again in a few minutes.': 'Zeichnungen brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',
+  'Pictures need the latest database migration. Try again in a few minutes.': 'Bilder brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',
+  'Not a picture style this app offers': 'Kein Bildstil, den diese App anbietet',
+  'No picture of this scene could be queued.': 'Für diese Szene konnte kein Bild in Auftrag gegeben werden.',
   'Pictures are not switched on.': 'Bilder sind nicht eingeschaltet.',
   'This recipe has no description of the dish yet. Regenerate its tags first.': 'Zu diesem Rezept gibt es noch keine Beschreibung des Gerichts. Erzeuge zuerst die Tags neu.',
   'The picture could not be created. The recipe stays as it was.': 'Das Bild konnte nicht erstellt werden. Das Rezept bleibt, wie es war.',
+  'This is what you see. Choose another one first.': 'Das siehst du gerade. Wähle zuerst ein anderes.',
+  'Someone else shows this.': 'Das zeigt jemand anderes.',
+  'This scene has no picture yet.': 'Diese Szene hat noch kein Bild.',
+  'Not found': 'Nicht gefunden',
   'Drawing is off: choose an image model first.': 'Zeichnen ist aus: Wähle zuerst ein Bildmodell.',
   'Not an image model this app offers': 'Kein Bildmodell, das diese App anbietet',
   'Search words and questions need the latest database migration. Try again in a few minutes.': 'Suchwörter und Fragen brauchen die neueste Datenbank-Migration. Versuch es in ein paar Minuten noch einmal.',

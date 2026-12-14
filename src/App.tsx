@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { recipePicture } from '../shared/recipePicture';
+import { RECIPE_SELECT, readWithPainting } from '../shared/paintingFields';
 import { toast } from 'sonner';
 import { AppToaster } from '@/components/AppToaster';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -26,8 +27,8 @@ import { supabase } from '@/lib/supabase';
 import { useTranslationCache } from '@/hooks/useTranslationCache';
 import { useRecipeImports } from '@/hooks/useRecipeImports';
 import { ImportBanner } from '@/components/ImportBanner';
-import { NEW_FROM_IPHONE, useRecipeStore } from '@/store/recipeStore';
-import type { ActiveView, Collection, Recipe } from '@/types';
+import { NEW_FROM_IPHONE, OTHER_STYLE, useRecipeStore } from '@/store/recipeStore';
+import type { ActiveView, AppSettings, Collection, Recipe } from '@/types';
 import type { RecipePayload } from '@/store/recipeStore';
 import type { SortOption } from '@/lib/constants';
 import { tn, useT, translateMessage } from '@/i18n';
@@ -136,8 +137,8 @@ export default function App() {
       // table directly, so it resolves only for someone the RLS policy allows.
       const id = path.split('/recipe/')[1];
       if (id) {
-        supabase.from('recipes').select('*').eq('id', id).single().then(({ data }) => {
-          if (data) { setPublicRecipe(data as Recipe); setActiveView('public_recipe'); }
+        readWithPainting((columns) => supabase.from('recipes').select(columns).eq('id', id).single(), RECIPE_SELECT).then(({ data }) => {
+          if (data) { setPublicRecipe(data as unknown as Recipe); setActiveView('public_recipe'); }
         });
       }
     } else {
@@ -198,6 +199,21 @@ export default function App() {
     if (!newImportKey && activeFilters.includes(NEW_FROM_IPHONE)) setActiveFilters((f) => f.filter((k) => k !== NEW_FROM_IPHONE));
   }, [newImportKey, activeFilters]);
   const newImportsShown = activeFilters.includes(NEW_FROM_IPHONE) ? newImportKey : '';
+  // The same for recipes shown in another style: once none is left (Settings
+  // cleared them) the filter has nothing to show.
+  const otherStyleKey = useRecipeStore((s) => s.otherStyleIds.join(','));
+  const otherStyleShown = activeFilters.includes(OTHER_STYLE) ? otherStyleKey : '';
+  // Which recipes show another style than the person's own is kept current
+  // here, not in Settings: on sign-in and whenever their style changes (a
+  // save), so the filter and Settings' line read the same list.
+  const ownPictureStyle = settings.sketch_style ?? settings.default_sketch_style ?? 'cezanne';
+  useEffect(() => {
+    void useRecipeStore.getState().syncPictureStyle(user?.id ?? null, ownPictureStyle);
+  }, [user?.id, ownPictureStyle]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!otherStyleKey && activeFilters.includes(OTHER_STYLE)) setActiveFilters((f) => f.filter((k) => k !== OTHER_STYLE));
+  }, [otherStyleKey, activeFilters]);
   const openRecipe = (recipe: Recipe) => {
     setSelectedRecipe(recipe);
     void recipeImports.markSeen(recipe.id);
@@ -225,13 +241,24 @@ export default function App() {
     return () => { if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current); };
     // newImportKey: the New-from-photos filter reads the ids from the store,
     // so a change to them must refetch while that filter is on.
-  }, [isPublicSharePath, isAboutPath, userId, searchQuery, activeFilters, activeCollectionId, membershipKey, sortBy, activeOwnerId, fetchRecipes, vaultRefresh, newImportsShown]);
+  }, [isPublicSharePath, isAboutPath, userId, searchQuery, activeFilters, activeCollectionId, membershipKey, sortBy, activeOwnerId, fetchRecipes, vaultRefresh, newImportsShown, otherStyleShown]);
 
   // Pull to refresh on the recipe list (PullToRefresh): the same query as the
   // list shows, without the loading placeholders, plus what feeds the banner,
   // the Inbox badge and the collection chips. A failed list load is said in a
   // toast; the list on screen stays.
   const { refresh: refreshImports } = recipeImports;
+  // The list again as it is, without the placeholders: every card's painting
+  // is computed per reader, so a change of style shows only once it is read.
+  const rereadList = useCallback(() => {
+    void fetchRecipes(searchQuery, activeFilters, activeCollectionId, membershipsRef.current, sortBy, activeOwnerId, { quiet: true });
+  }, [fetchRecipes, searchQuery, activeFilters, activeCollectionId, sortBy, activeOwnerId]);
+  // Saving Settings; a new style of pictures changes every card's painting.
+  const handleSaveSettings = useCallback(async (updated: AppSettings) => {
+    const before = settings.sketch_style ?? null;
+    const saved = await saveSettings(updated);
+    if (saved && (updated.sketch_style ?? null) !== before) rereadList();
+  }, [settings.sketch_style, saveSettings, rereadList]);
   const refreshVault = useCallback(async () => {
     const [listLoaded] = await Promise.all([
       fetchRecipes(searchQuery, activeFilters, activeCollectionId, membershipsRef.current, sortBy, activeOwnerId, { quiet: true }),
@@ -626,7 +653,9 @@ export default function App() {
             settings={settings}
             isSaving={isSavingSettings}
             onClose={() => setIsSettingsOpen(false)}
-            onSave={saveSettings}
+            onSave={handleSaveSettings}
+            onShowOtherStyle={() => { setIsSettingsOpen(false); setActiveFilters([OTHER_STYLE]); }}
+            onPicturesChanged={rereadList}
             isAdmin={isAdmin}
             userEmail={user?.email}
             userId={user?.id}

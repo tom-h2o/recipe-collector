@@ -74,7 +74,10 @@ function PromptCard({ entry }: { entry: PromptEntry }) {
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {entry.runs.length === 0 && (
               <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                {entry.id === 'repair' ? t('Model of the call it repairs') : t('Every model')}
+                {entry.id === 'repair'
+                  ? t('Model of the call it repairs')
+                  // A picture's prompt goes to the image model chosen in Admin → System.
+                  : entry.id.startsWith('picture-') ? t('Image model') : t('Every model')}
               </span>
             )}
             {entry.runs.map((run) => {

@@ -7,7 +7,7 @@ import { ZodError } from 'zod';
 import { getServerSupabase, getSettings, resolveApiKey, type Settings } from './supabase.js';
 import { getGeminiClient, describeGeminiError } from './gemini.js';
 import { captureException } from './sentry.js';
-import { illustrateRecipe } from './sketch.js';
+import { firstScene } from './painting.js';
 import { checkRateLimit } from './rateLimit.js';
 import { MAX_EXTRACT_PHOTOS } from './schemas.js';
 import { extractRecipeFromImages } from './photoExtraction.js';
@@ -199,7 +199,7 @@ async function enrichSaved(ctx: ImportContext, recipe: RecipeText): Promise<void
   for (const r of enriched) if (r.status === 'rejected') console.warn('Shortcut import: enrichment failed', r.reason);
   // Tagging wrote how the dish looks; a photo of a handwritten card gets a
   // drawing if drawing is on (migration 0085). Never throws.
-  if (enriched[0].status === 'fulfilled') await illustrateRecipe(ctx.supabase, recipe.id);
+  if (enriched[0].status === 'fulfilled') await firstScene(ctx.supabase, recipe.id);
 }
 
 export async function importOne(ctx: ImportContext, pictures: Picture[], importId: string): Promise<ImportOutcome> {

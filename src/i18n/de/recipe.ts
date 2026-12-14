@@ -15,7 +15,6 @@ const recipe: Record<string, string> = {
   'Regenerating…': 'Wird neu erstellt…',
   'Regenerate tags': 'Tags neu erstellen',
   'Create a picture': 'Bild erstellen',
-  'New picture': 'Neues Bild',
   'Creating the picture…': 'Bild wird erstellt…',
   'The picture for “{title}” is ready.': 'Das Bild für „{title}“ ist fertig.',
   'Regenerate nutrition': 'Nährwerte neu berechnen',
@@ -193,7 +192,6 @@ const recipe: Record<string, string> = {
   'This removes the link from the gallery. The original stays on the website it came from.':
     'Damit verschwindet der Link aus der Galerie. Das Original bleibt auf der Website, von der es stammt.',
   'It is currently the recipe image, so pick another one afterwards.': 'Es ist gerade das Titelbild, wähle danach also ein anderes.',
-  'It is currently the recipe image; the previous picture takes its place.': 'Es ist gerade das Titelbild; das vorige Bild tritt an seine Stelle.',
   'Could not load the recipe photos.': 'Die Fotos zum Rezept konnten nicht geladen werden.',
   'Adding photo…': 'Foto wird hinzugefügt…',
   'Adding {n} photos…': '{n} Fotos werden hinzugefügt…',

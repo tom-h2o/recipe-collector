@@ -1,4 +1,11 @@
 {
+  "schedules": {
+    "collect-pictures": {
+      "schedule": "17 3 * * *",
+      "path": "/api/account?tab=collect-pictures",
+      "requestMethod": "GET"
+    }
+  },
   "rewrites": [
     {
       "source": "/r/(.*)",

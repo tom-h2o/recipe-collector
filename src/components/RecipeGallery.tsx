@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Images, ImagePlus, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PhotoViewer } from '@/components/PhotoViewer';
@@ -9,11 +9,14 @@ import { useT } from '@/i18n';
 interface Props {
   images: RecipeImage[];
   coverUrl: string | null;
-  /** The picture the app made that the recipe shows (recipes.sketch_url). */
-  sketchUrl?: string | null;
   busy?: boolean;
-  /** A drawing of the dish is being made: it will join the photos. */
+  /** A picture of the dish is being painted: it will appear at the end. */
   drawing?: boolean;
+  /**
+   * The pictures of the dish, as one tile at the end (PictureCollageTile):
+   * never a tile per style, and not among the photos the viewer turns through.
+   */
+  collage?: ReactNode;
   /** A connected account's recipe: the photos can be looked at, not changed. */
   readOnly?: boolean;
   onAdd: (files: File[]) => void;
@@ -29,8 +32,11 @@ interface Props {
  *
  * A thumbnail only opens the photo; making it the cover and deleting it are
  * buttons in the full-size view (PhotoViewer), large enough for a thumb.
+ *
+ * Painted pictures of the dish (migration 0093) are not photos: they end the
+ * grid as one collage, which opens every style and scene.
  */
-export function RecipeGallery({ images, coverUrl, sketchUrl = null, busy, drawing, readOnly, onAdd, onDelete, onSetCover }: Props) {
+export function RecipeGallery({ images, coverUrl, busy, drawing, collage, readOnly, onAdd, onDelete, onSetCover }: Props) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -75,12 +81,12 @@ export function RecipeGallery({ images, coverUrl, sketchUrl = null, busy, drawin
         )}
       </div>
 
-      {images.length === 0 && !drawing ? (
+      {images.length === 0 && !drawing && !collage ? (
         <p className="text-xs font-sans text-sk-outline dark:text-muted-foreground">
           {t('No photos yet. Add one to remember how yours turned out.')}
         </p>
       ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 items-start">
           {images.map((img, i) => {
             const isCover = !!coverUrl && img.url === coverUrl;
             return (
@@ -106,6 +112,7 @@ export function RecipeGallery({ images, coverUrl, sketchUrl = null, busy, drawin
               </div>
             );
           })}
+          {collage}
           {drawing && <DrawingTile />}
         </div>
       )}
@@ -114,7 +121,6 @@ export function RecipeGallery({ images, coverUrl, sketchUrl = null, busy, drawin
         images={images}
         index={viewing}
         coverUrl={coverUrl}
-        sketchUrl={sketchUrl}
         busy={busy}
         readOnly={readOnly}
         onIndexChange={setViewing}
@@ -127,7 +133,7 @@ export function RecipeGallery({ images, coverUrl, sketchUrl = null, busy, drawin
 }
 
 /**
- * Where the drawing will appear, while it is made: a pen drawing a line, over
+ * Where the picture will appear, while it is painted: a pen drawing a line, over
  * and over. Under "Reduce motion" the line stays drawn and only the tile's
  * tint breathes.
  */

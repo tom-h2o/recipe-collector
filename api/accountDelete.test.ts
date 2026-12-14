@@ -13,10 +13,12 @@ type Row = Record<string, unknown>;
  * to see what is deleted and what is left. It understands the filters the
  * code uses, and nothing else.
  */
-function fakeDatabase(tables: Record<string, Row[]>, { failOn }: { failOn?: string } = {}) {
+function fakeDatabase(tables: Record<string, Row[]>, { failOn, failSelect }: { failOn?: string; failSelect?: { table: string; call: number } } = {}) {
   const removed: string[] = [];
   const deletedUsers: string[] = [];
+  const selects: Record<string, number> = {};
   const query = (table: string, verb: 'select' | 'delete') => {
+    const nth = verb === 'select' ? (selects[table] = (selects[table] ?? 0) + 1) : 0;
     const filters: ((row: Row) => boolean)[] = [];
     const chain = {
       eq: (col: string, v: unknown) => { filters.push((r) => r[col] === v); return chain; },
@@ -32,6 +34,9 @@ function fakeDatabase(tables: Record<string, Row[]>, { failOn }: { failOn?: stri
       limit: () => chain,
       then: (resolve: (v: unknown) => unknown) => {
         if (failOn === table && verb === 'delete') return Promise.resolve({ error: { message: 'permission denied' } }).then(resolve);
+        if (failSelect && verb === 'select' && failSelect.table === table && failSelect.call === nth) {
+          return Promise.resolve({ data: null, error: { message: 'temporarily unavailable' } }).then(resolve);
+        }
         const rows = tables[table] ?? [];
         const hit = rows.filter((r) => filters.every((f) => f(r)));
         if (verb === 'delete') tables[table] = rows.filter((r) => !hit.includes(r));
@@ -82,6 +87,23 @@ function world() {
       { id: 'i5', user_id: OTHER, recipe_id: 'r3', storage_path: 'adopted.jpg' },
       { id: 'i6', user_id: ME, recipe_id: 'r1', storage_path: null, url: 'https://example.com/x.jpg' },
     ],
+    // Pictures of scenes (0093): a file only mine, one a copy's scene names
+    // too, and a legacy picture known only by its address.
+    recipe_scenes: [
+      { id: 's1', recipe_id: 'r1' },
+      { id: 's2', recipe_id: 'r2' },
+      { id: 's3', recipe_id: 'r3' },
+      { id: 's4', recipe_id: 'r1' },
+      { id: 's5', recipe_id: 'r6' },
+    ],
+    scene_pictures: [
+      { scene_id: 's1', storage_path: 'scenes/mine-only.png', url: URL_OF('scenes/mine-only.png') },
+      { scene_id: 's2', storage_path: 'scenes/shown-by-copy.png', url: URL_OF('scenes/shown-by-copy.png') },
+      { scene_id: 's3', storage_path: 'scenes/shown-by-copy.png', url: URL_OF('scenes/shown-by-copy.png') },
+      { scene_id: 's4', storage_path: null, url: URL_OF('scenes/legacy-mine.png') },
+      { scene_id: 's2', storage_path: null, url: URL_OF('scenes/legacy-shown.png') },
+      { scene_id: 's5', storage_path: null, url: URL_OF('scenes/legacy-shown.png') },
+    ],
     meal_plan: [{ user_id: ME }, { user_id: OTHER }],
     shopping_list: [{ user_id: ME }],
     settings: [{ user_id: ME }, { id: 1, user_id: null }],
@@ -106,7 +128,7 @@ describe('deleting an account', () => {
   it('removes the photo files only this account used, and keeps those others still show', async () => {
     const db = fakeDatabase(world());
     await deleteUserData(db.supabase, ME);
-    expect(db.removed.sort()).toEqual(['gallery-only.jpg', 'mine-only.jpg', 'sketches/r4-a.png']);
+    expect(db.removed.filter((p) => !p.startsWith('scenes/')).sort()).toEqual(['gallery-only.jpg', 'mine-only.jpg', 'sketches/r4-a.png']);
   });
 
   it('removes a drawing only this account shows, and keeps one a shared copy still shows', async () => {
@@ -114,6 +136,26 @@ describe('deleting an account', () => {
     await deleteUserData(db.supabase, ME);
     expect(db.removed).toContain('sketches/r4-a.png');
     expect(db.removed).not.toContain('sketches/r5-b.png');
+  });
+
+  it('removes the scene pictures only this account shows, and keeps one a copy\'s scene still shows', async () => {
+    const db = fakeDatabase(world());
+    await deleteUserData(db.supabase, ME);
+    expect(db.removed).toContain('scenes/mine-only.png');
+    expect(db.removed).toContain('scenes/legacy-mine.png');
+    expect(db.removed).not.toContain('scenes/shown-by-copy.png');
+    expect(db.removed).not.toContain('scenes/legacy-shown.png');
+  });
+
+  it.each([
+    ['recipe_scenes', 2],
+    ['recipes', 4],
+    ['scene_pictures', 3],
+  ])('stops, removing nothing, when the check that a copy still shows a file fails (%s)', async (table, call) => {
+    const db = fakeDatabase(world(), { failSelect: { table, call } });
+    await expect(deleteUserData(db.supabase, ME)).rejects.toMatchObject({ message: 'temporarily unavailable' });
+    expect(db.removed).toEqual([]);
+    expect(db.deletedUsers).toEqual([]);
   });
 
   it('deletes the AI log, which holds the full text of what was sent', async () => {

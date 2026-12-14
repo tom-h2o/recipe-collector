@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { PAGE_SIZE } from '@/lib/constants';
+import { RECIPE_SELECT, MEAL_PLAN_SELECT, MEAL_PLAN_SELECT_PLAIN, readWithPainting } from '../../shared/paintingFields';
 import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -38,6 +39,25 @@ interface RecipeState {
    */
   newImportIds: string[];
   setNewImportIds: (ids: string[]) => void;
+  /**
+   * Recipes the person shows in another style than their own: the rows of
+   * their `recipe_picture_choices` with a `style` that is not `own`. Kept
+   * equal at all times (not only while Settings is open): App syncs it on
+   * sign-in and whenever the person's style changes, and the places that
+   * write a recipe's style ask for it to be read again. The OTHER_STYLE
+   * filter narrows the vault to these.
+   */
+  otherStyleIds: string[];
+  /** The style rows as read, and whether they have been. */
+  styleChoices: { recipe_id: string; style: string }[];
+  styleChoicesReady: boolean;
+  /** Who they were read for, and the style they are compared with. */
+  styleUser: string | null;
+  styleOwn: string | null;
+  /** Compare against `own` for this person, reading the rows again. Nobody: forget them. */
+  syncPictureStyle: (userId: string | null, own: string) => Promise<void>;
+  /** Read the rows again, after a style was written or cleared. */
+  reloadStyleChoices: () => Promise<void>;
 
   // Polling intervals tracker (in-memory, outside React lifecycle)
   pollingIntervals: Map<string, ReturnType<typeof setInterval>>;
@@ -66,6 +86,12 @@ interface RecipeState {
   deleteRecipe: (id: string) => Promise<void>;
   toggleFavourite: (recipe: Recipe) => Promise<void>;
   updateRecipe: (id: string, changes: Partial<Recipe>) => Promise<void>;
+  /**
+   * Changes a recipe in the list only, writing nothing: for fields the
+   * database computes per reader, such as the painting a person sees after
+   * choosing another picture (`usePictureView`).
+   */
+  mergeRecipe: (id: string, changes: Partial<Recipe>) => void;
   startPolling: (recipeId: string) => void;
   stopAllPolling: () => void;
 
@@ -129,14 +155,26 @@ type ShoppingGroup = { category: string; items: string[] };
  */
 export const NEW_FROM_IPHONE = '\ud83c\udd95 New from iPhone';
 
+/**
+ * Not a tag either: the recipes the person shows in another style than their
+ * own (a style chosen for that recipe only). Offered by Settings' "n recipes
+ * show another style" line; never listed in the Filters sheet.
+ */
+export const OTHER_STYLE = '\ud83c\udfa8 Other style';
+
+function otherStyleIdsOf(rows: { recipe_id: string; style: string }[], own: string | null, ready: boolean): string[] {
+  return ready ? rows.filter((r) => r.style !== own).map((r) => r.recipe_id) : [];
+}
+
 /** Matches no row: `in` with an empty list is not valid PostgREST. */
 const NO_RECIPE = '00000000-0000-0000-0000-000000000000';
 
-function applyTagFilter<T extends RecipeQuery>(query: T, filters: string | readonly string[], newImportIds: string[] = []): T {
+function applyTagFilter<T extends RecipeQuery>(query: T, filters: string | readonly string[], newImportIds: string[] = [], otherStyleIds: string[] = []): T {
   let q = query;
   const tags: string[] = [];
   for (const filter of typeof filters === 'string' ? [filters] : filters) {
     if (filter === NEW_FROM_IPHONE) q = q.in('id', newImportIds.length ? newImportIds : [NO_RECIPE]) as T;
+    else if (filter === OTHER_STYLE) q = q.in('id', otherStyleIds.length ? otherStyleIds : [NO_RECIPE]) as T;
     else if (filter === '\u2b50 Favourites') q = q.eq('is_favourite', true) as T;
     else if (filter === '\ud83d\udd17 Shared') q = q.not('public_share_token', 'is', null) as T;
     else tags.push(filter);
@@ -192,6 +230,14 @@ export async function getAdoptedOriginalIds(): Promise<string[]> {
  * there yet and PostgREST refuses the whole write. The recipe is saved
  * without its unit rather than not at all.
  */
+/** A row from a source that cannot know the viewer (Realtime, the poll) without `painting` and `painting_over_photo`. */
+function withoutViewerFields(row: Partial<Recipe>): Partial<Recipe> {
+  const rest = { ...row };
+  delete rest.painting;
+  delete rest.painting_over_photo;
+  return rest;
+}
+
 function missingYieldUnitColumn(error: { code?: string; message?: string } | null): boolean {
   return !!error && (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('yield_unit');
 }
@@ -218,6 +264,45 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   currentOwnerFilter: null,
   newImportIds: [],
   setNewImportIds: (ids) => set({ newImportIds: ids }),
+  otherStyleIds: [],
+  styleChoices: [],
+  styleChoicesReady: false,
+  styleUser: null,
+  styleOwn: null,
+  syncPictureStyle: async (userId, own) => {
+    if (!userId) {
+      set({ styleUser: null, styleOwn: own, styleChoices: [], styleChoicesReady: false, otherStyleIds: [] });
+      return;
+    }
+    // A new own style compares the rows already read at once; they are read again after.
+    set((state) => ({
+      styleUser: userId,
+      styleOwn: own,
+      ...(state.styleUser === userId ? { otherStyleIds: otherStyleIdsOf(state.styleChoices, own, state.styleChoicesReady) } : { styleChoices: [], styleChoicesReady: false, otherStyleIds: [] }),
+    }));
+    await get().reloadStyleChoices();
+  },
+  reloadStyleChoices: async () => {
+    const { styleUser: userId } = get();
+    if (!userId) return;
+    let data: unknown = null;
+    let error: unknown = null;
+    try {
+      ({ data, error } = await supabase
+        .from('recipe_picture_choices')
+        .select('recipe_id, style')
+        .eq('user_id', userId)
+        .not('style', 'is', null));
+    } catch (err) {
+      // Never fails a choice that was already saved.
+      error = err;
+    }
+    // Someone else signed in meanwhile: this answer is not theirs.
+    if (get().styleUser !== userId) return;
+    // A read that failed shows no recipes, rather than wrong ones.
+    const rows = error ? [] : ((data ?? []) as { recipe_id: string; style: string }[]);
+    set((state) => ({ styleChoices: rows, styleChoicesReady: true, otherStyleIds: otherStyleIdsOf(rows, state.styleOwn, true) }));
+  },
   pollingIntervals: new Map(),
   realtimeChannels: new Map(),
 
@@ -252,36 +337,39 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       currentOwnerFilter: ownerFilter,
     });
 
-    let query = supabase.from('recipes').select('*');
-
-    // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
-    if (ownerFilter) query = query.eq('user_id', ownerFilter);
-
     const adoptedIds = await getAdoptedOriginalIds();
-    if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
+    const build = (columns: string) => {
+      // `columns` is only ever RECIPE_SELECT or '*'; typed as '*' so rows stay loosely typed.
+      let query = supabase.from('recipes').select(columns as '*');
+      // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
+      if (ownerFilter) query = query.eq('user_id', ownerFilter);
 
-    query = applySearch(query, searchQuery);
+      if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
 
-    if (hasFilters(tagFilter)) {
-      query = applyTagFilter(query, tagFilter, get().newImportIds);
-    }
+      query = applySearch(query, searchQuery);
 
-    if (collectionId) {
-      const ids = memberships.filter((m) => m.collection_id === collectionId).map((m) => m.recipe_id);
-      query = query.in('id', ids);
-    }
+      if (hasFilters(tagFilter)) {
+        query = applyTagFilter(query, tagFilter, get().newImportIds, get().otherStyleIds);
+      }
 
-    // Apply sorting
-    switch (sortBy) {
-      case 'oldest': query = query.order('created_at', { ascending: true }); break;
-      case 'a-z': query = query.order('title', { ascending: true }); break;
-      case 'z-a': query = query.order('title', { ascending: false }); break;
-      case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
-      case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
-      default: query = query.order('created_at', { ascending: false }); break;
-    }
+      if (collectionId) {
+        const ids = memberships.filter((m) => m.collection_id === collectionId).map((m) => m.recipe_id);
+        query = query.in('id', ids);
+      }
 
-    const { data, error } = await query.range(0, PAGE_SIZE - 1);
+      // Apply sorting
+      switch (sortBy) {
+        case 'oldest': query = query.order('created_at', { ascending: true }); break;
+        case 'a-z': query = query.order('title', { ascending: true }); break;
+        case 'z-a': query = query.order('title', { ascending: false }); break;
+        case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
+        case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
+        default: query = query.order('created_at', { ascending: false }); break;
+      }
+      return query.range(0, PAGE_SIZE - 1);
+    };
+
+    const { data, error } = await readWithPainting(build, RECIPE_SELECT);
     // A newer search or filter was started while this one was on its way: its
     // answer is the one to show, whichever arrives last.
     if (get().fetchSeq !== seq) return true;
@@ -310,34 +398,37 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   loadMore: async () => {
     const { page, recipes, currentSearchQuery, currentTagFilter, currentCollectionId, currentMemberships, currentSortBy, currentOwnerFilter } = get();
     const nextPage = page + 1;
-    let query = supabase.from('recipes').select('*');
-
-    // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
-    if (currentOwnerFilter) query = query.eq("user_id", currentOwnerFilter);
-
     const adoptedIds = await getAdoptedOriginalIds();
-    if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
+    const build = (columns: string) => {
+      // `columns` is only ever RECIPE_SELECT or '*'; typed as '*' so rows stay loosely typed.
+      let query = supabase.from('recipes').select(columns as '*');
+      // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
+      if (currentOwnerFilter) query = query.eq("user_id", currentOwnerFilter);
 
-    query = applySearch(query, currentSearchQuery);
-    if (hasFilters(currentTagFilter)) {
-      query = applyTagFilter(query, currentTagFilter, get().newImportIds);
-    }
-    if (currentCollectionId) {
-      const ids = currentMemberships.filter((m) => m.collection_id === currentCollectionId).map((m) => m.recipe_id);
-      query = query.in('id', ids);
-    }
+      if (adoptedIds.length > 0) query = query.not('id', 'in', `(${adoptedIds.join(',')})`);
 
-    // Apply sorting
-    switch (currentSortBy) {
-      case 'oldest': query = query.order('created_at', { ascending: true }); break;
-      case 'a-z': query = query.order('title', { ascending: true }); break;
-      case 'z-a': query = query.order('title', { ascending: false }); break;
-      case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
-      case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
-      default: query = query.order('created_at', { ascending: false }); break;
-    }
+      query = applySearch(query, currentSearchQuery);
+      if (hasFilters(currentTagFilter)) {
+        query = applyTagFilter(query, currentTagFilter, get().newImportIds, get().otherStyleIds);
+      }
+      if (currentCollectionId) {
+        const ids = currentMemberships.filter((m) => m.collection_id === currentCollectionId).map((m) => m.recipe_id);
+        query = query.in('id', ids);
+      }
 
-    const { data } = await query.range(nextPage * PAGE_SIZE, (nextPage + 1) * PAGE_SIZE - 1);
+      // Apply sorting
+      switch (currentSortBy) {
+        case 'oldest': query = query.order('created_at', { ascending: true }); break;
+        case 'a-z': query = query.order('title', { ascending: true }); break;
+        case 'z-a': query = query.order('title', { ascending: false }); break;
+        case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
+        case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
+        default: query = query.order('created_at', { ascending: false }); break;
+      }
+      return query.range(nextPage * PAGE_SIZE, (nextPage + 1) * PAGE_SIZE - 1);
+    };
+
+    const { data } = await readWithPainting(build, RECIPE_SELECT);
     if (data) {
       set({
         recipes: [...recipes, ...(data as Recipe[])],
@@ -362,7 +453,10 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       !!row && Array.isArray(row.tags) && row.tags.length > 0 && row.nutrition != null;
 
     /** Tears down both channels and clears the spinner. Safe to call twice. */
-    const finish = (row: Partial<Recipe> | null, timedOut: boolean) => {
+    const finish = (incoming: Partial<Recipe> | null, timedOut: boolean) => {
+      // A realtime row has no computed fields; never let one overwrite the
+      // viewer's painting (a stray key would).
+      const row = incoming ? withoutViewerFields(incoming) : null;
       if (!get().pollingIntervals.has(recipeId) && !get().realtimeChannels.has(recipeId)) return;
 
       const intervals = new Map(get().pollingIntervals);
@@ -571,6 +665,10 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     if (!data || data.length === 0) {
       throw new Error(t('That recipe belongs to someone else, so the change was not saved.'));
     }
+    get().mergeRecipe(id, changes);
+  },
+
+  mergeRecipe: (id, changes) => {
     set({
       recipes: get().recipes.map((r) => (r.id === id ? { ...r, ...changes } : r))
     });
@@ -578,13 +676,19 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
   // Meal Plans implementation
   fetchMealPlans: async () => {
-    const { data } = await supabase
-      .from('meal_plan')
-      .select('*, recipe:recipes(*)')
-      // A dish without a day (null) comes last.
-      .order('date', { ascending: true, nullsFirst: false });
+    // The embedded recipe carries the viewer's painting too; the two strings
+    // are written out because the helper cannot strip fields inside parentheses.
+    const { data } = await readWithPainting(
+      (columns) => supabase
+        .from('meal_plan')
+        .select(columns)
+        // A dish without a day (null) comes last.
+        .order('date', { ascending: true, nullsFirst: false }),
+      MEAL_PLAN_SELECT,
+      MEAL_PLAN_SELECT_PLAIN,
+    );
     if (data) {
-      set({ mealPlans: data as MealPlan[] });
+      set({ mealPlans: data as unknown as MealPlan[] });
     }
   },
 

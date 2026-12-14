@@ -11,8 +11,8 @@ import { AI_TASKS, MODELS } from '../../src/lib/constants';
  * by hand would run one way while the panel said another.
  */
 describe('reasoning per task', () => {
-  it('is off exactly for translation, tagging and nutrition', () => {
-    expect([...REASONING_OFF_TASKS].sort()).toEqual(['nutrition', 'tag', 'translate']);
+  it('is off exactly for translation, tagging, nutrition and scenes', () => {
+    expect([...REASONING_OFF_TASKS].sort()).toEqual(['nutrition', 'scene', 'tag', 'translate']);
     for (const { task } of AI_TASKS) {
       expect(thinkingFor(task)).toBe(!REASONING_OFF_TASKS.includes(task));
     }

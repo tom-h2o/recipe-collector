@@ -64,7 +64,7 @@ test('everyone else sees the model per task, and nothing to change it with', asy
   await expect(list.getByRole('listitem').filter({ hasText: 'Tagging' })).toContainText('Claude Haiku');
   // A task without its own entry runs on the main model (Sonnet here).
   await expect(list.getByRole('listitem').filter({ hasText: 'Questions about a recipe' })).toContainText('Claude Sonnet');
-  await expect(list.getByRole('listitem')).toHaveCount(9);
+  await expect(list.getByRole('listitem')).toHaveCount(11);
 
   await expect(page.getByLabel(/^Model for /)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Use recommended' })).toHaveCount(0);
@@ -98,8 +98,8 @@ test('the admin changes a task\'s model for everyone through the admin endpoint'
     gemini_model: GLOBAL.gemini_model,
     task_models: { ...GLOBAL.task_models, tag: 'claude-sonnet-5-5' },
   });
-  // The admin's own row gets the unit only — no models.
+  // The admin's own row gets the unit and the style of pictures — no models.
   for (const write of rowWrites) {
-    expect(Object.keys(write).sort()).toEqual(['temperature_unit', 'user_id']);
+    expect(Object.keys(write).sort()).toEqual(['sketch_style', 'temperature_unit', 'user_id']);
   }
 });

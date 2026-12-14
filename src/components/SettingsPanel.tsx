@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { GeminiLogs } from '@/components/GeminiLogs';
 import { ConnectionsPanel } from '@/components/ConnectionsPanel';
 import { ShortcutSettings } from '@/components/ShortcutSettings';
+import { SettingsPicturesStyle } from '@/components/SettingsPicturesStyle';
+import { usePictureStyle } from '@/hooks/usePictureStyle';
 import { SegmentedTabs, type SegmentedTab } from '@/components/SegmentedTabs';
 import { useAccountLinks } from '@/hooks/useAccountLinks';
 import { useModelResolution } from '@/hooks/useModelResolution';
@@ -31,7 +33,11 @@ interface Props {
   settings: AppSettings;
   isSaving: boolean;
   onClose: () => void;
-  onSave: (settings: AppSettings) => void;
+  onSave: (settings: AppSettings) => void | Promise<unknown>;
+  /** Filters the recipe list to the recipes shown in another style, and closes Settings (App). */
+  onShowOtherStyle?: () => void;
+  /** The pictures the person sees changed outside a save: the list is read again (App). */
+  onPicturesChanged?: () => void;
   /**
    * The admin chooses the AI models for everyone; anyone else sees which model
    * each task runs on, read-only. Hiding the controls is the courtesy, not the
@@ -84,7 +90,7 @@ function ModelResolutionList({ ids, resolutionFor }: { ids: string[]; resolution
   );
 }
 
-export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isAdmin = false, userId, userEmail }: Props) {
+export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, onShowOtherStyle, onPicturesChanged, isAdmin = false, userId, userEmail }: Props) {
   const t = useT();
   // Kept on this device by the i18n module, not in `settings`: it applies at
   // once and has nothing to do with the Save button.
@@ -102,6 +108,7 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isA
   const [tab, setTab] = useState<Tab>('settings');
   const { usage, loadingUsage, fetchUsage } = useUsage(userId);
   const { resolutionFor } = useModelResolution(userId);
+  const pictureStyle = usePictureStyle(userId ?? null, settings);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setLocal(settings); }, [settings, isOpen]);
@@ -197,6 +204,14 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, isA
                   </div>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('All temperatures in recipes will be displayed in your preferred unit.')}</p>
                 </div>
+
+                <SettingsPicturesStyle
+                  value={local.sketch_style ?? null}
+                  onChange={(style) => setLocal((p) => ({ ...p, sketch_style: style }))}
+                  state={pictureStyle}
+                  onShowOther={() => onShowOtherStyle?.()}
+                  onCleared={() => onPicturesChanged?.()}
+                />
 
                 <ShortcutSettings open={isOpen && tab === 'settings'} isAdmin={isAdmin} />
               </div>

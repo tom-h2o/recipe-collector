@@ -1,4 +1,5 @@
 import type { YieldUnit } from '../shared/yieldUnits';
+import type { PictureStyleId } from '../shared/sketchPrompt';
 
 export interface Nutrition {
   calories: number;
@@ -73,6 +74,10 @@ export interface Recipe {
   sketch_ingredients?: string[] | null;
   /** A drawing of the dish (migration 0085); shown when there is no photo of it. */
   sketch_url?: string | null;
+  /** The painting this viewer sees (a computed field; absent on an older read). */
+  painting?: string | null;
+  /** This viewer's choice of painting over photo, else the owner's; null: no choice. */
+  painting_over_photo?: boolean | null;
   /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
   cover_shows_dish?: boolean | null;
 }
@@ -155,6 +160,71 @@ export interface RecipeImage {
 }
 
 /**
+ * What one person sees of a recipe's pictures: the answer of
+ * `my_picture_view` (migration 0093), where the rules live (`picture_view`).
+ * Null fields: nothing of that kind (no scene with a picture yet, no style
+ * chosen for this recipe, no choice of painting or photo).
+ */
+export interface PictureView {
+  /** The scene seen: the person's choice, else the owner's, else the newest the owner or the server made. */
+  scene_id: string | null;
+  /** The style shown: the wanted one if the scene has it, else the admin's default, the owner's, any. */
+  style: string | null;
+  /** The style for this recipe if one was chosen, else the person's own. */
+  wanted_style: string | null;
+  own_style: string | null;
+  /** A style chosen for this recipe only; null: the person's own. */
+  recipe_style: string | null;
+  picture_id: string | null;
+  url: string | null;
+  variant: string | null;
+  /** Of every style the scene has, the picture this person sees. */
+  shown: Record<string, string> | null;
+  painting_over_photo: boolean | null;
+}
+
+/** One picture of a scene in one style (`scene_pictures`); a style may have several. */
+export interface ScenePicture {
+  id: string;
+  scene_id: string;
+  /** A style id from shared/sketchPrompt.ts, or 'marker' for a drawing made before. */
+  style: string;
+  variant: string | null;
+  url: string;
+  created_at: string;
+  created_by: string | null;
+}
+
+/** What a picture of the dish shows (`recipe_scenes`); its text for the image model is not read here. */
+export interface RecipeScene {
+  id: string;
+  recipe_id: string;
+  title_en: string;
+  title_de: string;
+  kind: 'scene' | 'legacy';
+  created_at: string;
+  /** Who asked for it; null: the server. May name an account that no longer exists. */
+  created_by: string | null;
+}
+
+/** A scene with its pictures, oldest first. */
+export interface SceneWithPictures extends RecipeScene {
+  pictures: ScenePicture[];
+}
+
+/**
+ * A scene as Admin → Recipes shows it (GET /api/account?recipeId=, migration
+ * 0093): with its text for the image model, the direction it was written
+ * from, and each picture with the prompt it was painted with (null for a
+ * drawing made before scenes existed). Newest scene first.
+ */
+export interface AdminScene extends RecipeScene {
+  scene: string;
+  direction: string | null;
+  pictures: (ScenePicture & { prompt: string | null })[];
+}
+
+/**
  * A standing, mutual link between two accounts. Either side sees the other's
  * recipes read-only; writes stay owner-only, enforced by RLS rather than the UI.
  */
@@ -192,7 +262,7 @@ export interface LinkedPerson {
  * enormously in difficulty, so one setting for all of them means either
  * overpaying for the easy ones or losing quality on the hard ones.
  */
-export type AiTask = 'extract' | 'photo' | 'tag' | 'nutrition' | 'translate' | 'suggest' | 'scale' | 'shopping' | 'ask';
+export type AiTask = 'extract' | 'photo' | 'tag' | 'nutrition' | 'translate' | 'suggest' | 'scale' | 'shopping' | 'ask' | 'scene' | 'surprise';
 
 export interface AppSettings {
   /** The model used by any task without its own entry in `task_models`. */
@@ -204,6 +274,13 @@ export interface AppSettings {
    */
   task_models: Partial<Record<AiTask, string>>;
   temperature_unit: 'C' | 'F';
+  /**
+   * The person's own style of pictures (migration 0092, their own row); null
+   * until they choose one. Never `marker`: that one is no longer offered.
+   */
+  sketch_style?: PictureStyleId | null;
+  /** The admin's default, from the global row; what a person who has not chosen sees. */
+  default_sketch_style?: PictureStyleId;
 }
 
 export type ActiveView = 'vault' | 'planner' | 'shopping' | 'inbox' | 'public_recipe' | 'admin';

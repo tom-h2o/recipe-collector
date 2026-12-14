@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
+import { copyPictures } from './pictureCopies.js';
 import { recipePicture } from '../../shared/recipePicture.js';
+import { PAINTING_FIELDS, missingPaintingFields } from '../../shared/paintingFields.js';
 
 /**
  * Sending a whole collection (migration 0089): what goes into the share when
@@ -125,7 +127,14 @@ export async function prepareCollectionShare(
 
   const memberships = await membershipsOf(supabase, collectionId);
   const ids = memberships.map((m) => m.recipe_id);
-  const found = await readIn(supabase, 'recipes', 'id, image_url, sketch_url, cover_shows_dish', 'id', ids, senderId);
+  // With the service key the painting fields answer for the sender, whose recipes these are.
+  let found: Row[];
+  try {
+    found = await readIn(supabase, 'recipes', `id, image_url, sketch_url, cover_shows_dish, ${PAINTING_FIELDS}`, 'id', ids, senderId);
+  } catch (error) {
+    if (!missingPaintingFields(error as { message?: string })) throw error;
+    found = await readIn(supabase, 'recipes', 'id, image_url, sketch_url, cover_shows_dish', 'id', ids, senderId);
+  }
   if (found.length === 0) return { kind: 'empty' };
   if (found.length > MAX_COLLECTION_SHARE) return { kind: 'too-large', count: found.length };
 
@@ -286,6 +295,10 @@ export async function acceptCollectionShare(
     const rows = copiesOfTranslations(translations, (id) => recipeIdFor.get(id));
     // A translation that fails to copy can be made again; the recipe is there.
     if (rows.length > 0) await supabase.from('recipe_translations').insert(rows);
+    // Scenes and pictures for the recipes copied, none for one only linked.
+    for (const fromRecipeId of copiedFrom) {
+      await copyPictures(supabase, { fromRecipeId, toRecipeId: recipeIdFor.get(fromRecipeId)!, ownerOfCopy: recipientId, originalOwner: share.sender_id });
+    }
   }
 
   const { data: taken, error: takenErr } = await supabase.from('collections').select('name').eq('user_id', recipientId);

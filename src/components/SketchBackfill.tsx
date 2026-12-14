@@ -1,195 +1,56 @@
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, PenLine } from 'lucide-react';
+import { Loader2, Palette } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { apiFetch } from '@/lib/api';
 import { dateLocale, tn, translateMessage, useT } from '@/i18n';
+import { chipClass } from '@/lib/tags';
+import { styleLabel } from '@/lib/pictureStyles';
+import { usePictureBackfill } from '@/hooks/usePictureBackfill';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
-import { DEFAULT_SKETCH_STYLE, SKETCH_STYLES } from '../../shared/sketchPrompt';
+import { PICTURE_STYLE_IDS } from '../../shared/sketchPrompt';
 
-interface Result { id: string; title: string; outcome: string; error?: string }
-interface Answer { model: string | null; style?: string; drawn: number; restyle?: number; remaining: number; results: Result[] }
-interface RestyleAnswer { results: Result[]; remaining: number }
+/** Surprise me is no one's default: it is written anew for every scene. */
+const DEFAULT_STYLES = PICTURE_STYLE_IDS.filter((id) => id !== 'surprise');
 
 /**
- * Admin → System: drawings of dishes (migration 0085).
+ * Admin → System: pictures of dishes (migrations 0085, 0093).
  *
  * Off until an image model is chosen here: image output has no free
- * allowance, so the Gemini key needs billing first. Once chosen, every recipe
- * saved without a photo of the dish gets a drawing after it is tagged, and
- * this card draws the ones already there. Opening the card only counts (a GET,
- * no AI call). A drawing that fails leaves the recipe as it was, with its
- * photo; the next run tries again.
+ * allowance, so the Gemini key needs billing first. The default style is the
+ * style of everyone who has not chosen their own in Settings; every style is
+ * painted with each scene, so changing it paints nothing.
  *
- * The style (migration 0092) is what every new picture is made in, for
- * everyone; pictures already made keep theirs until they are drawn again.
- * **Paint again in this style** does that for the recipes whose shown picture
- * is a drawing in another style (restyleCandidates in api/_lib/sketch.ts):
- * each gets one in the chosen style as its picture, and the old one stays
- * among its photos.
+ * **Paint scenes in every style (batch)** gives each recipe that shows a
+ * painting and has no scene of its own a scene, and queues all seven styles
+ * of it for Gemini's Batch mode (half the price, finished within a day); then
+ * the styles that scenes of their own lack. Nothing is painted at once and
+ * nothing is taken from anyone's allowance. A scene whose pictures failed
+ * or were never queued counts as lacking a style and is sent again. A step
+ * in which Batch mode refused every batch stops the run and says why.
+ * **Collect finished pictures** brings in what the batches have finished;
+ * opening the card does it once.
  */
 export function SketchBackfill() {
   const t = useT();
-  const [model, setModel] = useState<string | null>(null);
-  const [drawn, setDrawn] = useState<number | null>(null);
-  const [remaining, setRemaining] = useState<number | null>(null);
-  const [running, setRunning] = useState(false);
-  const [savingModel, setSavingModel] = useState(false);
-  const [style, setStyle] = useState<string | null>(null);
-  const [savingStyle, setSavingStyle] = useState(false);
-  const [madeNow, setMadeNow] = useState(0);
-  const [failures, setFailures] = useState<Result[]>([]);
-  const [otherStyle, setOtherStyle] = useState<number | null>(null);
-  const [restyling, setRestyling] = useState(false);
-  const [repaintedNow, setRepaintedNow] = useState(0);
-  const [restyleFailures, setRestyleFailures] = useState<Result[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const stop = useRef(false);
-  const busy = running || restyling;
-
-  async function readCounts(): Promise<Answer> {
-    const res = await apiFetch('/api/account?tab=sketches');
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
-    return body as Answer;
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-    readCounts()
-      .then((answer) => {
-        if (cancelled) return;
-        setModel(answer.model);
-        setStyle(answer.style ?? DEFAULT_SKETCH_STYLE);
-        setDrawn(answer.drawn);
-        setRemaining(answer.remaining);
-        setOtherStyle(answer.restyle ?? 0);
-      })
-      .catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)); });
-    return () => { cancelled = true; };
-  }, []);
-
-  async function chooseModel(next: string | null) {
-    setSavingModel(true);
-    setError(null);
-    try {
-      const res = await apiFetch('/api/account?action=sketch-model', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: next }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
-      setModel(next);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Request failed.'));
-    } finally {
-      setSavingModel(false);
-    }
-  }
-
-  async function chooseStyle(next: string) {
-    setSavingStyle(true);
-    setError(null);
-    try {
-      const res = await apiFetch('/api/account?action=sketch-style', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ style: next }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
-      setStyle(next);
-      // Which pictures are in another style depends on the style just chosen.
-      setRepaintedNow(0);
-      setRestyleFailures([]);
-      setOtherStyle((await readCounts()).restyle ?? 0);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Request failed.'));
-    } finally {
-      setSavingStyle(false);
-    }
-  }
-
-  async function run() {
-    stop.current = false;
-    setRunning(true);
-    setError(null);
-    setMadeNow(0);
-    setFailures([]);
-    const skip: string[] = [];
-    try {
-      for (;;) {
-        const res = await apiFetch('/api/account?action=sketches', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ limit: 2, skip }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
-        const answer = body as Answer;
-        const failed = answer.results.filter((r) => r.outcome === 'failed');
-        skip.push(...failed.map((r) => r.id));
-        setFailures((list) => [...list, ...failed]);
-        setMadeNow((n) => n + answer.results.filter((r) => r.outcome === 'drawn').length);
-        setDrawn(answer.drawn);
-        setRemaining(answer.remaining);
-        if (answer.remaining === 0 || answer.results.length === 0 || skip.length >= 200 || stop.current) break;
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Request failed.'));
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  async function restyle() {
-    stop.current = false;
-    setRestyling(true);
-    setError(null);
-    setRepaintedNow(0);
-    setRestyleFailures([]);
-    const skip: string[] = [];
-    try {
-      for (;;) {
-        const res = await apiFetch('/api/account?action=restyle', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ limit: 2, skip }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(translateMessage(body.error ?? 'Request failed.'));
-        const answer = body as RestyleAnswer;
-        const failed = answer.results.filter((r) => r.outcome === 'failed');
-        skip.push(...failed.map((r) => r.id));
-        setRestyleFailures((list) => [...list, ...failed]);
-        setRepaintedNow((n) => n + answer.results.filter((r) => r.outcome === 'drawn').length);
-        setOtherStyle(answer.remaining);
-        if (answer.remaining === 0 || answer.results.length === 0 || skip.length >= 200 || stop.current) break;
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('Request failed.'));
-    } finally {
-      setRestyling(false);
-    }
-  }
-
+  const b = usePictureBackfill();
+  const busy = b.running || b.collecting;
   const cents = (value: number) => value.toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
+  const work = b.counts ? b.counts.candidates + b.counts.missing : 0;
 
   return (
     <section aria-labelledby="sketches-title" className="rounded-2xl border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-4 space-y-3">
       <h3 id="sketches-title" className="text-sm font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-2">
-        <PenLine className="w-4 h-4 text-sk-primary dark:text-primary" aria-hidden="true" />
-        {t('Drawings of dishes')}
+        <Palette className="w-4 h-4 text-sk-primary dark:text-primary" aria-hidden="true" />
+        {t('Pictures of dishes')}
       </h3>
       <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl">
-        {t('A recipe without a photo of the dish, or whose photo is a cookbook page or a handwritten card, can get a painted or drawn picture of the dish in its place. The photo stays in the recipe\'s gallery. Image models have no free allowance: the Gemini key needs billing, or every drawing fails and the recipe keeps its photo. Off until a model is chosen.')}
+        {t('A recipe without a photo of the dish, or whose owner chose its painting over the photo, shows a painting of the dish. Each scene is painted in every style through Gemini\'s Batch mode: half the price, finished within a day. Image models have no free allowance: the Gemini key needs billing. Off until a model is chosen.')}
       </p>
+
       <label className="flex flex-wrap items-center gap-3 text-sm text-zinc-700 dark:text-zinc-200">
         <span>{t('Image model')}</span>
         <select
-          value={model ?? ''}
-          disabled={savingModel || busy}
-          onChange={(e) => chooseModel(e.target.value || null)}
+          value={b.model ?? ''}
+          disabled={b.savingModel || busy}
+          onChange={(e) => b.chooseModel(e.target.value || null)}
           className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5"
         >
           <option value="">{t('Off')}</option>
@@ -199,87 +60,81 @@ export function SketchBackfill() {
             </option>
           ))}
         </select>
-        {savingModel && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+        {b.savingModel && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
       </label>
-      <div className="space-y-1">
-        <label className="flex flex-wrap items-center gap-3 text-sm text-zinc-700 dark:text-zinc-200">
-          <span>{t('Picture style')}</span>
-          <select
-            value={style ?? ''}
-            disabled={style === null || savingStyle || busy}
-            onChange={(e) => chooseStyle(e.target.value)}
-            className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5"
-          >
-            {style === null && <option value="" />}
-            {SKETCH_STYLES.map((s) => (
-              <option key={s.id} value={s.id}>{t(s.label)}</option>
-            ))}
-          </select>
-          {savingStyle && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-        </label>
+
+      <div className="space-y-1.5">
+        <p id="sketches-default-style" className="text-sm text-zinc-700 dark:text-zinc-200">{t('Default style for everyone who has not chosen')}</p>
+        <div role="group" aria-labelledby="sketches-default-style" className="flex flex-wrap items-center gap-2">
+          {DEFAULT_STYLES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={b.style === id}
+              disabled={b.style === null || b.savingStyle || busy}
+              onClick={() => { if (b.style !== id) void b.chooseStyle(id); }}
+              className={`${chipClass(b.style === id)} disabled:opacity-60`}
+            >
+              {styleLabel(id)}
+            </button>
+          ))}
+          {b.savingStyle && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+        </div>
         <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-2xl">
-          {t('New pictures are made in this style, each dish in a setting of its own. Pictures already made keep theirs until they are drawn again.')}
+          {t('Everyone can choose their own style in Settings. Every style is painted with each scene, so changing this paints nothing.')}
         </p>
       </div>
-      {(otherStyle !== null && (otherStyle > 0 || repaintedNow > 0 || restyleFailures.length > 0)) && (
-        <div className="space-y-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 px-4 py-3">
-          {otherStyle > 0 && (
-            <p className="text-sm text-zinc-700 dark:text-zinc-200 max-w-2xl">
-              {tn(
-                otherStyle,
-                '{n} recipe shows a picture in another style. Painted again, the new picture becomes its cover; the old one stays among its photos.',
-                '{n} recipes show a picture in another style. Painted again, each new picture becomes the cover; the old ones stay among the photos.',
-              )}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
-            {restyling ? (
-              <Button variant="outline" onClick={() => { stop.current = true; }} className="gap-1.5">
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                {t('Stop')}
-              </Button>
-            ) : otherStyle > 0 && (
-              <Button variant="outline" onClick={restyle} disabled={!model || running}>
-                {t('Paint again in this style')}
-              </Button>
-            )}
-            {repaintedNow > 0 && (
-              <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
-                {t('{made} new in this run.', { made: repaintedNow })}
-              </p>
-            )}
-          </div>
-          {restyleFailures.length > 0 && (
-            <div role="alert" className="text-sm text-red-700 dark:text-red-400 space-y-1">
-              <p>{t('{failed} could not be painted again; they keep their picture.', { failed: restyleFailures.length })}</p>
-              <p className="text-xs break-words">{restyleFailures[0].title}: {restyleFailures[0].error}</p>
-            </div>
-          )}
-        </div>
-      )}
+
+      <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
+        {b.counts && [
+          tn(b.counts.candidates, '{n} recipe without a scene', '{n} recipes without a scene'),
+          tn(b.counts.waiting, '{n} picture waiting', '{n} pictures waiting'),
+          t('{n} failed', { n: b.counts.failed }),
+          ...(b.counts.missing > 0 ? [tn(b.counts.missing, '{n} scene lacking a style', '{n} scenes lacking a style')] : []),
+        ].join(' · ')}
+      </p>
+
       <div className="flex flex-wrap items-center gap-3">
-        {running ? (
-          <Button variant="outline" onClick={() => { stop.current = true; }} className="gap-1.5">
+        {b.running ? (
+          <Button variant="outline" onClick={b.stop} className="gap-1.5">
             <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             {t('Stop')}
           </Button>
         ) : (
-          <Button variant="outline" onClick={run} disabled={!model || !remaining || restyling}>{t('Draw missing pictures')}</Button>
+          <Button variant="outline" onClick={b.run} disabled={!b.model || b.collecting || work === 0}>
+            {t('Paint scenes in every style (batch)')}
+          </Button>
         )}
-        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">
-          {remaining === null
-            ? ''
-            : t('{drawn} drawn so far, {remaining} recipes to look at.', { drawn: drawn ?? 0, remaining })}
-          {madeNow > 0 && ` ${t('{made} new in this run.', { made: madeNow })}`}
-        </p>
+        <Button variant="outline" onClick={b.collect} disabled={busy} className="gap-1.5">
+          {b.collecting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+          {t('Collect finished pictures')}
+        </Button>
       </div>
-      {failures.length > 0 && (
-        <div role="alert" className="text-sm text-red-700 dark:text-red-400 space-y-1">
-          <p>{t('{failed} could not be drawn; they keep their photo.', { failed: failures.length })}</p>
-          <p className="text-xs break-words">{failures[0].title}: {failures[0].error}</p>
+      {(b.queuedNow > 0 || b.collected) && (
+        <div className="text-sm text-zinc-600 dark:text-zinc-300 space-y-0.5">
+          {b.queuedNow > 0 && <p>{t('{n} queued in this run.', { n: b.queuedNow })}</p>}
+          {b.collected && (
+            <p>{t('{done} collected, {failed} failed, {waiting} still waiting.', { ...b.collected })}</p>
+          )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+
+      {b.failures.length > 0 && (
+        <div role="alert" className="text-sm text-red-700 dark:text-red-400 space-y-1">
+          {b.refused && (
+            <p>{t('Batch mode refused every batch, so the run stopped: {error}', { error: translateMessage(b.refused) })}</p>
+          )}
+          <p>
+            {tn(
+              b.failures.length,
+              '{n} could not be queued; the recipe keeps the picture it shows.',
+              '{n} could not be queued; the recipes keep the pictures they show.',
+            )}
+          </p>
+          <p className="text-xs break-words">{b.failures[0].title}: {translateMessage(b.failures[0].error ?? 'Request failed.')}</p>
+        </div>
+      )}
+      {b.error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{b.error}</p>}
     </section>
   );
 }

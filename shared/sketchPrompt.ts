@@ -1,131 +1,201 @@
 /**
- * The prompt for a picture of a dish: a style the admin chooses for every
- * picture (`settings.sketch_style`, migration 0092; Admin → System), the
- * dish's own look (`recipes.dish_look`, 0084), up to three raw ingredients
- * laid beside it (`recipes.sketch_ingredients`, 0091) and, for a painted
- * style, where it stands. Shared because the server sends it to the image
- * model (api/_lib/sketch.ts) and Admin shows it per recipe with Copy, to try
- * in an image model by hand.
+ * The prompt for a picture of a dish. A style says only how a picture is
+ * painted (an epoch, never a painter's name in the app); where and how the
+ * dish is seen is the scene (`recipe_scenes`, written per recipe); what the
+ * dish looks like is `recipes.dish_look` (0084) and up to three raw
+ * ingredients laid beside it are `recipes.sketch_ingredients` (0091).
+ * Shared because the server sends the prompt to the image model and Admin
+ * shows it per recipe with Copy, to try in an image model by hand.
  *
- * The ingredients are what a cookbook photo lays beside a dish to say what
- * kind it is: in black marker a chocolate mousse is a blob in a glass until a
- * broken bar of chocolate lies next to it.
+ * Pop Art and Modern each have variants, one of which a scene gets by a hash
+ * of its id, so the same scene is always painted the same way. Surprise me has
+ * no text of its own: its prompt is written per scene by a language model
+ * (api/_lib/scenes.ts) and only the closing paragraph is fixed here.
  *
- * The setting is put together per recipe from one choice of each part
- * (surface, cloth, background, light), picked by the recipe's id: every
- * picture is painted the same way, but not on the same table in front of the
- * same wall. Picked, not left to the image model, which given the same style
- * paints the same room every time; and not asked of a language model, which
- * would cost a call per picture and has favourites of its own. The same
- * recipe gets the same setting each time it is drawn, so the copied prompt is
- * the prompt that is sent.
+ * `marker` (the first style) is no longer offered, but a stored `marker` and a
+ * file name carrying it are still read, for pictures made before.
  */
 
-export interface SketchSetting {
-  surface: readonly string[];
-  cloth: readonly string[];
-  background: readonly string[];
-  light: readonly string[];
+export type PictureStyleId = 'baroque' | 'impressionism' | 'cezanne' | 'cubism' | 'pop' | 'modern' | 'surprise';
+
+export interface PictureVariant {
+  id: string;
+  /** English, translated in the app (src/i18n/de). */
+  label: string;
+  style: string;
+  /** The picture has no place of its own: the scene gives the viewpoint and the moment only. */
+  flatGround: boolean;
 }
 
-export interface SketchStyle {
-  id: string;
-  /** Shown in Admin → System; English, translated in the app (src/i18n/de/admin.ts). */
+export interface PictureStyle {
+  id: PictureStyleId;
+  /** An epoch, never a painter. English, translated in the app (src/i18n/de). */
   label: string;
-  /** How every picture is made, whatever the dish. */
+  /** How every picture is made, whatever the dish. Empty when `variants` carry it, and for Surprise me. */
   style: string;
-  /** Where the dish stands; none for a style drawn on empty paper. */
-  setting?: SketchSetting;
-  /**
-   * Ink on paper: the server lays every picture on exactly this paper with
-   * this ink (api/_lib/evenPaper.ts), since an image model gives each one a
-   * paper of its own. #RRGGBB.
-   */
-  onPaper?: { paper: string; ink: string };
+  variants?: readonly PictureVariant[];
   /** How the ingredients beside the dish are made: "…, smaller and <beside>: …". */
   beside: string;
-  /** The prompt's last sentence. */
+  /** The prompt's last sentences. */
   last: string;
 }
 
-const MARKER: SketchStyle = {
-  id: 'marker',
-  label: 'Black marker on paper',
-  style: `A very simple drawing, like a quick doodle on a kitchen notepad.
-- Drawn with a thick black felt-tip marker: bold, confident, slightly wobbly lines of one weight.
-- On plain, light cream paper of one even colour: evenly lit, no shadows, no paper texture, no darker edges.
-- Simple shapes, almost an icon, no shading, no hatching, no colour fills.
-- No text, no letters, no numbers, no labels or printing on packaging, no people, no hands, no table or background.
-- The dish centred, seen from slightly above, with plenty of empty paper around it. Landscape, 4:3.`,
-  // A light cream, and the app's own dark text colour (--sk-on-surface).
-  // The prompt asks for that paper in words, not as a colour code: image
-  // models keep to neither, and a code in a prompt can come back written in
-  // the picture. So the colour is set afterwards, on the server.
-  onPaper: { paper: '#F2EBDC', ink: '#1B1C1A' },
-  beside: 'drawn the same way, as in a cookbook photo',
-  last: 'Nothing else in the picture.',
+const NO_TEXT = 'No text, no letters, no numbers, no labels or printing on packaging, no people, no hands.';
+// Not "No other objects": it follows the scene and what lies beside the dish, which it must not take away.
+const LAST = 'Nothing else in the picture beyond what is described. Landscape, 4:3.';
+
+const BAROQUE: PictureStyle = {
+  id: 'baroque',
+  label: 'Baroque',
+  style: `An oil painting in the manner of Willem Claesz. Heda's Dutch breakfast still lifes of the 1630s.
+- A nearly monochrome, tonal palette of silvery greys, olive greens, warm browns and muted golds; the food the warmest thing in the picture.
+- Smooth, fine brushwork with no visible strokes; light and shadow strongly modelled, gleaming highlights and crisp reflections on pewter, glass and silver.
+- Deep shadows and muted, glowing tones; a calm, solemn mood.
+- ${NO_TEXT}`,
+  beside: 'painted the same way, as in a still life',
+  last: LAST,
 };
 
-// Chosen by the owner on 2026-12-12, and the default.
-const CEZANNE: SketchStyle = {
+const IMPRESSIONISM: PictureStyle = {
+  id: 'impressionism',
+  label: 'Impressionism',
+  style: `An oil painting in the manner of Édouard Manet's late still lifes.
+- Quick, fluid, loose brushstrokes laid wet into wet; each form suggested in a few confident strokes rather than drawn in detail.
+- Fresh, luminous colour; touches of pure black used as a colour; whites with a hint of pink and pale green.
+- A simple, uncluttered arrangement.
+- ${NO_TEXT}`,
+  beside: 'painted the same way, as in a still life',
+  last: LAST,
+};
+
+const CEZANNE: PictureStyle = {
   id: 'cezanne',
-  label: 'Still life after Cézanne',
+  label: 'Post-Impressionism',
   style: `An oil painting in the manner of Paul Cézanne's still lifes.
 - Short, parallel, slanting brushstrokes laid side by side in small patches of colour; the shapes are built from colour, not from outlines, with a few dark blue contour lines left visible.
 - Palette of warm ochres, oranges, earthy greens, deep Prussian blue and greyish whites.
-- Solid, slightly heavy, geometric forms; the surface the dish stands on tilted a little towards the viewer, as if seen from two angles at once.
-- No text, no letters, no numbers, no labels or printing on packaging, no people, no hands.
-- The dish in the centre, seen from slightly above. Landscape, 4:3.`,
-  setting: {
-    surface: [
-      'a plain wooden table',
-      'a dark wooden sideboard',
-      'a worn kitchen table of light wood',
-      'a small round table',
-      'a stone ledge',
-      'a rough table of dark, knotted wood',
-    ],
-    cloth: [
-      'a white tablecloth with soft, heavy folds',
-      'a blue-and-ochre patterned cloth, half pulled back',
-      'no cloth',
-      'a green-grey cloth draped over one edge',
-      'a white cloth bunched up at the back',
-    ],
-    background: [
-      'a muted blue-grey wall',
-      'a warm ochre wall',
-      'a deep green curtain',
-      'a pale terracotta wall',
-      'a dark brown panelled wall',
-      'a pale wall with the edge of a window frame',
-    ],
-    light: [
-      'in soft daylight from the left',
-      'in warm afternoon light from the right',
-      'in even, slightly grey daylight',
-      'in low light from the left, with long soft shadows',
-    ],
-  },
+- Solid, slightly heavy, geometric forms, flattened as if seen from two angles at once.
+- ${NO_TEXT}`,
   beside: 'painted the same way, as in a still life',
-  last: 'No other objects.',
+  last: LAST,
 };
 
-export const SKETCH_STYLES: readonly SketchStyle[] = [CEZANNE, MARKER];
+const CUBISM: PictureStyle = {
+  id: 'cubism',
+  label: 'Cubism',
+  style: `A synthetic cubist painting in the manner of Juan Gris's still lifes of the 1910s and 1920s.
+- The dish and the things around it broken into clear, flat, interlocking planes and seen from several angles at once: the top and the side shown together in one image.
+- Crisp geometric shapes with clean edges; flat areas of colour with little shading; a few planes filled with wood grain or a simple pattern.
+- A calm palette of deep blues, warm browns, ochres, greys and black, with a few clear whites.
+- The dish still recognisable at first glance.
+- ${NO_TEXT} No newspaper.`,
+  beside: 'painted the same way, broken into planes',
+  last: LAST,
+};
 
-/**
- * Until the admin chooses another (and before migration 0092): the painted
- * style, the owner's choice. The marker was the first style.
- */
-export const DEFAULT_SKETCH_STYLE = CEZANNE.id;
+const POP: PictureStyle = {
+  id: 'pop',
+  label: 'Pop Art',
+  style: '',
+  variants: [
+    {
+      id: 'frosting',
+      label: 'Frosting',
+      flatGround: false,
+      style: `A painting in American Pop Art style of the early 1960s, in which cakes and diner food are painted as bright, glorified objects.
+- Thick, creamy, buttery oil paint laid on like frosting, the brushstrokes following the shape of the food.
+- Bright, sunny colours; strong, clear light; the edges of the food and its shadows outlined with thin halos of pure blue, orange and turquoise.
+- The dish shown simply, like an item in a display case.
+- ${NO_TEXT}`,
+    },
+    {
+      id: 'screen-print',
+      label: 'Screen print',
+      flatGround: true,
+      style: `A Pop Art screen print from the 1960s.
+- Flat areas of bold, unmixed colour (hot pink, orange, turquoise, lemon yellow), printed slightly out of register over the black outlines, as in a silkscreen.
+- Strong black outlines and a few flat shadows; no brushstrokes, no gradients.
+- The dish shown as a single iconic object.
+- ${NO_TEXT} No brand names, no logos.`,
+    },
+    {
+      id: 'sculpture',
+      label: 'Sculpture',
+      flatGround: true,
+      style: `A photograph of a Pop Art sculpture of the 1960s, in a white gallery.
+- The dish as an oversized soft sculpture, several metres long, sewn from stuffed canvas and glossy vinyl, slightly slumped, with visible stitched seams, resting on a low plinth.
+- Bright, slightly exaggerated colours; clean white walls, a pale concrete floor, even gallery lighting with soft shadows.
+- Seen at eye level from a little distance, so that its size is felt; no visitors in the room.
+- ${NO_TEXT} No wall labels.`,
+    },
+  ],
+  beside: 'made the same way',
+  last: LAST,
+};
 
-export function isSketchStyle(id: unknown): id is string {
-  return typeof id === 'string' && SKETCH_STYLES.some((s) => s.id === id);
+const MODERN: PictureStyle = {
+  id: 'modern',
+  label: 'Modern',
+  style: '',
+  variants: [
+    {
+      id: 'abstract',
+      label: 'Abstract',
+      flatGround: true,
+      style: `An abstract painting in the spirit of mid-20th-century geometric abstraction.
+- The dish reduced to a few bold, simple shapes: rectangles, circles, arcs and stripes; no realistic detail, no depth.
+- Large flat fields of strong colour taken from the dish's own colours, with one accent of cobalt blue, crisp edges, a little visible canvas texture.
+- A balanced, asymmetric composition with plenty of open space; the dish should still be guessable from its shapes and colours.
+- ${NO_TEXT}`,
+    },
+    {
+      id: 'illustration',
+      label: 'Illustration',
+      flatGround: true,
+      style: `A contemporary editorial illustration, as in a modern food magazine.
+- Flat, simplified shapes without outlines, a subtle grain or risograph texture, a few soft gradients.
+- A limited, fresh palette taken from the dish's own colours, with off-white.
+- Playful and graphic, with long shadows.
+- ${NO_TEXT}`,
+    },
+  ],
+  beside: 'made the same way',
+  last: LAST,
+};
+
+/** Written per scene by a language model, so it has no text here (api/_lib/scenes.ts). */
+const SURPRISE: PictureStyle = {
+  id: 'surprise',
+  label: 'Surprise me',
+  style: '',
+  beside: '',
+  last: '',
+};
+
+/** The styles in the order they are offered. */
+export const PICTURE_STYLES: readonly PictureStyle[] = [BAROQUE, IMPRESSIONISM, CEZANNE, CUBISM, POP, MODERN, SURPRISE];
+
+export const PICTURE_STYLE_IDS: readonly PictureStyleId[] = PICTURE_STYLES.map((s) => s.id);
+
+/** The painted style, and the style of every picture made before the choice existed. */
+export const DEFAULT_SKETCH_STYLE: PictureStyleId = 'cezanne';
+
+/** Whether this is a style the app offers: false for `marker`, the retired first style. */
+export function isPictureStyle(id: unknown): id is PictureStyleId {
+  return typeof id === 'string' && PICTURE_STYLES.some((s) => s.id === id);
 }
 
-/** The style with this id; anything else is the default. */
-export function sketchStyleFor(id: unknown): SketchStyle {
-  return SKETCH_STYLES.find((s) => s.id === id) ?? CEZANNE;
+/**
+ * The style a picture was made in, from its file name:
+ * `sketches/<recipe id>-<style>-<8 hex>.<ext>`. `marker` for a file with no
+ * style in its name (the first pictures) and for any word that is not one of
+ * ours, such as the last group of a recipe id when there is no style: a
+ * picture of unknown origin is read as the legacy one.
+ */
+export function styleOfFile(url: string): string {
+  const match = /-([^-/]+)-[0-9a-f]{8}\.[a-z0-9]+(?:[?#].*)?$/i.exec(url);
+  const word = match?.[1];
+  return word && (isPictureStyle(word) || word === 'marker') ? word : 'marker';
 }
 
 /**
@@ -133,7 +203,7 @@ export function sketchStyleFor(id: unknown): SketchStyle {
  * number on server and browser. FNV-1a alone mixes its low bits poorly, and a
  * remainder by 4, 5 or 6 reads only those: 300 recipes got 149 settings.
  */
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -147,15 +217,11 @@ function hash(text: string): number {
   return h >>> 0;
 }
 
-/**
- * Where the dish stands in this recipe's picture, or null for a style that
- * has no setting. Each part is picked on its own, from the recipe's id.
- */
-export function settingFor(style: SketchStyle, recipeId: string): string | null {
-  const parts = style.setting;
-  if (!parts) return null;
-  const pick = (name: keyof SketchSetting) => parts[name][hash(`${recipeId}:${name}`) % parts[name].length];
-  return `The dish stands on ${pick('surface')}, with ${pick('cloth')}, in front of ${pick('background')}, ${pick('light')}.`;
+/** The variant a scene is painted in for a style that has some, else null. Stable per scene. */
+export function variantFor(styleId: PictureStyleId, sceneId: string): string | null {
+  const variants = PICTURE_STYLES.find((s) => s.id === styleId)?.variants;
+  if (!variants?.length) return null;
+  return variants[hash(`${sceneId}:variant`) % variants.length].id;
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -164,28 +230,75 @@ function listed(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-export interface SketchPromptOptions {
-  /** A style id; missing or unknown is the default. */
-  style?: unknown;
-  /** Picks the setting, for a style that has one. */
-  recipeId?: string;
-  /** The setting as written, in place of the one the id picks (Admin → Prompts). */
-  setting?: string;
+export interface PicturePromptInput {
+  style: PictureStyleId;
+  /** A variant id of that style; missing or unknown is the style's first. */
+  variant?: string | null;
+  /** Where and how the dish is seen: a scene's text. */
+  scene: string;
+  dishLook: string;
+  ingredients?: readonly string[] | null;
 }
 
-/** The full prompt for one dish, with the ingredients to lay beside it if any. */
-export function sketchPrompt(
-  dishLook: string,
-  ingredients: readonly string[] | null = null,
-  options: SketchPromptOptions = {},
-): string {
-  const style = sketchStyleFor(options.style);
-  const beside = (ingredients ?? []).map((i) => i.trim()).filter(Boolean);
-  const setting = style.setting
-    ? options.setting ?? (options.recipeId ? settingFor(style, options.recipeId) : null)
-    : null;
+/** The full prompt for one dish in one painted style; Surprise me has no fixed prompt and throws. */
+export function picturePrompt(input: PicturePromptInput): string {
+  const style = PICTURE_STYLES.find((s) => s.id === input.style);
+  if (!style || style.id === 'surprise') throw new Error('Surprise me has no prompt of its own: it is written per scene.');
+  const variant = style.variants ? style.variants.find((v) => v.id === input.variant) ?? style.variants[0] : null;
+  const how = variant?.style ?? style.style;
+  const scene = [`The scene: ${input.scene.trim()}`, variant?.flatGround ? "Keep the scene's viewpoint and moment; leave out its place." : null]
+    .filter(Boolean).join(' ');
+  const beside = (input.ingredients ?? []).map((i) => i.trim()).filter(Boolean);
   const ending = beside.length
     ? `Beside the dish, smaller and ${style.beside}: ${listed(beside)}. Laid loosely next to the dish, not on it. ${style.last}`
     : style.last;
-  return [style.style, `The dish: ${dishLook.trim()}`, setting, ending].filter(Boolean).join('\n\n');
+  return [how, scene, `The dish: ${input.dishLook.trim()}`, ending].join('\n\n');
+}
+
+/** The fixed last paragraph of a Surprise me text. */
+export function surpriseTail(): string {
+  return `${NO_TEXT} Landscape, 4:3.`;
+}
+
+/**
+ * The places the first pictures were set in (a still life after Cézanne, one
+ * table, cloth, wall and light per recipe, picked by its id). A scene made
+ * from such a picture keeps that text, and repainting it uses it again.
+ */
+const LEGACY_SETTING = {
+  surface: [
+    'a plain wooden table',
+    'a dark wooden sideboard',
+    'a worn kitchen table of light wood',
+    'a small round table',
+    'a stone ledge',
+    'a rough table of dark, knotted wood',
+  ],
+  cloth: [
+    'a white tablecloth with soft, heavy folds',
+    'a blue-and-ochre patterned cloth, half pulled back',
+    'no cloth',
+    'a green-grey cloth draped over one edge',
+    'a white cloth bunched up at the back',
+  ],
+  background: [
+    'a muted blue-grey wall',
+    'a warm ochre wall',
+    'a deep green curtain',
+    'a pale terracotta wall',
+    'a dark brown panelled wall',
+    'a pale wall with the edge of a window frame',
+  ],
+  light: [
+    'in soft daylight from the left',
+    'in warm afternoon light from the right',
+    'in even, slightly grey daylight',
+    'in low light from the left, with long soft shadows',
+  ],
+} as const;
+
+/** The legacy setting sentence for a recipe, the same every time. */
+export function legacySetting(recipeId: string): string {
+  const pick = (name: keyof typeof LEGACY_SETTING) => LEGACY_SETTING[name][hash(`${recipeId}:${name}`) % LEGACY_SETTING[name].length];
+  return `The dish stands on ${pick('surface')}, with ${pick('cloth')}, in front of ${pick('background')}, ${pick('light')}.`;
 }

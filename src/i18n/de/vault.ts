@@ -209,6 +209,13 @@ const vault: Record<string, string> = {
   'Adjusting quantities for a different number of servings. Mostly arithmetic with unit conversions.':
     'Mengen an eine andere Portionenzahl anpassen. Vor allem Rechnen mit Einheitenumrechnung.',
   'Questions about a recipe': 'Fragen zum Rezept',
+  'Picture scenes': 'Bildszenen',
+  'Pictures painted in a batch': 'Bilder aus dem Sammelauftrag',
+  'Writing where and how a dish is seen in a new picture: the viewpoint, the moment, the place. Short writing from a given direction, so it runs on Sonnet.':
+    'Aufschreiben, wo und wie ein Gericht in einem neuen Bild zu sehen ist: Blickwinkel, Augenblick, Ort. Kurzer Text nach einer vorgegebenen Richtung, deshalb läuft es auf Sonnet.',
+  'Surprise me pictures': 'Überrasch-mich-Bilder',
+  'Inventing a free, imaginative picture of a dish for the Surprise me style. The one task that needs imagination, so it runs on Opus.':
+    'Ein freies, fantasievolles Bild eines Gerichts für den Stil „Überrasch mich“ erfinden. Die einzige Aufgabe, die Fantasie braucht, deshalb läuft sie auf Opus.',
   'Answering a question about the open recipe: a substitute, frozen instead of fresh, a step that went wrong. A judgement about food, sometimes about food safety, so it runs on Sonnet.':
     'Eine Frage zum geöffneten Rezept beantworten: ein Ersatz, gefroren statt frisch, ein Schritt, der schiefging. Ein Urteil übers Essen, manchmal über Lebensmittelsicherheit, deshalb läuft es auf Sonnet.',
   'Merging the meal plan into one list and grouping it by aisle. Repetitive and well within a cheap model.':

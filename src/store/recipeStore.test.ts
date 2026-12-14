@@ -525,3 +525,87 @@ describe('shopping list', () => {
     expect(useRecipeStore.getState().shoppingList.map((i) => i.item)).toEqual(['coffee']);
   });
 });
+
+describe('the viewer\'s painting', () => {
+  const selects = () => calls.filter((c) => c.table === 'recipes' && c.op === 'select').map((c) => c.args[0]);
+
+  it('asks for the two computed fields with every list read', async () => {
+    queueResult([recipe()]);
+    await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
+    expect(selects()[0]).toBe('*, painting, painting_over_photo');
+  });
+
+  it('asks again without them when the database does not have them yet, and still shows the list', async () => {
+    queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
+    queueResult([recipe({ id: 'r1' })]);
+    await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
+    expect(selects()).toEqual(['*, painting, painting_over_photo', '*']);
+    expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1']);
+    expect(useRecipeStore.getState().loadError).toBe(false);
+  });
+
+  it('does the same when loading the next page', async () => {
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1' })], page: 0 });
+    queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
+    queueResult([recipe({ id: 'r2' })]);
+    await useRecipeStore.getState().loadMore();
+    expect(selects()).toEqual(['*, painting, painting_over_photo', '*']);
+    expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1', 'r2']);
+  });
+
+  it('does not retry for an unrelated error', async () => {
+    queueResult(null, { code: '42P01', message: 'relation does not exist' });
+    await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
+    expect(selects()).toHaveLength(1);
+    expect(useRecipeStore.getState().loadError).toBe(true);
+  });
+
+  it('a realtime row, which has no computed fields, leaves the painting alone', () => {
+    vi.useFakeTimers();
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1', painting: 'v.png', painting_over_photo: true })] });
+    useRecipeStore.getState().startPolling('r1');
+    channels[channels.length - 1].handler?.({ new: { id: 'r1', tags: ['Italian'], nutrition: { calories: 1 }, painting: null, painting_over_photo: null } });
+    const row = useRecipeStore.getState().recipes[0];
+    expect(row.tags).toEqual(['Italian']);
+    expect(row.painting).toBe('v.png');
+    expect(row.painting_over_photo).toBe(true);
+  });
+
+  it('the planner\'s embedded recipe carries the painting, and retries plain while the fields are missing', async () => {
+    queueResult(null, { code: '42703', message: 'column recipes_1.painting does not exist' });
+    queueResult([{ id: 'm1', recipe: recipe() }]);
+    await useRecipeStore.getState().fetchMealPlans();
+    const asked = calls.filter((c) => c.table === 'meal_plan' && c.op === 'select').map((c) => c.args[0]);
+    expect(asked).toEqual(['*, recipe:recipes(*, painting, painting_over_photo)', '*, recipe:recipes(*)']);
+    expect(useRecipeStore.getState().mealPlans).toHaveLength(1);
+  });
+});
+
+describe('the recipes shown in another style', () => {
+  it('compares the style rows with the person\'s own style, and again when that style changes', async () => {
+    queueResult([{ recipe_id: 'a', style: 'baroque' }, { recipe_id: 'b', style: 'cubism' }]);
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cezanne');
+    expect(useRecipeStore.getState().otherStyleIds).toEqual(['a', 'b']);
+
+    // Saving Cubism as the own style: b now shows the person's own, with the rows read again after.
+    queueResult([{ recipe_id: 'a', style: 'baroque' }, { recipe_id: 'b', style: 'cubism' }]);
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cubism');
+    expect(useRecipeStore.getState().otherStyleIds).toEqual(['a']);
+  });
+
+  it('reads the rows again after a style was written or cleared, and forgets them with the person', async () => {
+    queueResult([{ recipe_id: 'a', style: 'baroque' }]);
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cezanne');
+    queueResult([]);
+    await useRecipeStore.getState().reloadStyleChoices();
+    expect(useRecipeStore.getState().otherStyleIds).toEqual([]);
+    await useRecipeStore.getState().syncPictureStyle(null, 'cezanne');
+    expect(useRecipeStore.getState().styleChoicesReady).toBe(false);
+  });
+
+  it('shows nobody after a failed read rather than a wrong list', async () => {
+    queueResult(null, { message: 'down' });
+    await useRecipeStore.getState().syncPictureStyle('u1', 'cezanne');
+    expect(useRecipeStore.getState().otherStyleIds).toEqual([]);
+  });
+});

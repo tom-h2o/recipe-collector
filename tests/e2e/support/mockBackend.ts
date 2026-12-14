@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
+import { installPictures, type MockPictures, type PictureFixture } from './mockPictures';
 
 /**
  * Puts the app into a signed-in state without a real account.
@@ -104,9 +105,18 @@ interface Options {
    * the vault for another reason must not find a sheet over it.
    */
   newPerson?: boolean;
+  /**
+   * Pictures of dishes (migration 0093): scenes, pictures, waiting jobs and
+   * the person's choices, remembered across reads, with `my_picture_view`
+   * and the picture routes of /api/account (support/mockPictures.ts). The
+   * state is returned, so a spec can count requests and writes.
+   */
+  pictures?: PictureFixture;
 }
 
-export async function installMockBackend(page: Page, { verbose = false, theme, email, signedIn = true, newPerson = false }: Options = {}) {
+export async function installMockBackend(page: Page, options: Options & { pictures: PictureFixture }): Promise<MockPictures>;
+export async function installMockBackend(page: Page, options?: Options): Promise<void>;
+export async function installMockBackend(page: Page, { verbose = false, theme, email, signedIn = true, newPerson = false, pictures }: Options = {}): Promise<MockPictures | void> {
   const log = (...args: unknown[]) => { if (verbose) console.log(...args); };
   const user = email ? { ...MOCK_USER, email } : MOCK_USER;
 
@@ -172,4 +182,6 @@ export async function installMockBackend(page: Page, { verbose = false, theme, e
     },
     { storageKey: authStorageKey, user, themeChoice: theme ?? null, seedSession: signedIn, seen: !newPerson },
   );
+
+  if (pictures) return installPictures(page, user.id, MOCK_RECIPES, pictures);
 }

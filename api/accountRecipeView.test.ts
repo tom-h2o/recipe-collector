@@ -21,6 +21,8 @@ vi.mock('./_lib/supabase.js', async (importOriginal) => {
     select: () => chain,
     update: () => chain,
     eq: () => chain,
+    // The recipe's scenes (0093): none here.
+    order: async () => ({ data: [], error: null }),
     single: async () => ({ data: { ...ROW }, error: null }),
   };
   return {
@@ -61,6 +63,7 @@ describe("the admin's view of a recipe", () => {
     const { recipe } = res.body as { recipe: Record<string, unknown> };
     expect(recipe.title).toBe('Marmorkuchen');
     expect(recipe).not.toHaveProperty('notes');
+    expect((res.body as { scenes: unknown[] }).scenes).toEqual([]);
   });
 
   it('answers an edit without the notes too', async () => {

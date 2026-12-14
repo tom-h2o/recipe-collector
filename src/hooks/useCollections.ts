@@ -1,8 +1,11 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { recipePicture } from '../../shared/recipePicture';
+import { recipePicture, type PictureFields } from '../../shared/recipePicture';
+import { PAINTING_FIELDS, readWithPainting } from '../../shared/paintingFields';
 import type { KnownRecipes } from '@/lib/collectionCovers';
 import type { Collection, RecipeCollection } from '@/types';
+
+const PICTURE_COLUMNS = `id, image_url, sketch_url, cover_shows_dish, ${PAINTING_FIELDS}`;
 
 /** Ids per request when reading the collections' recipes, to keep the address short. */
 const IDS_PER_REQUEST = 100;
@@ -20,14 +23,14 @@ async function readRecipePictures(recipeIds: string[]): Promise<KnownRecipes> {
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) chunks.push(ids.slice(i, i + IDS_PER_REQUEST));
   try {
-    const answers = await Promise.all(chunks.map((chunk) => supabase
-      .from('recipes')
-      .select('id, image_url, sketch_url, cover_shows_dish')
-      .in('id', chunk)));
+    const answers = await Promise.all(chunks.map((chunk) => readWithPainting(
+      (columns) => supabase.from('recipes').select(columns).in('id', chunk),
+      PICTURE_COLUMNS,
+    )));
     const known = new Map<string, string | null>();
     for (const { data, error } of answers) {
       if (error || !data) return null;
-      for (const row of data as { id: string; image_url?: string | null; sketch_url?: string | null; cover_shows_dish?: boolean | null }[]) {
+      for (const row of data as unknown as (PictureFields & { id: string })[]) {
         known.set(row.id, recipePicture(row)?.url ?? null);
       }
     }

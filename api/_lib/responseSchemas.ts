@@ -220,3 +220,21 @@ export const coverCheckResponseSchema: Schema = {
   required: ['shows_dish'],
   propertyOrdering: ['shows_dish'],
 };
+
+export const sceneResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    scene: { type: Type.STRING },
+    title_en: { type: Type.STRING },
+    title_de: { type: Type.STRING },
+  },
+  required: ['scene', 'title_en', 'title_de'],
+  propertyOrdering: ['scene', 'title_en', 'title_de'],
+};
+
+export const surpriseResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: { picture: { type: Type.STRING } },
+  required: ['picture'],
+  propertyOrdering: ['picture'],
+};

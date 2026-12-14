@@ -39,8 +39,10 @@ vi.mock('./_lib/sketch.js', () => ({
   saveSketchModel: vi.fn(),
   readSketchStyle: () => h.readStyle(),
   saveSketchStyle: (...args: unknown[]) => h.saveStyle(...args),
-  restyleCandidates: async () => [],
-  illustrateRecipe: vi.fn(),
+}));
+vi.mock('./_lib/pictureAdmin.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./_lib/pictureAdmin.js')>(),
+  pictureCounts: async () => ({ candidates: 0, missing: 0, waiting: 0, failed: 0 }),
 }));
 vi.mock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
 
@@ -69,14 +71,27 @@ beforeEach(() => {
 
 describe('POST /api/account?action=sketch-style', () => {
   it('saves a style the app offers', async () => {
-    const res = await call('POST', { action: 'sketch-style' }, { style: 'marker' });
+    const res = await call('POST', { action: 'sketch-style' }, { style: 'baroque' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ style: 'marker' });
-    expect(h.saveStyle).toHaveBeenCalledWith(expect.anything(), 'marker');
+    expect(res.body).toEqual({ style: 'baroque' });
+    expect(h.saveStyle).toHaveBeenCalledWith(expect.anything(), 'baroque');
+  });
+
+  it('saves Cubism, one of the styles added with scenes (0093)', async () => {
+    const res = await call('POST', { action: 'sketch-style' }, { style: 'cubism' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ style: 'cubism' });
+  });
+
+  it('refuses the first style, black marker, which is no longer offered', async () => {
+    const res = await call('POST', { action: 'sketch-style' }, { style: 'marker' });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toEqual({ error: 'Not a picture style this app offers' });
+    expect(h.saveStyle).not.toHaveBeenCalled();
   });
 
   it('refuses a style it does not offer, and anything else in the request', async () => {
-    for (const body of [{ style: 'watercolour' }, { style: null }, {}, { style: 'marker', model: 'x' }]) {
+    for (const body of [{ style: 'watercolour' }, { style: 'marker' }, { style: 'surprise' }, { style: null }, {}, { style: 'baroque', model: 'x' }]) {
       const res = await call('POST', { action: 'sketch-style' }, body);
       expect(res.statusCode, JSON.stringify(body)).toBe(400);
     }
@@ -85,26 +100,35 @@ describe('POST /api/account?action=sketch-style', () => {
 
   it('is the admin\'s alone', async () => {
     h.userId.mockResolvedValue('someone-else');
-    expect((await call('POST', { action: 'sketch-style' }, { style: 'marker' })).statusCode).toBe(403);
+    expect((await call('POST', { action: 'sketch-style' }, { style: 'baroque' })).statusCode).toBe(403);
     h.userId.mockResolvedValue(null);
-    expect((await call('POST', { action: 'sketch-style' }, { style: 'marker' })).statusCode).toBe(401);
+    expect((await call('POST', { action: 'sketch-style' }, { style: 'baroque' })).statusCode).toBe(401);
     expect(h.saveStyle).not.toHaveBeenCalled();
   });
 });
 
 describe('the chosen style, read back', () => {
-  it('comes with the drawings card\'s counts', async () => {
+  it('comes with the pictures card\'s counts', async () => {
     const res = await call('GET', { tab: 'sketches' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toMatchObject({ model: 'gemini-nano-banana-3', style: 'cezanne', remaining: 0 });
+    expect(res.body).toEqual({ model: 'gemini-nano-banana-3', style: 'cezanne', candidates: 0, missing: 0, waiting: 0, failed: 0 });
   });
+});
 
-  it('is the style Admin → Prompts shows the drawing prompt in', async () => {
-    const painted = (await call('GET', { tab: 'prompts' })).body as { prompts: { id: string; text: string }[] };
-    expect(painted.prompts.find((p) => p.id === 'sketch')?.text).toMatch(/^An oil painting in the manner of Paul Cézanne's still lifes\./);
-    expect(painted.prompts.find((p) => p.id === 'sketch')?.text).toContain('«');
-    h.readStyle.mockResolvedValue('marker');
-    const drawn = (await call('GET', { tab: 'prompts' })).body as { prompts: { id: string; text: string }[] };
-    expect(drawn.prompts.find((p) => p.id === 'sketch')?.text).toMatch(/^A very simple drawing/);
+describe('Admin → Prompts', () => {
+  it('shows a picture prompt for every style and variant, whichever style is the default', async () => {
+    const ids = ['picture-baroque', 'picture-impressionism', 'picture-cezanne', 'picture-cubism', 'picture-pop-frosting',
+      'picture-pop-screen-print', 'picture-pop-sculpture', 'picture-modern-abstract', 'picture-modern-illustration'];
+    const listed = (await call('GET', { tab: 'prompts' })).body as { prompts: { id: string; text: string }[] };
+    const text = (id: string) => listed.prompts.find((p) => p.id === id)?.text ?? '';
+    for (const id of ids) expect(text(id), id).toMatch(/«[^»]+»/);
+    expect(text('picture-cezanne')).toMatch(/^An oil painting in the manner of Paul Cézanne's still lifes\./);
+    expect(text('picture-baroque')).toMatch(/^An oil painting in the manner of Willem Claesz\. Heda/);
+    expect(listed.prompts.map((p) => p.id)).not.toContain('sketch');
+    expect(listed.prompts.map((p) => p.id)).toEqual(expect.arrayContaining(['scene', 'surprise']));
+    // Surprise me is written per scene; its prompt is the Surprise me text call.
+    expect(listed.prompts.map((p) => p.id)).not.toContain('picture-surprise');
+    h.readStyle.mockResolvedValue('baroque');
+    expect((await call('GET', { tab: 'prompts' })).body).toEqual(listed);
   });
 });

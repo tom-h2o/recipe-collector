@@ -1,27 +1,29 @@
 import { findShortcutLink } from '../shared/shortcutLink.js';
+import { PAINTING_FIELDS, RECIPE_SELECT, readWithPainting } from '../shared/paintingFields.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { setCorsHeaders } from './_lib/cors.js';
 import {
-  getServerSupabase, getUserId, getSettings, canEditRecipe, userOwnsRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
+  getServerSupabase, getUserId, getSettings, userOwnsRecipe, resolveApiKey, saveModelConfig, GLOBAL_SETTINGS_ID, isAdminUser,
   AI_TASK_IDS, OFFERED_MODELS, type AiTask,
 } from './_lib/supabase.js';
 import { captureException } from './_lib/sentry.js';
 import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
-import { addSearchWordsAndQuestions, addYieldUnit, DailyLimitError } from './_lib/enrich.js';
-import { checkRateLimit } from './_lib/rateLimit.js';
+import { addSearchWordsAndQuestions, addYieldUnit } from './_lib/enrich.js';
 import { deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
-import { illustrateRecipe, readSketchModel, readSketchStyle, restyleCandidates, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
-import { isSketchStyle } from '../shared/sketchPrompt.js';
+import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
+import { BACKFILL_LIMIT, PicturesNotReadyError, backfillStep, pictureCounts, scenesOfRecipe } from './_lib/pictureAdmin.js';
+import { collectBatches } from './_lib/pictureBatch.js';
+import { newScene, repaint, chooseScene, deletePictures, collectPictures, PictureActionError } from './_lib/pictureActions.js';
+import { newSceneSchema, repaintSchema, useSceneSchema, deletePicturesSchema, collectPicturesSchema } from './_lib/schemas.js';
+import { isPictureStyle, type PictureStyleId } from '../shared/sketchPrompt.js';
 import { isSketchModel } from '../shared/sketchModels.js';
-
-/** A recipe whose cover is missing, not looked at yet, or not the dish (0085). */
-const SKETCH_WAITING = 'image_url.is.null,cover_shows_dish.is.null,cover_shows_dish.is.false';
 
 const MISSING_READING = 'search_keywords.is.null,ask_questions.is.null,dish_look.is.null,sketch_ingredients.is.null';
 /**
@@ -67,20 +69,23 @@ const sketchModelSchema = z.object({
   model: z.string().nullable().refine((id) => id === null || isSketchModel(id), { message: 'Not an image model this app offers' }),
 }).strict();
 
-/** The style of new pictures of dishes (0092). */
+/**
+ * The default style for everyone who has not chosen one (0092; a person's own
+ * choice since 0093). Surprise me is no one's default: it is written anew for
+ * every scene. Black marker, the first style, is no longer offered.
+ */
 const sketchStyleSchema = z.object({
-  style: z.string().refine(isSketchStyle, { message: 'Not a picture style this app offers' }),
+  style: z.string().refine((id) => isPictureStyle(id) && id !== 'surprise', { message: 'Not a picture style this app offers' }),
 }).strict();
 
-/** A person's own "Create a drawing". */
 /** One recipe, for drawing it and for deleting it. */
 const recipeIdSchema = z.object({ recipeId: z.string().uuid() }).strict();
 
-/** The drawings backfill: how many recipes this request looks at, and which to leave out. */
+/** The pictures backfill (0093): how much this request does, and which recipes and scenes the run leaves out. */
 const sketchesSchema = z.object({
-  limit: z.number().int().min(0).max(3).default(2),
+  limit: z.number().int().min(1).max(BACKFILL_LIMIT.max).default(BACKFILL_LIMIT.default),
   skip: z.array(z.string().uuid()).max(200).default([]),
-});
+}).strict();
 
 const feedbackStatusSchema = z.object({
   id: z.string().uuid(),
@@ -212,6 +217,36 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
   for (const row of covers.data ?? []) pathOf(row.image_url);
   // Missing in the minutes before the migration job: no drawings yet then.
   if (!sketches.error) for (const row of sketches.data ?? []) pathOf(row.sketch_url);
+  // Pictures of the scenes of their recipes (0093). Missing in the minutes
+  // before the migration job: no scenes yet then.
+  // Only a missing table is tolerated; any other error stops the deletion
+  // before anything is removed, since a file wrongly counted as theirs alone
+  // would be removed from under a copy.
+  const missingRelation = (err: { code?: string } | null) => err?.code === 'PGRST205' || err?.code === '42P01';
+  let scenesExist = true;
+  let scenePathCount = 0;
+  const mine = await supabase.from('recipes').select('id').eq('user_id', userId);
+  if (mine.error) throw mine.error;
+  const sceneIds: string[] = [];
+  for (const group of chunks((mine.data ?? []).map((r) => r.id as string))) {
+    const scenes = await supabase.from('recipe_scenes').select('id').in('recipe_id', group);
+    if (scenes.error) {
+      if (!missingRelation(scenes.error)) throw scenes.error;
+      scenesExist = false;
+      break;
+    }
+    sceneIds.push(...(scenes.data ?? []).map((s) => s.id as string));
+  }
+  for (const group of scenesExist ? chunks(sceneIds) : []) {
+    const pictures = await supabase.from('scene_pictures').select('url, storage_path').in('scene_id', group);
+    if (pictures.error) throw pictures.error;
+    for (const row of pictures.data ?? []) {
+      const before = paths.size;
+      if (row.storage_path) paths.add(row.storage_path as string);
+      else pathOf(row.url);
+      if (paths.size > before) scenePathCount++;
+    }
+  }
   if (paths.size === 0) return [];
 
   const shared = new Set<string>();
@@ -236,6 +271,45 @@ async function photosOnlyTheyUse(supabase: SupabaseClient, userId: string): Prom
         const path = byUrl.get(row.sketch_url as string);
         if (path) shared.add(path);
       }
+    }
+  }
+  // A scene of another user's recipe that names the same file, by path or by
+  // address (a legacy picture has no path): a copy shows it.
+  const sceneUrls = new Map([...paths].map((path) => [supabase.storage.from('recipe-images').getPublicUrl(path).data.publicUrl, path]));
+  const named = async (column: 'storage_path' | 'url', values: string[]) => {
+    const found: { path: string; sceneId: string }[] = [];
+    for (const group of chunks(values)) {
+      const { data, error } = await supabase.from('scene_pictures').select('storage_path, url, scene_id').in(column, group);
+      if (error) {
+        // Before the migration job there are no scenes, so none to keep a file
+        // for, unless this account's own scenes were found.
+        if (missingRelation(error) && scenePathCount === 0) return found;
+        throw error;
+      }
+      for (const row of data ?? []) {
+        const path = column === 'storage_path' ? (row.storage_path as string) : sceneUrls.get(row.url as string);
+        if (path) found.push({ path, sceneId: row.scene_id as string });
+      }
+    }
+    return found;
+  };
+  const namedBy = [...(await named('storage_path', [...paths])), ...(await named('url', [...sceneUrls.keys()]))];
+  if (namedBy.length > 0) {
+    const sceneRecipe = new Map<string, string>();
+    for (const group of chunks([...new Set(namedBy.map((n) => n.sceneId))])) {
+      const { data, error } = await supabase.from('recipe_scenes').select('id, recipe_id').in('id', group);
+      if (error) throw error;
+      for (const row of data ?? []) sceneRecipe.set(row.id as string, row.recipe_id as string);
+    }
+    const theirs = new Set<string>();
+    for (const group of chunks([...new Set(sceneRecipe.values())])) {
+      const { data, error } = await supabase.from('recipes').select('id').in('id', group).neq('user_id', userId);
+      if (error) throw error;
+      for (const row of data ?? []) theirs.add(row.id as string);
+    }
+    for (const n of namedBy) {
+      const recipeId = sceneRecipe.get(n.sceneId);
+      if (recipeId && theirs.has(recipeId)) shared.add(n.path);
     }
   }
   return [...paths].filter((p) => !shared.has(p));
@@ -422,17 +496,23 @@ async function getUsersPage(supabase: SupabaseClient, page: number, pageSize: nu
   return { users, total };
 }
 
-async function getRecipesPage(supabase: SupabaseClient, page: number, pageSize: number, search: string | undefined, ownerId: string | undefined) {
-  let query = supabase
-    .from('recipes')
-    .select('id, title, description, image_url, sketch_url, cover_shows_dish, tags, created_at, user_id, is_favourite, servings, prep_time_mins, cook_time_mins', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range(page * pageSize, page * pageSize + pageSize - 1);
-  if (search) query = query.ilike('title', `%${search}%`);
-  if (ownerId) query = query.eq('user_id', ownerId);
+const RECIPE_ROW_COLUMNS = `id, title, description, image_url, sketch_url, cover_shows_dish, tags, created_at, user_id, is_favourite, servings, prep_time_mins, cook_time_mins, ${PAINTING_FIELDS}`;
 
-  const { data, count, error } = await query;
+async function getRecipesPage(supabase: SupabaseClient, page: number, pageSize: number, search: string | undefined, ownerId: string | undefined) {
+  const ask = (columns: string) => {
+    let query = supabase
+      .from('recipes')
+      .select(columns, { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(page * pageSize, page * pageSize + pageSize - 1);
+    if (search) query = query.ilike('title', `%${search}%`);
+    if (ownerId) query = query.eq('user_id', ownerId);
+    return query;
+  };
+  // With the service key the painting fields answer for each recipe's owner.
+  const { data: rows, count, error } = await readWithPainting(ask, RECIPE_ROW_COLUMNS);
   if (error) throw error;
+  const data = (rows ?? []) as unknown as { id: string; user_id: string | null; [key: string]: unknown }[];
 
   const emailMap = await emailMapFor(supabase, (data ?? []).map((r) => r.user_id));
   const recipes = (data ?? []).map((r) => ({ ...r, user_email: r.user_id ? (emailMap[r.user_id] ?? null) : null }));
@@ -492,93 +572,56 @@ async function getLogsPage(supabase: SupabaseClient, page: number, pageSize: num
   return { logs, total: count ?? 0 };
 }
 
+/** Answers 503 for the minutes before the migration job has made the pictures' tables. */
+function picturesNotReady(res: VercelResponse, err: unknown) {
+  if (err instanceof PicturesNotReadyError) return res.status(503).json({ error: err.message });
+  throw err;
+}
+
 /**
- * The drawings backfill (migration 0085). Recipes that may need a drawing:
- * none yet, a description of the dish, and a cover that is missing, not looked
- * at, or not the dish. Each request takes a few (illustrateRecipe: the cover
- * check where needed, then the drawing; neither from anyone's allowance) and
- * says how many are left. `limit: 0` only counts, and says which model and style are set.
+ * The pictures card's numbers (migration 0093): which image model and default
+ * style are set, the recipes that show a painting and have no scene of their
+ * own, the scenes somebody sees that lack a style, and the jobs waiting in or
+ * failed by Batch mode. Reads only; no AI call (the card collects finished
+ * pictures through collect-pictures itself).
+ */
+async function sketchCountsRoute(res: VercelResponse, auth: string | undefined) {
+  await assertAdmin(auth);
+  const supabase = getServerSupabase();
+  try {
+    const [model, style, counts] = await Promise.all([readSketchModel(supabase), readSketchStyle(supabase), pictureCounts(supabase)]);
+    return res.status(200).json({ model, style, ...counts });
+  } catch (err) {
+    return picturesNotReady(res, err);
+  }
+}
+
+/**
+ * One step of the pictures backfill (pictureAdmin.ts): a scene for a few
+ * recipes, every style of it queued for Batch mode, then the styles seen
+ * scenes lack. Paints nothing at once and takes from nobody's allowance.
  */
 async function sketchesRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
   await assertAdmin(auth);
   const parsed = sketchesSchema.safeParse(input ?? {});
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
   const supabase = getServerSupabase();
-  const skip = parsed.data.skip.length ? `(${parsed.data.skip.join(',')})` : null;
-  const count = () => {
-    const q = supabase.from('recipes').select('id', { count: 'exact', head: true })
-      .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
-    return skip ? q.not('id', 'in', skip) : q;
-  };
-  const [model, style, before, drawn] = await Promise.all([
-    readSketchModel(supabase),
-    readSketchStyle(supabase),
-    count(),
-    supabase.from('recipes').select('id', { count: 'exact', head: true }).not('sketch_url', 'is', null),
-  ]);
-  if (before.error) {
-    if (before.error.code === '42703' || /sketch_url|cover_shows_dish|dish_look/.test(before.error.message ?? '')) {
-      return res.status(503).json({ error: 'Drawings need the latest database migration. Try again in a few minutes.' });
-    }
-    throw before.error;
-  }
-  // Recipes shown with a picture in another style, for "Paint again in this style".
-  const summary = { model, style, drawn: drawn.count ?? 0, restyle: (await restyleCandidates(supabase, style)).length };
-  if (parsed.data.limit === 0 || (before.count ?? 0) === 0) {
-    return res.status(200).json({ ...summary, results: [], remaining: before.count ?? 0 });
-  }
+  const model = await readSketchModel(supabase);
   if (!model) return res.status(409).json({ error: 'Drawing is off: choose an image model first.' });
-
-  let rows = supabase.from('recipes').select('id, title')
-    .is('sketch_url', null).not('dish_look', 'is', null).neq('dish_look', '').or(SKETCH_WAITING);
-  if (skip) rows = rows.not('id', 'in', skip);
-  const { data: batch, error: batchError } = await rows.order('created_at', { ascending: true }).limit(parsed.data.limit);
-  if (batchError) throw batchError;
-  const results = await Promise.all((batch ?? []).map(async (r) => ({
-    id: r.id as string,
-    title: r.title as string,
-    ...await illustrateRecipe(supabase, r.id as string, { model, style }),
-  })));
-  const after = await count();
-  if (after.error) throw after.error;
-  const failed = results.filter((r) => r.outcome === 'failed').length;
-  return res.status(200).json({
-    ...summary,
-    drawn: summary.drawn + results.filter((r) => r.outcome === 'drawn').length,
-    results,
-    remaining: Math.max(0, (after.count ?? 0) - failed),
-  });
+  try {
+    return res.status(200).json(await backfillStep(supabase, { ...parsed.data, model }));
+  } catch (err) {
+    return picturesNotReady(res, err);
+  }
 }
 
-/**
- * "Paint again in this style" (Admin → System → Drawings of dishes): recipes
- * shown with a picture the app made in another style (restyleCandidates) get
- * a new one in the chosen style, as if their owner had chosen New picture:
- * the old picture stays among the photos and the new one takes its place on
- * screen. A few per request, from no one's allowance; `skip` leaves out what
- * failed earlier in the run. `limit: 0` only counts.
- */
-async function restyleRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
-  await assertAdmin(auth);
-  const parsed = sketchesSchema.safeParse(input ?? {});
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
-  const supabase = getServerSupabase();
-  const [model, style] = await Promise.all([readSketchModel(supabase), readSketchStyle(supabase)]);
-  const skip = new Set(parsed.data.skip);
-  const waiting = async () => (await restyleCandidates(supabase, style)).filter((r) => !skip.has(r.id));
-  const before = await waiting();
-  if (parsed.data.limit === 0 || before.length === 0) {
-    return res.status(200).json({ model, style, results: [], remaining: before.length });
-  }
-  if (!model) return res.status(409).json({ error: 'Drawing is off: choose an image model first.' });
-
-  const results = await Promise.all(before.slice(0, parsed.data.limit).map(async (r) => ({
-    id: r.id,
-    title: r.title,
-    ...await illustrateRecipe(supabase, r.id, { model, style, force: true }),
-  })));
-  for (const r of results) if (r.outcome === 'failed') skip.add(r.id);
-  return res.status(200).json({ model, style, results, remaining: (await waiting()).length });
+/** Whether the call carries the schedule's secret (compared in constant time). Never true without one set. */
+function isCronCall(authorization: string | undefined): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  const given = Buffer.from(authorization ?? '');
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -588,6 +631,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const auth = req.headers.authorization as string | undefined;
 
   try {
+    // ── GET /api/account?tab=collect-pictures — the daily schedule ────────────
+    // Vercel sends `Authorization: Bearer <CRON_SECRET>` itself. Handled before
+    // anything that asks for a signed-in person, and never open: with no secret
+    // set every call is refused.
+    if (req.method === 'GET' && queryParam(req, 'tab') === 'collect-pictures') {
+      if (!isCronCall(auth)) return res.status(401).json({ error: 'Unauthorized' });
+      return res.status(200).json(await collectBatches(getServerSupabase(), {}));
+    }
+
     // ── The iPhone Shortcut key — any signed-in user, their own key only ──────
     // Handled first and only on these exact tab/action values, so nothing here
     // can fall through to the admin routes or to DELETE (account deletion).
@@ -644,11 +696,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await assertAdmin(auth);
 
       const supabase = getServerSupabase();
-      const { data: recipe, error } = await supabase
-        .from('recipes')
-        .select('*')
-        .eq('id', viewRecipeId)
-        .single();
+      // With the service key the painting fields answer for the owner.
+      const { data: recipe, error } = await readWithPainting(
+        (columns) => supabase.from('recipes').select(columns).eq('id', viewRecipeId).single(),
+        RECIPE_SELECT,
+      ) as { data: (Record<string, unknown> & { user_id?: string | null }) | null; error: unknown };
 
       if (error || !recipe) return res.status(404).json({ error: 'Recipe not found' });
 
@@ -658,13 +710,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         user_email = owner?.user?.email ?? null;
       }
 
-      return res.status(200).json({ recipe: withoutNotes(recipe), user_email });
+      // Its scenes and every picture's prompt (0093); none before the migration job.
+      const scenes = await scenesOfRecipe(supabase, viewRecipeId).catch((err: unknown) => {
+        console.warn('Could not read the recipe\'s scenes:', err instanceof Error ? err.message : String(err));
+        return [];
+      });
+
+      return res.status(200).json({ recipe: withoutNotes(recipe), user_email, scenes });
     }
 
     // ── GET /api/account — admin dashboard, paginated per tab ─────────────────
-    // ── GET /api/account?tab=sketches — admin: the drawings card's numbers ────
+    // ── GET /api/account?tab=sketches — admin: the pictures card's numbers ────
     if (req.method === 'GET' && queryParam(req, 'tab') === 'sketches') {
-      return await sketchesRoute(res, auth, { limit: 0 });
+      return await sketchCountsRoute(res, auth);
     }
 
     if (req.method === 'GET') {
@@ -706,8 +764,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Every prompt the app sends, made by the functions the endpoints call
       // (promptCatalog.ts), with the model each task runs on. Read-only.
       if (tab === 'prompts') {
-        const [settings, sketchStyle] = await Promise.all([getSettings(supabase, adminId), readSketchStyle(supabase)]);
-        return res.status(200).json({ prompts: promptCatalog(settings, { sketchStyle }) });
+        return res.status(200).json({ prompts: promptCatalog(await getSettings(supabase, adminId)) });
       }
 
       if (tab === 'health') {
@@ -870,30 +927,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ done: results.length - failed.length, changed, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
     }
 
-    // ── POST /api/account?action=draw — a person: draw one of their recipes ───
-    // "Create a drawing" / "Draw again" in the recipe's ⋯ menu, own
-    // recipes only, while the admin has drawing on (0085). One unit of the
-    // person's allowance, taken before the call. The drawing goes into the
-    // gallery; a failure leaves the recipe as it was.
-    if (req.method === 'POST' && queryParam(req, 'action') === 'draw') {
+    // ── Pictures (0093): a person's taps on a recipe's scenes ────────────────
+    // new-scene (also Create a picture), repaint, use-scene, delete-pictures,
+    // collect-pictures; the logic and the order of checks are in
+    // _lib/pictureActions.ts. `draw` is the same as new-scene, kept for a
+    // browser on the previous build, which also wants the two columns back.
+    const pictureAction = req.method === 'POST' ? queryParam(req, 'action') : undefined;
+    if (pictureAction && ['draw', 'new-scene', 'repaint', 'use-scene', 'delete-pictures', 'collect-pictures'].includes(pictureAction)) {
       const userId = await getUserId(auth);
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-      const parsed = recipeIdSchema.safeParse(req.body ?? {});
-      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
       const supabase = getServerSupabase();
-      if (!await canEditRecipe(supabase, parsed.data.recipeId, userId)) return res.status(403).json({ error: 'Forbidden' });
-      const model = await readSketchModel(supabase);
-      if (!model) return res.status(409).json({ error: 'Pictures are not switched on.' });
-      const rl = await checkRateLimit(supabase, userId);
-      if (!rl.allowed) return res.status(429).json({ error: new DailyLimitError(rl.limit).message });
-      const result = await illustrateRecipe(supabase, parsed.data.recipeId, { model, force: true });
-      if (result.outcome === 'no-look') {
-        return res.status(422).json({ error: 'This recipe has no description of the dish yet. Regenerate its tags first.' });
+      const body = req.body ?? {};
+      if (pictureAction === 'draw' || pictureAction === 'new-scene') {
+        const parsed = (pictureAction === 'draw' ? recipeIdSchema : newSceneSchema).safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        const done = await newScene(supabase, { recipeId: parsed.data.recipeId, userId });
+        if (pictureAction === 'new-scene') return res.status(200).json({ view: done.view });
+        return res.status(200).json({ sketch_url: done.picture.url, image_url: done.imageUrl, view: done.view });
       }
-      if (result.outcome !== 'drawn') {
-        return res.status(502).json({ error: 'The picture could not be created. The recipe stays as it was.' });
+      if (pictureAction === 'repaint') {
+        const parsed = repaintSchema.safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        return res.status(200).json(await repaint(supabase, { ...parsed.data, style: parsed.data.style as PictureStyleId, userId }));
       }
-      return res.status(200).json({ sketch_url: result.sketch_url, image_url: result.image_url });
+      if (pictureAction === 'use-scene') {
+        const parsed = useSceneSchema.safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        return res.status(200).json(await chooseScene(supabase, { ...parsed.data, userId }));
+      }
+      if (pictureAction === 'delete-pictures') {
+        const parsed = deletePicturesSchema.safeParse(body);
+        if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+        return res.status(200).json(await deletePictures(supabase, { ...parsed.data, userId }));
+      }
+      const parsed = collectPicturesSchema.safeParse(body);
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+      return res.status(200).json(await collectPictures(supabase, { ...parsed.data, userId }));
     }
 
     // ── POST /api/account?action=delete-recipe — a person: delete a recipe ────
@@ -923,9 +992,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ model: parsed.data.model });
     }
 
-    // ── POST /api/account?action=sketch-style — admin: the style of pictures ──
-    // settings.sketch_style (0092) on the global row: every picture made from
-    // now on is in it. Pictures already made keep theirs until drawn again.
+    // ── POST /api/account?action=sketch-style — admin: the default style ──────
+    // settings.sketch_style (0092) on the global row: since 0093 the style of
+    // everyone who has not chosen their own. Every style is painted with each
+    // scene, so switching paints nothing.
     if (req.method === 'POST' && queryParam(req, 'action') === 'sketch-style') {
       await assertAdmin(auth);
       const parsed = sketchStyleSchema.safeParse(req.body ?? {});
@@ -934,21 +1004,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ style: parsed.data.style });
     }
 
-    // ── POST /api/account?action=sketches — admin: drawings backfill ──────────
-    // Recipes that may need a drawing: none yet, a description of the dish,
-    // and a cover that is missing, not looked at, or not the dish. Each request
-    // takes a few (illustrateRecipe: the cover check where needed, then the
-    // drawing; neither from anyone's allowance) and says how many are left.
-    // `limit: 0` only counts, and says which model is set.
+    // ── POST /api/account?action=sketches — admin: pictures backfill ──────────
+    // A scene for each recipe that shows a painting and has none of its own,
+    // every style of it queued for Batch mode, then the styles seen scenes
+    // lack; a few per request, none painted at once, none from an allowance.
     if (req.method === 'POST' && queryParam(req, 'action') === 'sketches') {
       return await sketchesRoute(res, auth, req.body);
-    }
-
-    // ── POST /api/account?action=restyle — admin: paint again in this style ───
-    // Recipes shown with a picture in another style get one in the chosen
-    // style; the old one stays among the photos. `limit: 0` only counts.
-    if (req.method === 'POST' && queryParam(req, 'action') === 'restyle') {
-      return await restyleRoute(res, auth, req.body);
     }
 
     // ── POST /api/account?action=feedback-status — admin: new / seen / done ───
@@ -1047,7 +1108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
-    if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+    if (err instanceof HttpError || err instanceof PictureActionError) return res.status(err.status).json({ error: err.message });
     captureException(err);
     console.error('Account error:', err);
     // Never the raw message: a database error names tables and constraints.
