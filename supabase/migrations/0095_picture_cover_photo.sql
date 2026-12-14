@@ -14,6 +14,13 @@
 --
 -- picture_jobs.status also may be 'discarded': a batch picture that arrives
 -- after the same style was painted now is not stored.
+--
+-- And Random: a person's own settings.sketch_style may be 'random'. Every
+-- recipe without a style of its own then shows one of the seven styles
+-- (Creative included), drawn per recipe from the person's settings.sketch_seed;
+-- Shuffle again writes a new seed. picture_view() answers the style drawn as
+-- own_style and says so in random_style. The scene is chosen before the style
+-- and Random never touches it.
 
 -- ── The reader's own photo ──────────────────────────────────────────────────
 
@@ -132,11 +139,44 @@ alter table public.picture_jobs
   add constraint picture_jobs_status_check
   check (status in ('waiting', 'done', 'failed', 'discarded'));
 
+-- ── Random ──────────────────────────────────────────────────────────────────
+-- The deal Random draws by. null until first dealt (a save before this column
+-- existed), which draws as 0. Written by the person's own browser, like
+-- sketch_style; any integer works.
+alter table public.settings
+  add column if not exists sketch_seed integer;
+
+comment on column public.settings.sketch_seed is
+  'With sketch_style = ''random'' on a person''s own row: the deal each recipe''s style is drawn by (picture_view). A new one is a new deal (Shuffle again). null draws as 0.';
+
+comment on column public.settings.sketch_style is
+  'On a person''s own row: their own style of pictures, or ''random'' (a style drawn per recipe by sketch_seed). On the global row (id = 1): the default for everyone who has not chosen, always a style. An id from shared/sketchPrompt.ts; null: not chosen (the global default is cezanne).';
+
+-- The style Random gives a recipe: one of the seven, Creative included. The
+-- bigint cast keeps abs() from failing on the one hash with no positive
+-- counterpart.
+create or replace function public.random_picture_style(p_recipe uuid, p_seed integer)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select (array['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise'])
+         [1 + abs(hashtext(p_recipe::text || ':' || coalesce(p_seed, 0)::text)::bigint) % 7]
+$$;
+
+revoke all on function public.random_picture_style(uuid, integer) from public, anon, authenticated;
+
 -- ── Which picture a person sees ─────────────────────────────────────────────
--- As 0093, plus two answers: photo_url (the viewer's own cover photo, if it is
--- still one of the recipe's) and owner_painting_over_photo. A viewer whose
--- photo is gone loses their own painting_over_photo with it, unless it is true
--- (they chose the painting: that stays).
+-- As 0093, plus three answers: photo_url (the viewer's own cover photo, if it
+-- is still one of the recipe's), owner_painting_over_photo and random_style.
+-- A viewer whose photo is gone loses their own painting_over_photo with it,
+-- unless it is true (they chose the painting: that stays). A person whose own
+-- setting is Random has their own style for this recipe drawn by
+-- random_picture_style() (the owner's too, for the gap rule); everything
+-- after it (the scene, the wanted style, the gap rule, a style chosen for
+-- this recipe) is as before, so a random picture always comes from the scene
+-- the person sees.
 create or replace function public.picture_view(p_recipe uuid, p_viewer uuid)
 returns jsonb
 language plpgsql
@@ -159,6 +199,9 @@ declare
   v_picture public.scene_pictures;
   v_photo text;
   v_over boolean;
+  v_seed integer;
+  v_owner_seed integer;
+  v_random boolean := false;
 begin
   if p_recipe is null or p_viewer is null then
     return null;
@@ -173,10 +216,19 @@ begin
   select nullif(s.sketch_style, '') into v_default_style from public.settings s where s.id = 1;
   v_default_style := coalesce(v_default_style, 'cezanne');
 
-  select nullif(s.sketch_style, '') into v_own_style from public.settings s where s.user_id = p_viewer;
+  select nullif(s.sketch_style, ''), s.sketch_seed into v_own_style, v_seed
+    from public.settings s where s.user_id = p_viewer;
+  if v_own_style = 'random' then
+    v_random := true;
+    v_own_style := public.random_picture_style(p_recipe, v_seed);
+  end if;
   v_own_style := coalesce(v_own_style, v_default_style);
 
-  select nullif(s.sketch_style, '') into v_owner_style from public.settings s where s.user_id = v_owner;
+  select nullif(s.sketch_style, ''), s.sketch_seed into v_owner_style, v_owner_seed
+    from public.settings s where s.user_id = v_owner;
+  if v_owner_style = 'random' then
+    v_owner_style := public.random_picture_style(p_recipe, v_owner_seed);
+  end if;
   v_owner_style := coalesce(v_owner_style, v_default_style);
 
   select * into v_mine from public.recipe_picture_choices c
@@ -271,7 +323,8 @@ begin
     'shown', v_shown,
     'painting_over_photo', v_over,
     'photo_url', v_photo,
-    'owner_painting_over_photo', v_owners.painting_over_photo
+    'owner_painting_over_photo', v_owners.painting_over_photo,
+    'random_style', v_random
   );
 end;
 $$;

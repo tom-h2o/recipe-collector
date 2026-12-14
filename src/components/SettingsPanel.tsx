@@ -211,6 +211,7 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, onS
                   state={pictureStyle}
                   onShowOther={() => onShowOtherStyle?.()}
                   onCleared={() => onPicturesChanged?.()}
+                  onShuffled={() => onPicturesChanged?.()}
                 />
 
                 <ShortcutSettings open={isOpen && tab === 'settings'} isAdmin={isAdmin} />

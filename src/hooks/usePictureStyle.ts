@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { msg, t, translateMessage } from '@/i18n';
 import { useRecipeStore } from '@/store/recipeStore';
-import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt';
+import { newStyleSeed } from '@/lib/pictureStyles';
+import { DEFAULT_SKETCH_STYLE, RANDOM_STYLE, isPictureStyle, isStyleSetting, type PictureStyleId, type StyleSetting } from '../../shared/sketchPrompt';
 
 /**
  * The person's style of pictures and the recipes that show another one
@@ -24,23 +25,34 @@ import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../..
  * `useMineEverywhere` sets `style = null` on exactly those rows. Their scene
  * and painting-over-photo choices stay; the rows are asked for back, since
  * row-level security refuses a write by matching nothing.
+ *
+ * Random (migration 0095): while it is the saved style, `shuffle` writes a new
+ * `sketch_seed` on the person's own row at once, without Save, and asks the
+ * row back. picture_view() then draws every recipe's style anew; the caller
+ * reads the list again, as after a saved style.
  */
 
 const NOT_SAVED = msg('Could not save your choice.');
 
 interface Saved {
-  /** The person's own style as saved; null until they choose one. */
-  sketch_style?: PictureStyleId | null;
+  /** The person's own style as saved, or Random; null until they choose one. */
+  sketch_style?: StyleSetting | null;
   /** The admin's default (row 1). */
   default_sketch_style?: PictureStyleId;
 }
 
 export interface PictureStyleState {
-  /** The style the person's pictures are painted in: their choice, else the admin's default. */
-  own: PictureStyleId;
+  /** The person's own setting: their choice (a style, or Random), else the admin's default. */
+  own: StyleSetting;
   adminDefault: PictureStyleId;
   /** Whether the person has chosen (saved) a style of their own. */
   chosen: boolean;
+  /** Whether Random is the saved style, so Shuffle again is offered. */
+  random: boolean;
+  /** Deals Random anew (a new seed on the person's own row). Resolves false, with a message in `shuffleError`, when it did not work. */
+  shuffle(): Promise<boolean>;
+  shuffling: boolean;
+  shuffleError: string | null;
   otherStyleRecipeIds: string[];
   /** Whether the other-style rows have been read yet. */
   ready: boolean;
@@ -52,13 +64,34 @@ export interface PictureStyleState {
 
 export function usePictureStyle(userId: string | null, saved: Saved): PictureStyleState {
   const adminDefault = isPictureStyle(saved.default_sketch_style) ? saved.default_sketch_style : DEFAULT_SKETCH_STYLE;
-  const mine = isPictureStyle(saved.sketch_style) ? saved.sketch_style : null;
+  const mine = isStyleSetting(saved.sketch_style) ? saved.sketch_style : null;
   const own = mine ?? adminDefault;
+  const random = mine === RANDOM_STYLE;
 
   const otherStyleRecipeIds = useRecipeStore((s) => s.otherStyleIds);
   const ready = useRecipeStore((s) => s.styleChoicesReady);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shuffling, setShuffling] = useState(false);
+  const [shuffleError, setShuffleError] = useState<string | null>(null);
+
+  const shuffle = useCallback(async () => {
+    if (!userId || !random || shuffling) return false;
+    setShuffling(true);
+    setShuffleError(null);
+    try {
+      const { data, error: writeError } = await supabase
+        .from('settings')
+        .update({ sketch_seed: newStyleSeed() })
+        .eq('user_id', userId)
+        .select('user_id');
+      const failed = !!writeError || !data || data.length === 0;
+      if (failed) setShuffleError(writeError ? translateMessage(writeError.message) : t(NOT_SAVED));
+      return !failed;
+    } finally {
+      setShuffling(false);
+    }
+  }, [userId, random, shuffling]);
 
   const useMineEverywhere = useCallback(async () => {
     if (!userId || otherStyleRecipeIds.length === 0 || busy) return false;
@@ -81,5 +114,8 @@ export function usePictureStyle(userId: string | null, saved: Saved): PictureSty
     }
   }, [userId, otherStyleRecipeIds, busy]);
 
-  return { own, adminDefault, chosen: mine !== null, otherStyleRecipeIds, ready, useMineEverywhere, busy, error };
+  return {
+    own, adminDefault, chosen: mine !== null, random, shuffle, shuffling, shuffleError,
+    otherStyleRecipeIds, ready, useMineEverywhere, busy, error,
+  };
 }

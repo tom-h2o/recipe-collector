@@ -1,5 +1,5 @@
 import type { YieldUnit } from '../shared/yieldUnits';
-import type { PictureStyleId } from '../shared/sketchPrompt';
+import type { PictureStyleId, StyleSetting } from '../shared/sketchPrompt';
 
 export interface Nutrition {
   calories: number;
@@ -174,7 +174,10 @@ export interface PictureView {
   style: string | null;
   /** The style for this recipe if one was chosen, else the person's own. */
   wanted_style: string | null;
+  /** The person's own style for this recipe: their setting, else the admin's default; under Random, the style drawn for this recipe. */
   own_style: string | null;
+  /** Whether own_style was drawn by Random (Settings). Absent before migration 0095. */
+  random_style?: boolean;
   /** A style chosen for this recipe only; null: the person's own. */
   recipe_style: string | null;
   picture_id: string | null;
@@ -283,8 +286,10 @@ export interface AppSettings {
   /**
    * The person's own style of pictures (migration 0092, their own row); null
    * until they choose one. Never `marker`: that one is no longer offered.
+   * `random` (0095): every recipe without a style of its own shows one drawn
+   * at random, dealt by `settings.sketch_seed`.
    */
-  sketch_style?: PictureStyleId | null;
+  sketch_style?: StyleSetting | null;
   /** The admin's default, from the global row; what a person who has not chosen sees. */
   default_sketch_style?: PictureStyleId;
 }

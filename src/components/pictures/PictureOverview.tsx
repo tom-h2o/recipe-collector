@@ -285,7 +285,11 @@ export function PictureOverview({ open, onClose, title, pictures, drawingOn, can
                       </button>
                     </>
                   ) : (
-                    <span className="py-1">{t('Your style from Settings: {style}', { style: styleLabel(view.own_style) })}</span>
+                    <span className="py-1">
+                      {view.random_style
+                        ? t('Random from Settings: {style}', { style: styleLabel(view.own_style) })
+                        : t('Your style from Settings: {style}', { style: styleLabel(view.own_style) })}
+                    </span>
                   )}
                 </div>
               )}

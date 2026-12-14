@@ -5,7 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { DEFAULT_MODEL } from '@/lib/constants';
 import type { AppSettings } from '@/types';
-import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt';
+import { newStyleSeed } from '@/lib/pictureStyles';
+import { DEFAULT_SKETCH_STYLE, RANDOM_STYLE, isPictureStyle, isStyleSetting, type PictureStyleId, type StyleSetting } from '../../shared/sketchPrompt';
 
 /**
  * The settings row that holds the AI models for everyone (GLOBAL_SETTINGS_ID in
@@ -14,13 +15,24 @@ import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../..
  * a user write it), and only the admin can change them, through
  * POST /api/account?action=models. A user's own row holds temperature_unit and
  * sketch_style, the person's style of pictures (null: none chosen, the
- * admin's default on row 1 stands in).
+ * admin's default on row 1 stands in), which may also be Random, dealt by
+ * the row's sketch_seed (migration 0095).
  */
 const GLOBAL_SETTINGS_ID = 1;
 
 /** A stored style the app offers; `marker` (the first style) and anything unknown count as unset. */
 function offeredStyle(value: unknown): PictureStyleId | null {
   return isPictureStyle(value) ? value : null;
+}
+
+/** A person's own setting: a style or Random. Random is never the admin's default, which goes through offeredStyle(). */
+function ownSetting(value: unknown): StyleSetting | null {
+  return isStyleSetting(value) ? value : null;
+}
+
+/** Whether a write failed only because `settings.sketch_seed` is not there yet (the minutes before migration 0095's job). */
+function missingSeedColumn(error: { code?: string; message?: string }): boolean {
+  return (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('sketch_seed');
 }
 
 function sameModels(a: AppSettings, b: AppSettings): boolean {
@@ -62,7 +74,7 @@ export function useSettings(userId?: string | null) {
           ? models.task_models
           : {},
       temperature_unit: unit === 'C' || unit === 'F' ? unit : 'C',
-      sketch_style: offeredStyle(own.data?.sketch_style),
+      sketch_style: ownSetting(own.data?.sketch_style),
       default_sketch_style: offeredStyle(models?.sketch_style) ?? DEFAULT_SKETCH_STYLE,
     });
   }, [userId]);
@@ -73,6 +85,11 @@ export function useSettings(userId?: string | null) {
    * differ from what is saved, sends them to the admin endpoint. The server
    * refuses that for anyone but the admin; Settings only offers the controls
    * to the admin, so for everyone else the models never differ.
+   *
+   * Choosing Random deals anew: a new sketch_seed goes with it. Saving again
+   * while Random stands (the unit changed) keeps the deal; Shuffle again
+   * (usePictureStyle) is the way to a new one. Before migration 0095 has run
+   * the row has no sketch_seed, and the save is sent again without it.
    */
   const saveSettings = useCallback(
     async (updated: AppSettings): Promise<boolean> => {
@@ -83,12 +100,11 @@ export function useSettings(userId?: string | null) {
           return false;
         }
 
-        const { error } = await supabase
-          .from('settings')
-          .upsert(
-            { user_id: userId, temperature_unit: updated.temperature_unit, sketch_style: updated.sketch_style ?? null },
-            { onConflict: 'user_id' },
-          );
+        const row = { user_id: userId, temperature_unit: updated.temperature_unit, sketch_style: updated.sketch_style ?? null };
+        const dealsAnew = updated.sketch_style === RANDOM_STYLE && current.current.sketch_style !== RANDOM_STYLE;
+        const write = (values: Record<string, unknown>) => supabase.from('settings').upsert(values, { onConflict: 'user_id' });
+        let { error } = await write(dealsAnew ? { ...row, sketch_seed: newStyleSeed() } : row);
+        if (error && dealsAnew && missingSeedColumn(error)) ({ error } = await write(row));
         if (error) {
           toast.error(t('Failed to save settings: {message}', { message: translateMessage(error.message) }));
           return false;

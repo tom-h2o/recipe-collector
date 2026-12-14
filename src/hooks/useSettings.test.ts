@@ -206,3 +206,59 @@ describe('the style of pictures (migration 0092)', () => {
     expect(saved).toBe(false);
   });
 });
+
+describe('Random (migration 0095)', () => {
+  const settingsWith = (sketch_style: 'random' | 'cubism', temperature_unit: 'C' | 'F' = 'C') =>
+    ({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit, sketch_style, default_sketch_style: 'cezanne' as const });
+  const isSeed = (value: unknown) => Number.isInteger(value) && (value as number) > 0 && (value as number) <= 2 ** 31 - 1;
+
+  it('reads Random as the person\'s own style, never as the admin\'s default', async () => {
+    ownRow.mockResolvedValue({ data: { temperature_unit: 'C', sketch_style: 'random' } });
+    globalRow.mockResolvedValue({ data: { gemini_model: DEFAULT_MODEL, task_models: {}, sketch_style: 'random' } });
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(result.current.settings.sketch_style).toBe('random');
+    expect(result.current.settings.default_sketch_style).toBe('cezanne');
+  });
+
+  it('choosing Random and saving writes sketch_style random with a new seed', async () => {
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.saveSettings(settingsWith('random')); });
+    const first = upsert.mock.calls[0][0];
+    expect(first).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'random', sketch_seed: expect.any(Number) });
+    expect(isSeed(first.sketch_seed)).toBe(true);
+    expect(result.current.settings.sketch_style).toBe('random');
+
+    // Saved again while Random stands (the unit changed): the deal stays.
+    await act(async () => { await result.current.saveSettings(settingsWith('random', 'F')); });
+    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'random' });
+
+    // Another style, then Random again: a new deal.
+    await act(async () => { await result.current.saveSettings(settingsWith('cubism', 'F')); });
+    expect(upsert.mock.calls[2][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism' });
+    await act(async () => { await result.current.saveSettings(settingsWith('random', 'F')); });
+    expect(isSeed(upsert.mock.calls[3][0].sketch_seed)).toBe(true);
+  });
+
+  it('a save before the seed column exists retries without it', async () => {
+    upsert
+      .mockResolvedValueOnce({ error: { code: 'PGRST204', message: "Could not find the 'sketch_seed' column of 'settings' in the schema cache" } })
+      .mockResolvedValueOnce({ error: null });
+    const { result } = renderHook(() => useSettings('u1'));
+    let saved: boolean | undefined;
+    await act(async () => { saved = await result.current.saveSettings(settingsWith('random')); });
+    expect(saved).toBe(true);
+    expect(upsert).toHaveBeenCalledTimes(2);
+    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'random' });
+    expect(toastError).not.toHaveBeenCalled();
+    expect(result.current.settings.sketch_style).toBe('random');
+
+    // A failure that does not name the seed is not retried.
+    upsert.mockClear();
+    upsert.mockResolvedValueOnce({ error: { code: '42501', message: 'new row violates row-level security policy for table "settings"' } });
+    const other = renderHook(() => useSettings('u1'));
+    await act(async () => { saved = await other.result.current.saveSettings(settingsWith('random')); });
+    expect(saved).toBe(false);
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_USER } from './support/mockBackend';
 import { openSettings } from './support/nav';
-import type { MockPicture, MockScene, PictureFixture } from './support/mockPictures';
+import { randomStyleFor, type MockPicture, type MockScene, type PictureFixture } from './support/mockPictures';
+import { PICTURE_STYLES } from '../../shared/sketchPrompt';
 
 /**
  * Pictures of dishes in every style (migration 0093). A recipe's gallery ends
@@ -901,12 +902,12 @@ test.describe('your style in Settings', () => {
     return { pictures, settings, group: settings.getByRole('group', { name: 'Style of your pictures' }) };
   }
 
-  test('offers the seven styles, never marker, and says what the admin chose until you choose', async ({ page }) => {
+  test('offers the seven styles and Random, never marker, and says what the admin chose until you choose', async ({ page }) => {
     const { group, settings } = await openGeneral(page, { adminStyle: 'baroque' });
-    for (const name of ['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern', 'Creative']) {
+    for (const name of ['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern', 'Creative', 'Random']) {
       await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
     }
-    await expect(group.getByRole('button')).toHaveCount(7);
+    await expect(group.getByRole('button')).toHaveCount(8);
     await expect(group.getByRole('button', { name: 'Marker' })).toHaveCount(0);
     await expect(settings.getByText('Until you choose: Baroque')).toBeVisible();
     await group.getByRole('button', { name: 'Cubism' }).click();
@@ -994,14 +995,19 @@ test.describe('your style in Settings', () => {
     await page.setViewportSize({ width: 360, height: 740 });
     const baroque = group.getByRole('button', { name: 'Baroque', exact: true });
     await expect(baroque).toContainText('around 1600–1750');
+    await baroque.click();
     const described = await baroque.getAttribute('aria-describedby');
     const text = page.locator(`[id="${described}"]`);
     await expect(text).toContainText('Willem Claesz. Heda');
     await expect(text).toContainText('Best-known painters: Rembrandt, Peter Paul Rubens, Johannes Vermeer, Caravaggio');
-    await expect(group.getByRole('button', { name: 'Pop Art', exact: true })).toContainText('Best-known artists: Andy Warhol');
+    const pop = group.getByRole('button', { name: 'Pop Art', exact: true });
+    await pop.click();
+    await expect(pop).toContainText('Best-known artists: Andy Warhol');
     // Creative names no painters.
     const creative = group.getByRole('button', { name: 'Creative', exact: true });
+    await creative.click();
     await expect(creative).toContainText('different every time');
+    await expect(creative).toContainText('comes up with an idea of its own');
     await expect(page.locator(`[id="${await creative.getAttribute('aria-describedby')}"]`)).not.toContainText('Best-known');
     for (const row of await group.getByRole('button').all()) {
       const box = (await row.boundingBox())!;
@@ -1011,8 +1017,103 @@ test.describe('your style in Settings', () => {
     }
     await group.getByRole('button', { name: 'Cubism', exact: true }).click();
     await expect(group.getByRole('button', { name: 'Cubism', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await settings.getByRole('tabpanel').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+    // Polled: a tapped row springs back from its press (pressFeedback) a
+    // little past its size, which overflows the panel for a few frames.
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => settings.getByRole('tabpanel').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+  });
+
+  test('Random is the last row; saving it shows Shuffle again, which writes a new seed at once and reloads the list', async ({ page }) => {
+    const { pictures, settings, group } = await openGeneral(page);
+    const random = group.getByRole('button').last();
+    await expect(random).toHaveAccessibleName('Random');
+    await expect(random).toContainText('a different style for every recipe');
+    await random.click();
+    await expect(random).toContainText('Every recipe you have not chosen a style for shows a style picked at random, Creative included.');
+    // Chosen, not saved: nothing to shuffle yet.
+    await expect(settings.getByRole('button', { name: 'Shuffle again' })).toHaveCount(0);
+    await settings.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(settings).toHaveCount(0);
+    expect(pictures.settingsWrites).toEqual([{ user_id: MOCK_USER.id, temperature_unit: 'C', sketch_style: 'random', sketch_seed: expect.any(Number) }]);
+    const firstSeed = pictures.settingsWrites[0].sketch_seed as number;
+    expect(Number.isInteger(firstSeed) && firstSeed > 0 && firstSeed < 2 ** 31).toBe(true);
+
+    await openSettings(page);
+    const again = page.getByRole('dialog', { name: 'Settings' });
+    await expect(again.getByRole('group', { name: 'Style of your pictures' }).getByRole('button', { name: 'Random', exact: true }))
+      .toHaveAttribute('aria-pressed', 'true');
+    const listReads: string[] = [];
+    page.on('request', (r) => {
+      const url = new URL(r.url());
+      if (r.method() === 'GET' && url.pathname.endsWith('/rest/v1/recipes') && url.searchParams.has('order')) listReads.push(r.url());
+    });
+    await again.getByRole('button', { name: 'Shuffle again' }).click();
+    await expect.poll(() => pictures.settingsWrites.length).toBe(2);
+    expect(pictures.settingsWrites[1]).toEqual({ sketch_seed: expect.any(Number) });
+    expect(pictures.settingsWrites[1].sketch_seed).not.toBe(firstSeed);
+    await expect.poll(() => listReads.length).toBeGreaterThan(0);
+    // At once: Settings stays open, and nothing waits for Save.
+    await expect(again).toBeVisible();
+    await expect(again.getByRole('button', { name: 'Shuffle again' })).toBeEnabled();
+    expect(pictures.requests).toEqual([]);
+  });
+
+  test('the lexicon shows names and epochs only, and a tapped row unfolds its text while the others fold', async ({ page }) => {
+    const { group } = await openGeneral(page);
+    const baroque = group.getByRole('button', { name: 'Baroque', exact: true });
+    const cubism = group.getByRole('button', { name: 'Cubism', exact: true });
+    const random = group.getByRole('button', { name: 'Random', exact: true });
+    // Nothing chosen yet: every row folded, its name and epoch only.
+    for (const row of await group.getByRole('button').all()) await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await expect(baroque).toContainText('around 1600–1750');
+    await expect(group).not.toContainText('Best-known');
+    await expect(baroque).not.toContainText('Willem Claesz. Heda');
+
+    await baroque.click();
+    await expect(baroque).toHaveAttribute('aria-expanded', 'true');
+    await expect(baroque).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`[id="${await baroque.getAttribute('aria-describedby')}"]`)).toContainText('Willem Claesz. Heda');
+
+    await cubism.click();
+    await expect(cubism).toHaveAttribute('aria-expanded', 'true');
+    await expect(cubism).toContainText('Juan Gris');
+    await expect(baroque).toHaveAttribute('aria-expanded', 'false');
+    await expect(baroque).not.toContainText('Willem Claesz. Heda');
+    await expect(baroque).toContainText('around 1600–1750');
+
+    // Random folds the same way.
+    await expect(random).not.toContainText('Shuffle again deals them out anew.');
+    await random.click();
+    await expect(random).toContainText('Shuffle again deals them out anew.');
+    await expect(cubism).toHaveAttribute('aria-expanded', 'false');
+    await expect(group.locator('[aria-expanded="true"]')).toHaveCount(1);
+  });
+
+  test('the saved style opens unfolded', async ({ page }) => {
+    const { group } = await openGeneral(page, { ownSketchStyle: 'pop' });
+    await expect(group.getByRole('button', { name: 'Pop Art', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(group.getByRole('button', { name: 'Pop Art', exact: true })).toContainText('Best-known artists: Andy Warhol');
+    await expect(group.locator('[aria-expanded="true"]')).toHaveCount(1);
+  });
+
+  test('the overview says "Random from Settings: <style>" for a recipe that follows Random', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPizza(page, { pictures: WITH_CUBISM, ownSketchStyle: 'random', ownSeed: 7 });
+    const sheet = await openOverview(page);
+    const drawn = randomStyleFor('recipe-a', 7);
+    const label = PICTURE_STYLES.find((s) => s.id === drawn)!.label;
+    await expect(sheet.locator('[data-style-source]')).toHaveText(`Random from Settings: ${label}`);
+    await expect(sheet.getByText('Your style from Settings', { exact: false })).toHaveCount(0);
+    // The style drawn is the one marked as wanted.
+    await expect(tile(page, label)).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('a recipe with its own style keeps it under Random', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPizza(page, { pictures: WITH_CUBISM, ownSketchStyle: 'random', ownSeed: 7, otherStyles: { 'recipe-a': 'baroque' } });
+    const sheet = await openOverview(page);
+    await expect(sheet.locator('[data-style-source]')).toContainText('For this recipe only: Baroque');
+    await expect(sheet.getByText('Random from Settings', { exact: false })).toHaveCount(0);
   });
 
   test('the General tab fits a 360 px phone without sideways scroll', async ({ page }) => {

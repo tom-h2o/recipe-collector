@@ -186,6 +186,22 @@ export function isPictureStyle(id: unknown): id is PictureStyleId {
 }
 
 /**
+ * Random (migration 0095): a person's own setting, never a style a picture is
+ * painted in, so isPictureStyle() is false for it. Every recipe without a
+ * style of its own shows one of the seven, drawn per recipe by
+ * picture_view() from the person's `settings.sketch_seed`. Only a person's
+ * own row may hold it; the admin's default (row 1) is always a style.
+ */
+export const RANDOM_STYLE = 'random' as const;
+
+/** What a person's own `settings.sketch_style` may hold: a style, or Random. */
+export type StyleSetting = PictureStyleId | typeof RANDOM_STYLE;
+
+export function isStyleSetting(id: unknown): id is StyleSetting {
+  return id === RANDOM_STYLE || isPictureStyle(id);
+}
+
+/**
  * The style a picture was made in, from its file name:
  * `sketches/<recipe id>-<style>-<8 hex>.<ext>`. `marker` for a file with no
  * style in its name (the first pictures) and for any word that is not one of

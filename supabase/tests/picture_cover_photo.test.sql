@@ -1,15 +1,17 @@
--- Each reader's own cover photo, and discarded batch jobs (migration 0095).
+-- Each reader's own cover photo, discarded batch jobs and Random (migration 0095).
 --
 -- A connected reader may choose one of the recipe's photos as their own cover
 -- (recipe_picture_choices.photo_url). RLS accepts only a photo of that recipe;
 -- picture_view() answers it, falls back to the owner's when the photo is gone,
--- and names the owner's painting-or-photo choice.
+-- and names the owner's painting-or-photo choice. A person whose own style is
+-- Random gets one of the seven styles per recipe, drawn by their sketch_seed,
+-- and never another scene for it.
 
 create extension if not exists pgtap with schema extensions;
 create schema if not exists tests;
 
 begin;
-select plan(10);
+select plan(19);
 
 insert into auth.users (id, email, instance_id, aud, role, email_confirmed_at)
 values
@@ -132,6 +134,96 @@ select is(
   'cover_photo is the reader''s own photo'
 );
 reset role;
+
+-- ── Random ──────────────────────────────────────────────────────────────────
+-- Ben's own style is Random, dealt by seed 7.
+insert into public.settings (user_id, sketch_style, sketch_seed)
+values ('b9500000-0000-0000-0000-0000000000b1', 'random', 7);
+
+-- 11
+select has_column('public', 'settings', 'sketch_seed', 'a person''s settings carry the deal Random draws by');
+
+-- 12
+select ok(
+  public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'own_style'
+    = any (array['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise'])
+  and (public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'random_style')::boolean,
+  'under Random the own style is one of the seven, Creative included, and says it was drawn'
+);
+
+-- 13: twice the same, and the one the seed draws for the recipe.
+select is(
+  public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'own_style',
+  (array['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise'])
+    [1 + abs(hashtext('f9500000-0000-0000-0000-0000000000a1' || ':' || '7')::bigint) % 7],
+  'the same recipe and seed always draw the same style'
+);
+
+-- 14
+update public.recipe_picture_choices set style = 'baroque'
+ where user_id = 'b9500000-0000-0000-0000-0000000000b1' and recipe_id = 'f9500000-0000-0000-0000-0000000000a1';
+select is(
+  public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'wanted_style',
+  'baroque',
+  'a style chosen for the recipe wins over Random'
+);
+update public.recipe_picture_choices set style = null
+ where user_id = 'b9500000-0000-0000-0000-0000000000b1' and recipe_id = 'f9500000-0000-0000-0000-0000000000a1';
+
+-- 15: ten more of Anna's recipes.
+insert into public.recipes (id, title, ingredients, instructions, user_id)
+select ('f9500000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid, 'Recipe ' || n,
+       '[{"amount":"1","name":"salt"}]'::jsonb, 'cook', 'a9500000-0000-0000-0000-0000000000a1'
+  from generate_series(1, 10) as n;
+select ok(
+  (select count(distinct public.picture_view(r.id, 'b9500000-0000-0000-0000-0000000000b1') ->> 'own_style')
+     from public.recipes r
+    where r.id::text like 'f9500000-0000-0000-0000-0000000001%') >= 2,
+  'over ten recipes Random draws more than one style'
+);
+
+-- 16: Shuffle again.
+update public.settings set sketch_seed = 8 where user_id = 'b9500000-0000-0000-0000-0000000000b1';
+select ok(
+  public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'own_style'
+    = any (array['baroque', 'impressionism', 'cezanne', 'cubism', 'pop', 'modern', 'surprise'])
+  and exists (select 1 from public.recipes r
+               where r.id::text like 'f9500000-0000-0000-0000-0000000001%'
+                 and public.random_picture_style(r.id, 7) <> public.random_picture_style(r.id, 8)),
+  'a new seed deals anew, still from the seven'
+);
+
+-- 17, 18: Random never changes the scene. Ben has chosen an older scene with
+-- one impressionist picture; whatever is drawn, the picture comes from it.
+insert into public.recipe_scenes (id, recipe_id, scene, title_en, title_de, kind, created_at, created_by)
+values ('d9500000-0000-0000-0000-000000000002', 'f9500000-0000-0000-0000-0000000000a1', 'From above.', 'From above', 'Von oben', 'scene', '2026-12-01 10:00+00', null);
+insert into public.scene_pictures (id, scene_id, style, url, created_at)
+values ('e9500000-0000-0000-0000-000000000021', 'd9500000-0000-0000-0000-000000000002', 'impressionism', 'https://img.test/s2-impressionism.png', '2026-12-01 10:01+00');
+update public.recipe_picture_choices set scene_id = 'd9500000-0000-0000-0000-000000000002'
+ where user_id = 'b9500000-0000-0000-0000-0000000000b1' and recipe_id = 'f9500000-0000-0000-0000-0000000000a1';
+
+create temporary table random_view on commit drop as
+  select public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') as v;
+update public.settings set sketch_style = 'cezanne' where user_id = 'b9500000-0000-0000-0000-0000000000b1';
+
+select is(
+  (select v ->> 'scene_id' from random_view),
+  public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'scene_id',
+  'the scene under Random is the scene under a fixed style'
+);
+
+select is(
+  (select p.scene_id::text from public.scene_pictures p where p.id = (select (v ->> 'picture_id')::uuid from random_view)),
+  'd9500000-0000-0000-0000-000000000002',
+  'and the picture Random shows comes from the scene chosen'
+);
+
+-- 19: a fixed style is not Random.
+select is(
+  public.picture_view('f9500000-0000-0000-0000-0000000000a1', 'b9500000-0000-0000-0000-0000000000b1') ->> 'random_style',
+  'false',
+  'a style of one''s own is not drawn'
+);
 
 select * from finish();
 rollback;

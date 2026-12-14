@@ -205,7 +205,9 @@ export default function App() {
   const otherStyleShown = activeFilters.includes(OTHER_STYLE) ? otherStyleKey : '';
   // Which recipes show another style than the person's own is kept current
   // here, not in Settings: on sign-in and whenever their style changes (a
-  // save), so the filter and Settings' line read the same list.
+  // save), so the filter and Settings' line read the same list. Under Random
+  // this is 'random': a recipe with a style of its own does not follow Random,
+  // so it counts as shown in another style.
   const ownPictureStyle = settings.sketch_style ?? settings.default_sketch_style ?? 'cezanne';
   useEffect(() => {
     void useRecipeStore.getState().syncPictureStyle(user?.id ?? null, ownPictureStyle);

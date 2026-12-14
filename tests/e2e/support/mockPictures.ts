@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { PICTURE_STYLE_IDS, variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
+import { PICTURE_STYLE_IDS, RANDOM_STYLE, hash, variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
 
 /**
  * Pictures of dishes for the mock backend (migration 0093): the scene tables,
@@ -12,7 +12,9 @@ import { PICTURE_STYLE_IDS, variantFor, type PictureStyleId } from '../../../sha
  * server made; the wanted style if the scene has it, else Post-Impressionism,
  * else its oldest picture; the viewer's chosen picture of a style, else the
  * oldest. Only what the specs need: owners' choices, read by everyone else in
- * the real function, are left out.
+ * the real function, are left out. Random (migration 0095) draws the viewer's
+ * own style per recipe from their seed by `randomStyleFor`, not by the
+ * database's hash.
  *
  * Repaint refuses what the server refuses (api/_lib/pictureActions.ts): any
  * painting on an earlier scene (422), and a style, or a variant of it, the
@@ -52,6 +54,8 @@ export interface PictureFixture {
   ownStyle?: string;
   /** What the viewer's own settings row holds (null: none chosen); the admin's default stands in. */
   ownSketchStyle?: string | null;
+  /** The viewer's sketch_seed, which Random deals the styles by (null: never shuffled). */
+  ownSeed?: number | null;
   /** The admin's default style (settings row 1); Post-Impressionism when left out. */
   adminStyle?: string;
   /** Recipes the viewer shows in another style, by recipe id. */
@@ -88,7 +92,7 @@ export interface MockPictures {
   requests: { action: string; body: Record<string, unknown> }[];
   /** Every write to a choice table, in order. */
   writes: { table: string; row: Record<string, unknown> }[];
-  /** Every write to the viewer's own settings row, in order. */
+  /** Every write to the viewer's own settings row, in order (a save's upsert, Shuffle again's update). */
   settingsWrites: Record<string, unknown>[];
   /** Painting routes wait until release() is called. */
   hold(): void;
@@ -111,6 +115,11 @@ function filterList(url: URL, column: string): string[] {
   return match ? match[1].split(',').map((v) => v.replace(/^"|"$/g, '')) : [];
 }
 
+/** The style Random gives a recipe for a seed: one of the seven, Creative included. */
+export function randomStyleFor(recipeId: string, seed: number | null | undefined): PictureStyleId {
+  return PICTURE_STYLE_IDS[hash(`${recipeId}:${seed ?? 0}`) % PICTURE_STYLE_IDS.length];
+}
+
 export async function installPictures(page: Page, viewer: string, recipes: Record<string, unknown>[], fixture: PictureFixture): Promise<MockPictures> {
   const owner = fixture.owner ?? viewer;
   let gate: Promise<void> | null = null;
@@ -130,9 +139,12 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
   let made = 0;
   // The viewer's own settings row: what they saved, else the admin's default.
   let ownSketchStyle: string | null = fixture.ownSketchStyle ?? fixture.ownStyle ?? null;
+  let ownSeed: number | null = fixture.ownSeed ?? null;
 
   function viewFor(recipeId: string) {
-    const own = ownSketchStyle ?? fixture.ownStyle ?? fixture.adminStyle ?? 'cezanne';
+    const setting = ownSketchStyle ?? fixture.ownStyle ?? fixture.adminStyle ?? 'cezanne';
+    const random = setting === RANDOM_STYLE;
+    const own = random ? randomStyleFor(recipeId, ownSeed) : setting;
     const mine = state.recipeChoices.find((c) => c.recipe_id === recipeId && c.user_id === viewer);
     const recipeStyle = mine?.style ?? null;
     const wanted = recipeStyle ?? own;
@@ -141,7 +153,7 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       ?? painted.filter((s) => !s.created_by || s.created_by === owner).sort(byTime).at(-1)
       ?? null;
     const none = {
-      scene_id: null, style: null, wanted_style: wanted, own_style: own, recipe_style: recipeStyle,
+      scene_id: null, style: null, wanted_style: wanted, own_style: own, random_style: random, recipe_style: recipeStyle,
       picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null, photo_url: mine?.photo_url ?? null,
       owner_painting_over_photo: viewer === owner ? mine?.painting_over_photo ?? null : null,
     };
@@ -249,7 +261,15 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       const row = request.postDataJSON() as Record<string, unknown>;
       state.settingsWrites.push(row);
       if ('sketch_style' in row) ownSketchStyle = (row.sketch_style as string | null) ?? null;
+      if ('sketch_seed' in row) ownSeed = (row.sketch_seed as number | null) ?? null;
       return json(route, [row], 201);
+    }
+    if (request.method() === 'PATCH') {
+      // Shuffle again: a new seed on the viewer's own row, answered with the row.
+      const patch = request.postDataJSON() as Record<string, unknown>;
+      state.settingsWrites.push(patch);
+      if ('sketch_seed' in patch) ownSeed = (patch.sketch_seed as number | null) ?? null;
+      return json(route, [{ user_id: viewer }]);
     }
     if (filterValue(url, 'id') === '1') {
       return json(route, { gemini_model: 'gemini-4-hydrogen', task_models: {}, sketch_style: fixture.adminStyle ?? 'cezanne' });

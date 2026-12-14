@@ -37,6 +37,12 @@ const pictures: Record<string, string> = {
   'different every time': 'jedes Mal anders',
   'For every picture the AI comes up with an idea of its own, the style included. Anything can happen, surprises too.':
     'Für jedes Bild denkt sich die KI eine eigene Idee aus, auch den Stil. Alles ist möglich, auch Überraschungen.',
+  // Random, Settings' last row (migration 0095)
+  'Random': 'Zufällig',
+  'a different style for every recipe': 'jedes Rezept ein anderer Stil',
+  'Every recipe you have not chosen a style for shows a style picked at random, Creative included. Shuffle again deals them out anew.':
+    'Jedes Rezept, für das du keinen eigenen Stil gewählt hast, zeigt einen zufällig gewählten Stil, auch Kreativ. „Neu mischen“ verteilt die Stile neu.',
+  'Shuffle again': 'Neu mischen',
   'Frosting': 'Zuckerguss',
   'Screen print': 'Siebdruck',
   'Sculpture': 'Skulptur',
@@ -52,6 +58,7 @@ const pictures: Record<string, string> = {
   'Styles': 'Stile',
   'Not painted yet': 'Noch nicht gemalt',
   'Your style from Settings: {style}': 'Dein Stil aus den Einstellungen: {style}',
+  'Random from Settings: {style}': 'Zufällig aus den Einstellungen: {style}',
   'For this recipe only: {style}': 'Nur für dieses Rezept: {style}',
   'Back to my style': 'Zurück zu meinem Stil',
   'Arrives by tomorrow': 'Kommt bis morgen',

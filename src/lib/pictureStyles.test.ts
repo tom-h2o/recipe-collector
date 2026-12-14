@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { setLanguagePreference } from '@/i18n';
-import { PICTURE_STYLES } from '../../shared/sketchPrompt';
+import { PICTURE_STYLES, RANDOM_STYLE } from '../../shared/sketchPrompt';
 import type { LinkedPerson, SceneWithPictures } from '@/types';
 import {
   LABELS_FOR_TESTS, OFFERED_STYLES, collageOf, creatorName, peopleNames, previewOfScene, recipeAsSeen, sceneTitle,
@@ -175,5 +175,23 @@ describe('the art lexicon', () => {
       if (id !== 'surprise') expect(e.known).toMatch(/^Bekannte (Maler|Künstler): /);
     }
     expect(styleEntry('baroque').era).toBe('um 1600–1750');
+  });
+
+  it('styleEntry gives Random an era and a text, and German for both', () => {
+    expect(styleLabel(RANDOM_STYLE)).toBe('Random');
+    expect(styleEntry(RANDOM_STYLE)).toEqual({
+      era: 'a different style for every recipe',
+      text: 'Every recipe you have not chosen a style for shows a style picked at random, Creative included. Shuffle again deals them out anew.',
+      known: null,
+    });
+    // Random is a setting, never a style a picture is painted in.
+    expect(OFFERED_STYLES).not.toContain(RANDOM_STYLE);
+    setLanguagePreference('de');
+    expect(styleLabel(RANDOM_STYLE)).toBe('Zufällig');
+    expect(styleEntry(RANDOM_STYLE)).toEqual({
+      era: 'jedes Rezept ein anderer Stil',
+      text: 'Jedes Rezept, für das du keinen eigenen Stil gewählt hast, zeigt einen zufällig gewählten Stil, auch Kreativ. „Neu mischen“ verteilt die Stile neu.',
+      known: null,
+    });
   });
 });

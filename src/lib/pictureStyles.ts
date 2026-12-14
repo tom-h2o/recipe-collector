@@ -1,5 +1,5 @@
 import { getLanguage, msg, t } from '@/i18n';
-import { PICTURE_STYLES, type PictureStyleId } from '../../shared/sketchPrompt';
+import { PICTURE_STYLES, RANDOM_STYLE, type PictureStyleId, type StyleSetting } from '../../shared/sketchPrompt';
 import type { LinkedPerson, PictureView, Recipe, ScenePicture, SceneWithPictures } from '@/types';
 
 /**
@@ -21,6 +21,8 @@ const STYLE_LABELS: Record<string, string> = {
   surprise: msg('Creative'),
   // The first style, no longer offered: pictures made in it stay as earlier scenes.
   marker: msg('Marker'),
+  // Not a style but a setting (Settings' last row): every recipe gets one of the seven.
+  [RANDOM_STYLE]: msg('Random'),
 };
 
 /** What the lexicon says of a style: its epoch, what its pictures look like and who is best known for it. English marked for translation; shown through styleEntry(). */
@@ -60,12 +62,25 @@ const STYLE_ENTRIES: Record<string, { era: string; text: string; known: string |
     text: msg('For every picture the AI comes up with an idea of its own, the style included. Anything can happen, surprises too.'),
     known: null,
   },
+  [RANDOM_STYLE]: {
+    era: msg('a different style for every recipe'),
+    text: msg('Every recipe you have not chosen a style for shows a style picked at random, Creative included. Shuffle again deals them out anew.'),
+    known: null,
+  },
 };
 
-/** A style's epoch, text and best-known painters in the app's language (known is null for Creative, which has no painters). */
-export function styleEntry(id: PictureStyleId): { era: string; text: string; known: string | null } {
+/** A style's epoch, text and best-known painters in the app's language (known is null for Creative and Random, which have no painters). */
+export function styleEntry(id: StyleSetting): { era: string; text: string; known: string | null } {
   const e = STYLE_ENTRIES[id];
   return { era: t(e.era), text: t(e.text), known: e.known ? t(e.known) : null };
+}
+
+/**
+ * A new deal for Random: a positive 31-bit integer for `settings.sketch_seed`,
+ * which picture_view() draws each recipe's style by (migration 0095).
+ */
+export function newStyleSeed(): number {
+  return 1 + Math.floor(Math.random() * (2 ** 31 - 1));
 }
 
 const VARIANT_LABELS: Record<string, string> = {
