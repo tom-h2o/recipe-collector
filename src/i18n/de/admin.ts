@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Paintings load faster': 'Gemälde laden schneller',
+  'Paintings are now stored about four times smaller, so recipes with a painting open faster on your phone.':
+    'Gemälde werden jetzt etwa viermal kleiner gespeichert, so öffnen sich Rezepte mit Gemälde auf dem Handy schneller.',
   'Sent recipes keep their photos': 'Geschickte Rezepte behalten ihre Fotos',
   'A recipe someone sends you, alone or in a collection, now arrives with all its photos, not only the cover.':
     'Ein Rezept, das dir jemand schickt, allein oder in einer Sammlung, kommt jetzt mit allen Fotos an, nicht nur mit dem Titelbild.',
@@ -830,6 +833,12 @@ const admin: Record<string, string> = {
   '{n} scenes lacking a style': '{n} Szenen, denen ein Stil fehlt',
   'Paint scenes in every style (batch)': 'Szenen in jedem Stil malen (Batch)',
   'Collect finished pictures': 'Fertige Bilder abholen',
+  'Shrink stored pictures': 'Gespeicherte Bilder verkleinern',
+  'Shrinking… {n} checked': 'Verkleinere … {n} geprüft',
+  '{n} picture shrunk, {size} saved.': '{n} Bild verkleinert, {size} gespart.',
+  '{n} pictures shrunk, {size} saved.': '{n} Bilder verkleinert, {size} gespart.',
+  '{n} file could not be shrunk and was left as it was.': '{n} Datei konnte nicht verkleinert werden und blieb, wie sie war.',
+  '{n} files could not be shrunk and were left as they were.': '{n} Dateien konnten nicht verkleinert werden und blieben, wie sie waren.',
   '{n} queued in this run.': '{n} in diesem Durchlauf in Auftrag gegeben.',
   '{done} collected, {failed} failed, {waiting} still waiting.': '{done} abgeholt, {failed} fehlgeschlagen, {waiting} warten noch.',
   '{n} could not be queued; the recipe keeps the picture it shows.': '{n} konnte nicht in Auftrag gegeben werden; das Rezept behält sein Bild.',

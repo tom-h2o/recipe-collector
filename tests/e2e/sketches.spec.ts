@@ -232,6 +232,26 @@ test('collecting finished pictures says what came back and counts again', async 
   expect(state.collected).toEqual([{}, {}]);
 });
 
+test('Shrink stored pictures posts until nothing is left, then says how many were shrunk and how much was saved', async ({ page }) => {
+  const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', candidates: 0, missing: 0, waiting: 0, failed: 0 });
+  const answers = [
+    { checked: 5, shrunk: 5, savedBytes: 5 * 1024 * 1024, failed: [], next: 'sketches/e.jpg' },
+    { checked: 5, shrunk: 4, savedBytes: 3.1 * 1024 * 1024, failed: ['sketches/j.jpg'], next: 'sketches/j.jpg' },
+    { checked: 3, shrunk: 3, savedBytes: 0, failed: [], next: 'sketches/m.jpg' },
+    { checked: 0, shrunk: 0, savedBytes: 0, failed: [], next: null },
+  ];
+  const bodies: unknown[] = [];
+  await page.route((url) => url.pathname === '/api/account' && url.searchParams.get('action') === 'shrink-pictures', (route) => {
+    bodies.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answers.shift()) });
+  });
+  await card.getByRole('button', { name: 'Shrink stored pictures' }).click();
+  await expect(card.getByText('12 pictures shrunk, 8.1 MB saved.')).toBeVisible();
+  await expect(card.getByText('1 file could not be shrunk and was left as it was.')).toBeVisible();
+  expect(bodies).toEqual([{ after: null }, { after: 'sketches/e.jpg' }, { after: 'sketches/j.jpg' }, { after: 'sketches/m.jpg' }]);
+  await expect(card.getByRole('button', { name: 'Shrink stored pictures' })).toBeEnabled();
+});
+
 const PAINTED = 'https://pictures.test/p-new-1.svg';
 
 /** recipe-a with no scene yet; painting on or off. The new scene is painted in Post-Impressionism. */

@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-31',
+    date: '2026-12-15',
+    title: msg('Paintings load faster'),
+    items: [
+      msg('Paintings are now stored about four times smaller, so recipes with a painting open faster on your phone.'),
+    ],
+  },
+  {
     id: '2027-01-30',
     date: '2026-12-14',
     title: msg('Sent recipes keep their photos'),

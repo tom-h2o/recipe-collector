@@ -18,7 +18,7 @@ import { deletePhotoAndFile, deleteRecipeAndFiles } from './_lib/recipeFiles.js'
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
 import { readSketchModel, readSketchStyle, saveSketchModel, saveSketchStyle } from './_lib/sketch.js';
-import { BACKFILL_LIMIT, PicturesNotReadyError, backfillStep, pictureCounts, scenesOfRecipe } from './_lib/pictureAdmin.js';
+import { BACKFILL_LIMIT, PicturesNotReadyError, SHRINK_LIMIT, backfillStep, pictureCounts, scenesOfRecipe, shrinkStoredStep } from './_lib/pictureAdmin.js';
 import { collectBatches } from './_lib/pictureBatch.js';
 import { newScene, repaint, chooseScene, deletePictures, collectPictures, PictureActionError } from './_lib/pictureActions.js';
 import { newSceneSchema, repaintSchema, useSceneSchema, deletePicturesSchema, collectPicturesSchema } from './_lib/schemas.js';
@@ -89,6 +89,9 @@ const sketchesSchema = z.object({
   limit: z.number().int().min(1).max(BACKFILL_LIMIT.max).default(BACKFILL_LIMIT.default),
   skip: z.array(z.string().uuid()).max(200).default([]),
 }).strict();
+
+/** The one-time shrink of stored paintings: where the last step stopped. */
+const shrinkPicturesSchema = z.object({ after: z.string().max(500).nullable().optional() }).strict();
 
 const feedbackStatusSchema = z.object({
   id: z.string().uuid(),
@@ -618,6 +621,21 @@ async function sketchesRoute(res: VercelResponse, auth: string | undefined, inpu
   }
 }
 
+/**
+ * One step of the one-time shrink of stored paintings (pictureAdmin.ts): a few
+ * files re-encoded in place. No AI, no allowance.
+ */
+async function shrinkPicturesRoute(res: VercelResponse, auth: string | undefined, input: unknown) {
+  await assertAdmin(auth);
+  const parsed = shrinkPicturesSchema.safeParse(input ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid request' });
+  try {
+    return res.status(200).json(await shrinkStoredStep(getServerSupabase(), { after: parsed.data.after ?? null, limit: SHRINK_LIMIT }));
+  } catch (err) {
+    return picturesNotReady(res, err);
+  }
+}
+
 /** Whether the call carries the schedule's secret (compared in constant time). Never true without one set. */
 function isCronCall(authorization: string | undefined): boolean {
   const secret = process.env.CRON_SECRET;
@@ -1027,6 +1045,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // lack; a few per request, none painted at once, none from an allowance.
     if (req.method === 'POST' && queryParam(req, 'action') === 'sketches') {
       return await sketchesRoute(res, auth, req.body);
+    }
+
+    // ── POST /api/account?action=shrink-pictures — admin: shrink stored paintings ──
+    // A few stored .jpg paintings re-encoded in place, from `after` on.
+    if (req.method === 'POST' && queryParam(req, 'action') === 'shrink-pictures') {
+      return await shrinkPicturesRoute(res, auth, req.body);
     }
 
     // ── POST /api/account?action=feedback-status — admin: new / seen / done ───

@@ -293,6 +293,17 @@ describe('collectBatches', () => {
     expect(db.logs[0]).toMatchObject({ endpoint: 'sketch-batch', status: 'success', output: 'Discarded: painted meanwhile', error_message: null });
   });
 
+  it('logs what the model sent and what was stored', async () => {
+    const { default: sharp } = await import('sharp');
+    const png = await sharp({ create: { width: 1152, height: 864, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer();
+    const big = { ...picture('ok'), response: { modelVersion: 'img-1', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] } }] } };
+    const db = waiting();
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [big, refused('bad')] });
+    await collectBatches(db.supabase, { client });
+    const ok = db.logs.find((l) => l.status === 'success');
+    expect(ok?.output).toMatch(/^image\/png, \d+ KB \u2192 image\/jpeg, \d+ KB$/);
+  });
+
   it('a batch picture of another variant of that style is still stored', async () => {
     const db = fakeDatabase({
       recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }],

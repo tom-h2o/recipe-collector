@@ -17,6 +17,7 @@ vi.mock('./scenes.js', () => ({
 }));
 vi.mock('./pictureBatch.js', () => ({ queueStyles: vi.fn(async () => ({ batchName: null, queued: 0 })) }));
 
+import sharp from 'sharp';
 import { generateFromParts } from './gemini.js';
 import { createScene, firstScene, paintNow, promptFor, storePicture, type SceneRow } from './painting';
 import { queueStyles } from './pictureBatch.js';
@@ -35,6 +36,7 @@ function fakeDatabase(
   { ownStyle = 'cezanne' as string | null, failUpsert, failRemove = false }: { ownStyle?: string | null; failUpsert?: string; failRemove?: boolean } = {},
 ) {
   const uploads: string[] = [];
+  const uploaded: { path: string; bytes: Uint8Array; contentType?: string }[] = [];
   const removedFiles: string[] = [];
   const logs: Row[] = [];
   let counter = 0;
@@ -82,7 +84,7 @@ function fakeDatabase(
     rpc: async () => ({ data: ownStyle ? { own_style: ownStyle } : null, error: ownStyle ? null : { message: 'nope' } }),
     storage: {
       from: () => ({
-        upload: async (path: string) => { uploads.push(path); return { error: null }; },
+        upload: async (path: string, bytes: Uint8Array, opts?: { contentType?: string }) => { uploads.push(path); uploaded.push({ path, bytes, contentType: opts?.contentType }); return { error: null }; },
         getPublicUrl: (path: string) => ({ data: { publicUrl: OWN(path) } }),
         remove: async (paths: string[]) => {
           if (failRemove) return { error: { message: 'the bucket refused' } };
@@ -92,7 +94,7 @@ function fakeDatabase(
       }),
     },
   };
-  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, removedFiles, logs };
+  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, uploaded, removedFiles, logs };
 }
 
 function imageClient(answer: () => Promise<unknown>) {
@@ -151,6 +153,23 @@ describe('storePicture', () => {
     expect(db.tables.scene_pictures).toHaveLength(1);
   });
 
+  it('stores a large painting as a smaller JPEG, also when it came as PNG', async () => {
+    const png = new Uint8Array(await sharp({ create: { width: 1152, height: 864, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer());
+    const db = fakeDatabase({ scene_pictures: [] });
+    await storePicture(db.supabase, input({ picture: { bytes: png, mimeType: 'image/png' } }));
+    expect(db.uploaded).toHaveLength(1);
+    expect(db.uploaded[0].path).toMatch(/^sketches\/r1-pop-[0-9a-f]{8}\.jpg$/);
+    expect(db.uploaded[0].contentType).toBe('image/jpeg');
+    expect(db.uploaded[0].bytes.length).toBeLessThan(png.length);
+  });
+
+  it('stores a picture sharp cannot read as it came', async () => {
+    const db = fakeDatabase({ scene_pictures: [] });
+    await storePicture(db.supabase, input());
+    expect(db.uploaded[0]).toMatchObject({ contentType: 'image/png', bytes: picture.bytes });
+    expect(db.uploaded[0].path).toMatch(/\.png$/);
+  });
+
   it('sets the asker\'s scene choice on the scene\'s first picture only', async () => {
     const db = fakeDatabase({ scene_pictures: [], recipe_picture_choices: [] });
     await storePicture(db.supabase, input({ chooseFor: 'me' }));
@@ -179,6 +198,22 @@ describe('paintNow', () => {
     expect(stored.url).toBe(OWN(db.uploads[0]));
     expect(db.logs).toEqual([expect.objectContaining({ endpoint: 'sketch', status: 'success', recipe_id: 'r1', user_id: 'u1' })]);
     expect(generateContent).toHaveBeenCalledWith(expect.objectContaining({ model: MODEL, config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3', imageSize: '1K' } } }));
+  });
+
+  it('logs what the model sent and what was stored when they differ', async () => {
+    const png = await sharp({ create: { width: 1152, height: 864, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer();
+    const big = () => Promise.resolve({ modelVersion: 'img-1', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] } }] });
+    const db = fakeDatabase({ recipes: [recipe()], scene_pictures: [] });
+    const { client } = imageClient(big);
+    await paintNow(db.supabase, { scene: scene(), style: 'pop', variant: 'frosting', model: MODEL, userId: 'u1', client });
+    expect(db.logs[0].output).toMatch(/^image\/png, \d+ KB \u2192 image\/jpeg, \d+ KB$/);
+  });
+
+  it('logs only the one size when nothing was shrunk', async () => {
+    const db = fakeDatabase({ recipes: [recipe()], scene_pictures: [] });
+    const { client } = imageClient(drawing);
+    await paintNow(db.supabase, { scene: scene(), style: 'pop', variant: 'frosting', model: MODEL, userId: 'u1', client });
+    expect(db.logs[0].output).toMatch(/^image\/png, \d+ KB$/);
   });
 
   it('logs one error row and throws when the model refuses', async () => {

@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { callWithRetry, getGeminiClient, insertGeminiLog } from './gemini.js';
 import { getSettings, modelFor, resolveApiKey } from './supabase.js';
 import { captureException } from './sentry.js';
+import { shrinkPicture } from './shrinkPicture.js';
 import { writeScene, writeSurprise } from './scenes.js';
 import { queueStyles } from './pictureBatch.js';
 import { coverShowsDish, keepCoverInGallery, pictureFromAnswer, readSketchModel } from './sketch.js';
@@ -83,6 +84,12 @@ export async function promptFor(
   return { prompt, variant: chosen };
 }
 
+/** "image/png, 860 KB", and what was stored in its place when that differs: "image/png, 860 KB → image/jpeg, 195 KB". */
+export function describePicture(sent: { bytes: Uint8Array; mimeType: string }, stored: { bytes: Uint8Array; mimeType: string } = sent): string {
+  const text = (p: { bytes: Uint8Array; mimeType: string }) => `${p.mimeType}, ${Math.round(p.bytes.length / 1024)} KB`;
+  return stored === sent ? text(sent) : `${text(sent)} \u2192 ${text(stored)}`;
+}
+
 /** Stores a picture's file and its scene_pictures row; sets the asker's choices where asked. */
 export async function storePicture(
   supabase: SupabaseClient,
@@ -95,12 +102,16 @@ export async function storePicture(
     userId: string | null;
     chooseFor?: string | null;
     pick?: boolean;
+    /** Told what is stored, after shrinking, before the file goes up (for the log). */
+    onShrunk?: (stored: { bytes: Uint8Array; mimeType: string }) => void;
   },
 ): Promise<ScenePicture> {
   const { scene } = input;
+  const picture = await shrinkPicture(input.picture);
+  input.onShrunk?.(picture);
   // The style is in the file's name, so any picture's address says how it was made.
-  const path = `sketches/${scene.recipe_id}-${input.style}-${randomUUID().slice(0, 8)}.${extensionFor(input.picture.mimeType)}`;
-  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, input.picture.bytes, { contentType: input.picture.mimeType, upsert: false });
+  const path = `sketches/${scene.recipe_id}-${input.style}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
   if (uploadError) throw new Error(`The picture could not be stored: ${uploadError.message}`);
   const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 
@@ -122,7 +133,7 @@ export async function storePicture(
     await supabase.storage.from(BUCKET).remove([path]);
     throw error;
   }
-  const picture = data as ScenePicture;
+  const stored = data as ScenePicture;
 
   if (input.chooseFor && first) {
     const { error: chooseError } = await supabase.from('recipe_picture_choices')
@@ -131,10 +142,10 @@ export async function storePicture(
   }
   if (input.chooseFor && input.pick) {
     const { error: pickError } = await supabase.from('scene_picture_choices')
-      .upsert({ user_id: input.chooseFor, scene_id: scene.id, style: input.style, picture_id: picture.id }, { onConflict: 'user_id,scene_id,style' });
+      .upsert({ user_id: input.chooseFor, scene_id: scene.id, style: input.style, picture_id: stored.id }, { onConflict: 'user_id,scene_id,style' });
     if (pickError) throw pickError;
   }
-  return picture;
+  return stored;
 }
 
 /** Paints one style of a scene with the image model and stores it. Throws on failure; logs one row either way. */
@@ -164,9 +175,10 @@ export async function paintNow(
     );
     modelVersion = value.modelVersion;
     const picture = pictureFromAnswer(value);
-    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
+    output = describePicture(picture);
     return await storePicture(supabase, {
       scene: input.scene, style: input.style, variant, prompt, picture, userId: input.userId, chooseFor: input.chooseFor, pick: input.pick,
+      onShrunk: (stored) => { output = describePicture(picture, stored); },
     });
   } catch (err) {
     errorMessage = err instanceof Error ? err.message : String(err);

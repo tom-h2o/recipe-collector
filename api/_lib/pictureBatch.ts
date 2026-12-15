@@ -2,7 +2,7 @@ import type { GoogleGenAI } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PictureStyleId } from '../../shared/sketchPrompt.js';
 import { getGeminiClient, insertGeminiLog } from './gemini.js';
-import { IMAGE_CONFIG, promptFor, storePicture, type SceneRow } from './painting.js';
+import { IMAGE_CONFIG, describePicture, promptFor, storePicture, type SceneRow } from './painting.js';
 import { pictureFromAnswer } from './sketch.js';
 import { captureException } from './sentry.js';
 import { resolveApiKey, userCanReadRecipe } from './supabase.js';
@@ -365,10 +365,10 @@ async function collectOne(
       return 'discarded';
     }
     const picture = pictureFromAnswer(answer.response ?? {});
-    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
+    output = describePicture(picture);
     // A job's person may since have been disconnected from the recipe's owner: no choice then.
     const chooseFor = job.choose_for && await userCanReadRecipe(supabase, scene.recipe_id, job.choose_for) ? job.choose_for : null;
-    await storePicture(supabase, { scene, style: job.style, variant: job.variant, prompt: job.prompt, picture, userId: job.choose_for, chooseFor });
+    await storePicture(supabase, { scene, style: job.style, variant: job.variant, prompt: job.prompt, picture, userId: job.choose_for, chooseFor, onShrunk: (stored) => { output = describePicture(picture, stored); } });
     return 'done';
   } catch (err) {
     errorMessage = messageOf(err);

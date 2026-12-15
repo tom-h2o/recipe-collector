@@ -4,6 +4,7 @@ import { dateLocale, tn, translateMessage, useT } from '@/i18n';
 import { chipClass } from '@/lib/tags';
 import { styleLabel } from '@/lib/pictureStyles';
 import { usePictureBackfill, type PictureCounts } from '@/hooks/usePictureBackfill';
+import { formatBytes } from '@/lib/imageUtils';
 import { formatDuration } from '@/lib/parseDurations';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
 import { PICTURE_STYLE_IDS } from '../../shared/sketchPrompt';
@@ -69,7 +70,7 @@ function BatchFigures({ counts }: { counts: PictureCounts }) {
 export function SketchBackfill() {
   const t = useT();
   const b = usePictureBackfill();
-  const busy = b.running || b.collecting;
+  const busy = b.running || b.collecting || b.shrinking;
   const cents = (value: number) => value.toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
   const work = b.counts ? b.counts.candidates + b.counts.missing : 0;
 
@@ -147,7 +148,23 @@ export function SketchBackfill() {
           {b.collecting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
           {t('Collect finished pictures')}
         </Button>
+        <Button variant="outline" onClick={b.shrink} disabled={busy} className="gap-1.5">
+          {b.shrinking && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+          {b.shrinking ? t('Shrinking… {n} checked', { n: b.shrinkChecked }) : t('Shrink stored pictures')}
+        </Button>
       </div>
+      {b.shrinkResult && (
+        <div role="status" className="text-sm text-zinc-600 dark:text-zinc-300 space-y-0.5">
+          <p>
+            {tn(b.shrinkResult.shrunk, '{n} picture shrunk, {size} saved.', '{n} pictures shrunk, {size} saved.', { size: formatBytes(b.shrinkResult.savedBytes) })}
+          </p>
+          {b.shrinkResult.failed > 0 && (
+            <p className="text-red-700 dark:text-red-400">
+              {tn(b.shrinkResult.failed, '{n} file could not be shrunk and was left as it was.', '{n} files could not be shrunk and were left as they were.')}
+            </p>
+          )}
+        </div>
+      )}
       {(b.queuedNow > 0 || b.collected) && (
         <div className="text-sm text-zinc-600 dark:text-zinc-300 space-y-0.5">
           {b.queuedNow > 0 && <p>{t('{n} queued in this run.', { n: b.queuedNow })}</p>}
