@@ -200,6 +200,22 @@ describe('paintNow', () => {
     expect(generateContent).toHaveBeenCalledWith(expect.objectContaining({ model: MODEL, config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3', imageSize: '1K' } } }));
   });
 
+  it('logs what the model sent and what was stored when they differ', async () => {
+    const png = await sharp({ create: { width: 1152, height: 864, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer();
+    const big = () => Promise.resolve({ modelVersion: 'img-1', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] } }] });
+    const db = fakeDatabase({ recipes: [recipe()], scene_pictures: [] });
+    const { client } = imageClient(big);
+    await paintNow(db.supabase, { scene: scene(), style: 'pop', variant: 'frosting', model: MODEL, userId: 'u1', client });
+    expect(db.logs[0].output).toMatch(/^image\/png, \d+ KB \u2192 image\/jpeg, \d+ KB$/);
+  });
+
+  it('logs only the one size when nothing was shrunk', async () => {
+    const db = fakeDatabase({ recipes: [recipe()], scene_pictures: [] });
+    const { client } = imageClient(drawing);
+    await paintNow(db.supabase, { scene: scene(), style: 'pop', variant: 'frosting', model: MODEL, userId: 'u1', client });
+    expect(db.logs[0].output).toMatch(/^image\/png, \d+ KB$/);
+  });
+
   it('logs one error row and throws when the model refuses', async () => {
     const db = fakeDatabase({ recipes: [recipe()], scene_pictures: [] });
     const { client } = imageClient(() => Promise.reject(Object.assign(new Error('denied'), { status: 403 })));

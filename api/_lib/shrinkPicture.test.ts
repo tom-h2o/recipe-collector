@@ -23,6 +23,17 @@ describe('shrinkPicture', () => {
     expect((await sharp(out.bytes).metadata()).format).toBe('jpeg');
   });
 
+  it('puts a transparent picture on white, not black', async () => {
+    const clear = await sharp({ create: { width: 1152, height: 864, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    // Smaller output is required for a re-encode; pad the source with noise-free size by using it as is if shrinking is refused.
+    const out = await shrinkPicture({ bytes: new Uint8Array(clear), mimeType: 'image/png' });
+    expect(out.mimeType).toBe('image/jpeg');
+    const { data } = await sharp(out.bytes).raw().toBuffer({ resolveWithObject: true });
+    expect(data[0]).toBeGreaterThan(240);
+    expect(data[1]).toBeGreaterThan(240);
+    expect(data[2]).toBeGreaterThan(240);
+  });
+
   it('returns bytes that are not a picture unchanged, with their type', async () => {
     const bytes = new Uint8Array([1, 2, 3, 4]);
     const out = await shrinkPicture({ bytes, mimeType: 'image/png' });

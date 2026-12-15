@@ -84,6 +84,12 @@ export async function promptFor(
   return { prompt, variant: chosen };
 }
 
+/** "image/png, 860 KB", and what was stored in its place when that differs: "image/png, 860 KB → image/jpeg, 195 KB". */
+export function describePicture(sent: { bytes: Uint8Array; mimeType: string }, stored: { bytes: Uint8Array; mimeType: string } = sent): string {
+  const text = (p: { bytes: Uint8Array; mimeType: string }) => `${p.mimeType}, ${Math.round(p.bytes.length / 1024)} KB`;
+  return stored === sent ? text(sent) : `${text(sent)} \u2192 ${text(stored)}`;
+}
+
 /** Stores a picture's file and its scene_pictures row; sets the asker's choices where asked. */
 export async function storePicture(
   supabase: SupabaseClient,
@@ -96,10 +102,13 @@ export async function storePicture(
     userId: string | null;
     chooseFor?: string | null;
     pick?: boolean;
+    /** Told what is stored, after shrinking, before the file goes up (for the log). */
+    onShrunk?: (stored: { bytes: Uint8Array; mimeType: string }) => void;
   },
 ): Promise<ScenePicture> {
   const { scene } = input;
   const picture = await shrinkPicture(input.picture);
+  input.onShrunk?.(picture);
   // The style is in the file's name, so any picture's address says how it was made.
   const path = `sketches/${scene.recipe_id}-${input.style}-${randomUUID().slice(0, 8)}.${extensionFor(picture.mimeType)}`;
   const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, picture.bytes, { contentType: picture.mimeType, upsert: false });
@@ -166,9 +175,10 @@ export async function paintNow(
     );
     modelVersion = value.modelVersion;
     const picture = pictureFromAnswer(value);
-    output = `${picture.mimeType}, ${Math.round(picture.bytes.length / 1024)} KB`;
+    output = describePicture(picture);
     return await storePicture(supabase, {
       scene: input.scene, style: input.style, variant, prompt, picture, userId: input.userId, chooseFor: input.chooseFor, pick: input.pick,
+      onShrunk: (stored) => { output = describePicture(picture, stored); },
     });
   } catch (err) {
     errorMessage = err instanceof Error ? err.message : String(err);
