@@ -25,7 +25,7 @@ describe('shrinkPicture', () => {
 
   it('puts a transparent picture on white, not black', async () => {
     const clear = await sharp({ create: { width: 1152, height: 864, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
-    // Smaller output is required for a re-encode; pad the source with noise-free size by using it as is if shrinking is refused.
+    // A flat white JPEG is far smaller than this PNG, so the re-encode is kept.
     const out = await shrinkPicture({ bytes: new Uint8Array(clear), mimeType: 'image/png' });
     expect(out.mimeType).toBe('image/jpeg');
     const { data } = await sharp(out.bytes).raw().toBuffer({ resolveWithObject: true });
