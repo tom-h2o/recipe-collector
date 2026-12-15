@@ -17,6 +17,7 @@ vi.mock('./scenes.js', () => ({
 }));
 vi.mock('./pictureBatch.js', () => ({ queueStyles: vi.fn(async () => ({ batchName: null, queued: 0 })) }));
 
+import sharp from 'sharp';
 import { generateFromParts } from './gemini.js';
 import { createScene, firstScene, paintNow, promptFor, storePicture, type SceneRow } from './painting';
 import { queueStyles } from './pictureBatch.js';
@@ -35,6 +36,7 @@ function fakeDatabase(
   { ownStyle = 'cezanne' as string | null, failUpsert, failRemove = false }: { ownStyle?: string | null; failUpsert?: string; failRemove?: boolean } = {},
 ) {
   const uploads: string[] = [];
+  const uploaded: { path: string; bytes: Uint8Array; contentType?: string }[] = [];
   const removedFiles: string[] = [];
   const logs: Row[] = [];
   let counter = 0;
@@ -82,7 +84,7 @@ function fakeDatabase(
     rpc: async () => ({ data: ownStyle ? { own_style: ownStyle } : null, error: ownStyle ? null : { message: 'nope' } }),
     storage: {
       from: () => ({
-        upload: async (path: string) => { uploads.push(path); return { error: null }; },
+        upload: async (path: string, bytes: Uint8Array, opts?: { contentType?: string }) => { uploads.push(path); uploaded.push({ path, bytes, contentType: opts?.contentType }); return { error: null }; },
         getPublicUrl: (path: string) => ({ data: { publicUrl: OWN(path) } }),
         remove: async (paths: string[]) => {
           if (failRemove) return { error: { message: 'the bucket refused' } };
@@ -92,7 +94,7 @@ function fakeDatabase(
       }),
     },
   };
-  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, removedFiles, logs };
+  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, uploaded, removedFiles, logs };
 }
 
 function imageClient(answer: () => Promise<unknown>) {
@@ -149,6 +151,23 @@ describe('storePicture', () => {
     expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-pop-[0-9a-f]{8}\.png$/)]);
     expect(stored).toMatchObject({ scene_id: 's1', style: 'pop', variant: 'frosting', prompt: 'P', url: OWN(db.uploads[0]), created_by: null });
     expect(db.tables.scene_pictures).toHaveLength(1);
+  });
+
+  it('stores a large painting as a smaller JPEG, also when it came as PNG', async () => {
+    const png = new Uint8Array(await sharp({ create: { width: 1152, height: 864, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer());
+    const db = fakeDatabase({ scene_pictures: [] });
+    await storePicture(db.supabase, input({ picture: { bytes: png, mimeType: 'image/png' } }));
+    expect(db.uploaded).toHaveLength(1);
+    expect(db.uploaded[0].path).toMatch(/^sketches\/r1-pop-[0-9a-f]{8}\.jpg$/);
+    expect(db.uploaded[0].contentType).toBe('image/jpeg');
+    expect(db.uploaded[0].bytes.length).toBeLessThan(png.length);
+  });
+
+  it('stores a picture sharp cannot read as it came', async () => {
+    const db = fakeDatabase({ scene_pictures: [] });
+    await storePicture(db.supabase, input());
+    expect(db.uploaded[0]).toMatchObject({ contentType: 'image/png', bytes: picture.bytes });
+    expect(db.uploaded[0].path).toMatch(/\.png$/);
   });
 
   it('sets the asker\'s scene choice on the scene\'s first picture only', async () => {
