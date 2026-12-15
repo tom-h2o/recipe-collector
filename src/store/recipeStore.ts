@@ -230,11 +230,12 @@ export async function getAdoptedOriginalIds(): Promise<string[]> {
  * there yet and PostgREST refuses the whole write. The recipe is saved
  * without its unit rather than not at all.
  */
-/** A row from a source that cannot know the viewer (Realtime, the poll) without `painting` and `painting_over_photo`. */
+/** A row from a source that cannot know the viewer (Realtime, the poll) without the viewer's computed fields. */
 function withoutViewerFields(row: Partial<Recipe>): Partial<Recipe> {
   const rest = { ...row };
   delete rest.painting;
   delete rest.painting_over_photo;
+  delete rest.cover_photo;
   return rest;
 }
 

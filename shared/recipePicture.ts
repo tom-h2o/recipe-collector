@@ -23,6 +23,8 @@ export interface PictureFields {
   painting?: string | null;
   /** This viewer's choice, else the owner's; null is no choice. */
   painting_over_photo?: boolean | null;
+  /** This viewer's own cover photo (migration 0095); else the owner's `image_url`. */
+  cover_photo?: string | null;
 }
 
 export interface RecipePicture {
@@ -32,7 +34,7 @@ export interface RecipePicture {
 
 export function recipePicture(recipe: PictureFields | null | undefined): RecipePicture | null {
   if (!recipe) return null;
-  const photo = recipe.image_url?.trim();
+  const photo = recipe.cover_photo?.trim() || recipe.image_url?.trim();
   const painting = (recipe.painting !== undefined ? recipe.painting : recipe.sketch_url)?.trim();
   const choice = recipe.painting_over_photo;
   if (choice === true && painting) return { url: painting, kind: 'sketch' };

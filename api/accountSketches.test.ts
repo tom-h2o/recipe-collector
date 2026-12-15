@@ -18,7 +18,7 @@ const R1 = '11111111-1111-4111-8111-000000000001'; // no photo, no scene yet
 const R2 = '11111111-1111-4111-8111-000000000002'; // the owner chose its earlier drawing over the photo
 const R3 = '11111111-1111-4111-8111-000000000003'; // a photo of the dish: not the backfill's
 const R4 = '11111111-1111-4111-8111-000000000004'; // no description of the dish to paint from
-const R5 = '11111111-1111-4111-8111-000000000005'; // has a scene of its own, lacking Surprise me
+const R5 = '11111111-1111-4111-8111-000000000005'; // has a scene of its own, lacking Creative
 const LEGACY = '22222222-2222-4222-8222-000000000002';
 const SEEN = '22222222-2222-4222-8222-000000000005';
 const ORPHAN = '22222222-2222-4222-8222-000000000006';
@@ -297,7 +297,7 @@ describe('POST /api/account?action=sketches', () => {
     expect(sceneOf(R4)).toBeUndefined();
   });
 
-  it('queues the style a scene lacks, Surprise me with its own text', async () => {
+  it('queues the style a scene lacks, Creative with its own text', async () => {
     const res = await call('POST', { action: 'sketches' }, {});
     const jobs = jobsOf(SEEN);
     expect(jobs).toEqual([expect.objectContaining({ style: 'surprise', status: 'waiting', choose_for: null, prompt: expect.stringContaining('A tart as a small town.') })]);
@@ -388,7 +388,7 @@ describe('POST /api/account?action=sketches', () => {
     // R1's were tried out: new jobs, the old ones left as they were.
     expect(jobsOf(r1)).toHaveLength(14);
     expect(jobsOf(r1).filter((j) => j.status === 'waiting').every((j) => j.tries === 1)).toBe(true);
-    // R2's and Surprise me of R5 could still be tried: the same jobs went out again.
+    // R2's and Creative of R5 could still be tried: the same jobs went out again.
     expect(jobsOf(r2)).toHaveLength(7);
     expect(jobsOf(r2).every((j) => j.status === 'waiting' && j.tries === 3)).toBe(true);
     expect(jobsOf(SEEN)).toHaveLength(1);
@@ -419,7 +419,7 @@ describe('POST /api/account?action=sketches', () => {
       vi.setSystemTime(new Date('2026-12-13T12:00:00Z'));
       // createScene wrote R1's scene a minute ago and is still painting it: no picture, no job yet.
       h.db.tables.recipe_scenes.push({ id: ORPHAN, recipe_id: R1, scene: 'A tart in the rain.', title_en: 'Rain', title_de: 'Regen', direction: 'from below', kind: 'scene', created_by: null, created_at: '2026-12-13T11:59:00Z' });
-      // Neither counted (R5's scene lacks Surprise me) nor queued.
+      // Neither counted (R5's scene lacks Creative) nor queued.
       expect((await call('GET', { tab: 'sketches' })).body).toMatchObject({ candidates: 1, missing: 1 });
       let res = await call('POST', { action: 'sketches' }, {});
       expect((res.body as { results: Row[] }).results.map((r) => r.id)).toEqual([R2, SEEN]);

@@ -111,7 +111,7 @@ test('the pictures card counts and collects once on opening, and cannot paint un
 test('the default style for everyone is one of the styles by its epoch, and a refusal is said', async ({ page }) => {
   const { card } = await openSystem(page, { model: 'gemini-nano-banana-3', style: 'cezanne', candidates: 0, missing: 0, waiting: 0, failed: 0 });
   const styles = card.getByRole('group', { name: 'Default style for everyone who has not chosen' });
-  // Surprise me is no one's default: it is written anew for every scene.
+  // Creative is no one's default: it is written anew for every scene.
   await expect(styles.getByRole('button')).toHaveText(['Baroque', 'Impressionism', 'Post-Impressionism', 'Cubism', 'Pop Art', 'Modern']);
   await expect(styles.getByRole('button', { name: 'Post-Impressionism' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -265,7 +265,7 @@ test('"Create a picture" paints the first scene, which becomes the picture of a 
   // The painting shows where it lands, at the end of the photos and on the
   // recipe; no notification while the recipe is open.
   await expect(dialog.locator('[data-hero="photo"] img')).toHaveAttribute('src', PAINTED);
-  await expect(dialog.locator('#recipe-gallery').getByRole('button', { name: /Pictures in every style/ })).toBeVisible();
+  await expect(dialog.locator('#recipe-gallery').getByRole('button', { name: /Paintings/ })).toBeVisible();
   expect(pictures.requests).toEqual([{ action: 'new-scene', body: { recipeId: 'recipe-a' } }]);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   // A recipe with a scene has its next ones in the overview, not the menu.

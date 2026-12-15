@@ -125,7 +125,7 @@ export interface SurpriseInput {
   userId: string | null;
 }
 
-/** One text call: the free picture text of a Surprise me picture, without its fixed ending (`surpriseTail()`). */
+/** One text call: the free picture text of a Creative picture, without its fixed ending (`surpriseTail()`). */
 export async function writeSurprise(supabase: SupabaseClient, input: SurpriseInput): Promise<string> {
   const settings = await getSettings(supabase, input.userId);
   const client = getGeminiClient(resolveApiKey(settings));

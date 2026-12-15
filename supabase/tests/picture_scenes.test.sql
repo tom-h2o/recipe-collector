@@ -93,8 +93,9 @@ select is(
 );
 
 select is(
-  (select array_agg(k order by k) from jsonb_object_keys(public.my_picture_view('f9300000-0000-0000-0000-0000000000a1')) k),
-  array['own_style', 'painting_over_photo', 'picture_id', 'recipe_style', 'scene_id', 'shown', 'style', 'url', 'variant', 'wanted_style'],
+  (select array_agg(k order by k collate "C") from jsonb_object_keys(public.my_picture_view('f9300000-0000-0000-0000-0000000000a1')) k),
+  array['own_style', 'owner_painting_over_photo', 'painting_over_photo', 'photo_url', 'picture_id', 'random_style',
+        'recipe_style', 'scene_id', 'shown', 'style', 'url', 'variant', 'wanted_style'],
   'the view carries exactly the keys the app reads'
 );
 reset role;

@@ -32,6 +32,20 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-01-29',
+    date: '2026-12-14',
+    title: msg('Paintings: clearer, and a cover of your own'),
+    items: [
+      msg('A recipe\'s paintings now have their own overview, which keeps the large picture in view while you look through the styles.'),
+      msg('A style still on its way says it arrives by tomorrow. Paint now paints it at once.'),
+      msg('Switching scenes is instant and paints nothing. Deleting a scene or a picture can be undone for a few seconds.'),
+      msg('Use as cover works for photos and paintings, and everyone who sees a recipe chooses their own cover.'),
+      msg('Surprise me is now called Creative, with New idea for another one.'),
+      msg('A painting always shows its style.'),
+      msg('Settings explain every style, with its epoch and best-known painters, and Random gives every recipe a style of its own.'),
+    ],
+  },
+  {
     id: '2027-01-28',
     date: '2026-12-13',
     title: msg('Pictures in the style you like'),

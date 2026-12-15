@@ -8,7 +8,7 @@
  * shows it per recipe with Copy, to try in an image model by hand.
  *
  * Pop Art and Modern each have variants, one of which a scene gets by a hash
- * of its id, so the same scene is always painted the same way. Surprise me has
+ * of its id, so the same scene is always painted the same way. Creative has
  * no text of its own: its prompt is written per scene by a language model
  * (api/_lib/scenes.ts) and only the closing paragraph is fixed here.
  *
@@ -31,7 +31,7 @@ export interface PictureStyle {
   id: PictureStyleId;
   /** An epoch, never a painter. English, translated in the app (src/i18n/de). */
   label: string;
-  /** How every picture is made, whatever the dish. Empty when `variants` carry it, and for Surprise me. */
+  /** How every picture is made, whatever the dish. Empty when `variants` carry it, and for Creative. */
   style: string;
   variants?: readonly PictureVariant[];
   /** How the ingredients beside the dish are made: "…, smaller and <beside>: …". */
@@ -166,7 +166,7 @@ const MODERN: PictureStyle = {
 /** Written per scene by a language model, so it has no text here (api/_lib/scenes.ts). */
 const SURPRISE: PictureStyle = {
   id: 'surprise',
-  label: 'Surprise me',
+  label: 'Creative',
   style: '',
   beside: '',
   last: '',
@@ -183,6 +183,22 @@ export const DEFAULT_SKETCH_STYLE: PictureStyleId = 'cezanne';
 /** Whether this is a style the app offers: false for `marker`, the retired first style. */
 export function isPictureStyle(id: unknown): id is PictureStyleId {
   return typeof id === 'string' && PICTURE_STYLES.some((s) => s.id === id);
+}
+
+/**
+ * Random (migration 0095): a person's own setting, never a style a picture is
+ * painted in, so isPictureStyle() is false for it. Every recipe without a
+ * style of its own shows one of the seven, drawn per recipe by
+ * picture_view() from the person's `settings.sketch_seed`. Only a person's
+ * own row may hold it; the admin's default (row 1) is always a style.
+ */
+export const RANDOM_STYLE = 'random' as const;
+
+/** What a person's own `settings.sketch_style` may hold: a style, or Random. */
+export type StyleSetting = PictureStyleId | typeof RANDOM_STYLE;
+
+export function isStyleSetting(id: unknown): id is StyleSetting {
+  return id === RANDOM_STYLE || isPictureStyle(id);
 }
 
 /**
@@ -240,10 +256,10 @@ export interface PicturePromptInput {
   ingredients?: readonly string[] | null;
 }
 
-/** The full prompt for one dish in one painted style; Surprise me has no fixed prompt and throws. */
+/** The full prompt for one dish in one painted style; Creative has no fixed prompt and throws. */
 export function picturePrompt(input: PicturePromptInput): string {
   const style = PICTURE_STYLES.find((s) => s.id === input.style);
-  if (!style || style.id === 'surprise') throw new Error('Surprise me has no prompt of its own: it is written per scene.');
+  if (!style || style.id === 'surprise') throw new Error('Creative has no prompt of its own: it is written per scene.');
   const variant = style.variants ? style.variants.find((v) => v.id === input.variant) ?? style.variants[0] : null;
   const how = variant?.style ?? style.style;
   const scene = [`The scene: ${input.scene.trim()}`, variant?.flatGround ? "Keep the scene's viewpoint and moment; leave out its place." : null]
@@ -255,7 +271,7 @@ export function picturePrompt(input: PicturePromptInput): string {
   return [how, scene, `The dish: ${input.dishLook.trim()}`, ending].join('\n\n');
 }
 
-/** The fixed last paragraph of a Surprise me text. */
+/** The fixed last paragraph of a Creative text. */
 export function surpriseTail(): string {
   return `${NO_TEXT} Landscape, 4:3.`;
 }

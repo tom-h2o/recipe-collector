@@ -8,7 +8,7 @@ import { formatDuration } from '@/lib/parseDurations';
 import { SKETCH_MODELS } from '../../shared/sketchModels';
 import { PICTURE_STYLE_IDS } from '../../shared/sketchPrompt';
 
-/** Surprise me is no one's default: it is written anew for every scene. */
+/** Creative is no one's default: it is written anew for every scene. */
 const DEFAULT_STYLES = PICTURE_STYLE_IDS.filter((id) => id !== 'surprise');
 
 /**

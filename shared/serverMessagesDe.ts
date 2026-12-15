@@ -360,6 +360,8 @@ const server: Record<string, string> = {
   'This is what you see. Choose another one first.': 'Das siehst du gerade. Wähle zuerst ein anderes.',
   'Someone else shows this.': 'Das zeigt jemand anderes.',
   'This scene has no picture yet.': 'Diese Szene hat noch kein Bild.',
+  'This style is painted once per scene. A new scene paints it again.': 'Dieser Stil wird pro Szene einmal gemalt. Eine neue Szene malt ihn neu.',
+  'An earlier picture cannot be painted in other styles. Make a new scene.': 'Ein früheres Bild kann nicht in anderen Stilen gemalt werden. Mach eine neue Szene.',
   'Not found': 'Nicht gefunden',
   'Drawing is off: choose an image model first.': 'Zeichnen ist aus: Wähle zuerst ein Bildmodell.',
   'Not an image model this app offers': 'Kein Bildmodell, das diese App anbietet',

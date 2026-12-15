@@ -108,6 +108,8 @@ vi.mock('./_lib/rateLimit.js', () => ({
 vi.mock('./_lib/sentry.js', () => ({ captureException: vi.fn() }));
 
 import handler from './account';
+import { ONCE_PER_SCENE, EARLIER_SCENE } from './_lib/pictureActions';
+import { PICTURE_STYLES } from '../shared/sketchPrompt';
 
 function call(action: string, body: unknown) {
   const res = {
@@ -288,6 +290,53 @@ describe('POST /api/account?action=repaint', () => {
     h.paint.mockRejectedValueOnce(new Error('x'));
     expect((await call('repaint', body)).statusCode).toBe(502);
   });
+
+  it('repainting a style the scene has, without variants, is refused with 409 and ONCE_PER_SCENE', async () => {
+    h.db.scene_pictures = [picture('baroque')];
+    const res = await call('repaint', body);
+    expect(res.statusCode).toBe(409);
+    expect((res.body as { error: string }).error).toBe(ONCE_PER_SCENE);
+    expect(h.allowed).not.toHaveBeenCalled();
+    expect(h.paint).not.toHaveBeenCalled();
+  });
+
+  it('painting a style the scene lacks paints it and chooses it for the person', async () => {
+    h.db.scene_pictures = [picture('cezanne')];
+    const res = await call('repaint', body);
+    expect(res.statusCode).toBe(200);
+    expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'baroque', chooseFor: 'me', pick: true }));
+  });
+
+  it('painting a missing Pop Art variant paints it; a variant already painted is refused with 409', async () => {
+    h.db.scene_pictures = [{ ...picture('pop'), variant: 'sculpture' }];
+    const painted = await call('repaint', { ...body, style: 'pop', variant: 'sculpture' });
+    expect(painted.statusCode).toBe(409);
+    expect((painted.body as { error: string }).error).toBe(ONCE_PER_SCENE);
+    expect(h.paint).not.toHaveBeenCalled();
+    const other = PICTURE_STYLES.find((st) => st.id === 'pop')!.variants!.map((v) => v.id).find((v) => v !== 'sculpture')!;
+    const res = await call('repaint', { ...body, style: 'pop', variant: other });
+    expect(res.statusCode).toBe(200);
+    expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'pop', variant: other }));
+  });
+
+  it('New idea on Creative paints even when the scene has Creative pictures', async () => {
+    h.db.scene_pictures = [picture('surprise')];
+    const res = await call('repaint', { ...body, style: 'surprise' });
+    expect(res.statusCode).toBe(200);
+    expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'surprise' }));
+  });
+
+  it('an earlier scene refuses any painting with 422 and EARLIER_SCENE, before taking a unit', async () => {
+    h.db.recipe_scenes = [{ ...scene(), kind: 'legacy' }];
+    h.db.scene_pictures = [picture('baroque')];
+    for (const style of ['baroque', 'surprise', 'cezanne']) {
+      const res = await call('repaint', { ...body, style });
+      expect(res.statusCode).toBe(422);
+      expect((res.body as { error: string }).error).toBe(EARLIER_SCENE);
+    }
+    expect(h.allowed).not.toHaveBeenCalled();
+    expect(h.paint).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/account?action=use-scene', () => {
@@ -304,14 +353,49 @@ describe('POST /api/account?action=use-scene', () => {
     expect(h.db.recipe_picture_choices).toEqual([{ user_id: 'me', recipe_id: RECIPE, scene_id: SCENE }]);
   });
 
-  it('on an incomplete scene takes one painting and one unit, paints the missing wanted style now and queues the missing styles', async () => {
+  it('choosing a scene that lacks the wanted style paints nothing and shows a style it has', async () => {
+    h.db.scene_pictures = [picture('cezanne')];
+    h.views.set('me', view({ style: 'cezanne', wanted_style: 'baroque' }));
+    const res = await call('use-scene', body);
+    expect(res.statusCode).toBe(200);
+    expect(h.paint).not.toHaveBeenCalled();
+    expect(buckets()).toEqual(['ai']);
+    expect((res.body as { view: { style: string } }).view.style).toBe('cezanne');
+    expect(h.db.recipe_picture_choices).toHaveLength(1);
+  });
+
+  it('choosing an earlier scene queues nothing and takes no unit', async () => {
+    h.db.recipe_scenes = [{ ...scene(), kind: 'legacy' }];
+    h.db.scene_pictures = [picture('marker')];
+    const res = await call('use-scene', body);
+    expect(res.statusCode).toBe(200);
+    expect(h.allowed).not.toHaveBeenCalled();
+    expect(h.queue).not.toHaveBeenCalled();
+    expect(h.paint).not.toHaveBeenCalled();
+    expect(h.db.recipe_picture_choices).toHaveLength(1);
+  });
+
+  it('choosing a scene of today\'s kind that lacks styles queues them and takes one unit', async () => {
     h.db.scene_pictures = [picture('cezanne')];
     const res = await call('use-scene', body);
     expect(res.statusCode).toBe(200);
-    expect(buckets()).toEqual(['sketch', 'ai']);
-    expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'baroque', userId: 'me' }));
-    // paintNow is mocked, so baroque has no row yet: it is excluded by name
-    expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ALL.filter((s) => s !== 'baroque' && s !== 'cezanne') }));
+    expect(buckets()).toEqual(['ai']);
+    expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ALL.filter((s) => s !== 'cezanne') }));
+  });
+
+  it('choosing a scene still works with pictures off or the allowance used up, and queues nothing', async () => {
+    h.db.scene_pictures = [picture('cezanne')];
+    h.model.mockResolvedValueOnce(null);
+    expect((await call('use-scene', body)).statusCode).toBe(200);
+    h.db.recipe_picture_choices = [];
+    h.db.recipes[0].dish_look = '';
+    expect((await call('use-scene', body)).statusCode).toBe(200);
+    h.db.recipes[0].dish_look = 'A bowl of soup';
+    h.db.recipe_picture_choices = [];
+    refuse('ai');
+    expect((await call('use-scene', body)).statusCode).toBe(200);
+    expect(h.queue).not.toHaveBeenCalled();
+    expect(h.paint).not.toHaveBeenCalled();
     expect(h.db.recipe_picture_choices).toHaveLength(1);
   });
 
@@ -358,28 +442,10 @@ describe('POST /api/account?action=use-scene', () => {
     expect(h.queue).not.toHaveBeenCalled();
   });
 
-  it('paints the wanted style now even when a batch job for it is waiting', async () => {
-    h.db.scene_pictures = ALL.filter((s) => s !== 'baroque').map((s) => picture(s));
-    h.db.picture_jobs = [{ scene_id: SCENE, style: 'baroque', status: 'waiting' }];
-    await call('use-scene', body);
-    expect(h.paint).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ style: 'baroque' }));
-    expect(h.queue).not.toHaveBeenCalled();
-  });
-
-  it('leaves the caller\'s choice unchanged when the paint fails', async () => {
-    h.db.scene_pictures = [picture('cezanne')];
-    h.paint.mockRejectedValueOnce(new Error('x'));
-    const res = await call('use-scene', body);
-    expect(res.statusCode).toBe(502);
-    expect(h.db.recipe_picture_choices).toEqual([]);
-  });
-
-  it('takes no unit for a scene of another recipe, one without a picture, or while pictures are off', async () => {
+  it('takes no unit for a scene of another recipe or one without a picture', async () => {
     expect((await call('use-scene', { ...body, sceneId: FOREIGN_SCENE })).statusCode).toBe(404);
     expect((await call('use-scene', body)).statusCode).toBe(422);
     h.db.scene_pictures = [picture('cezanne')];
-    h.model.mockResolvedValueOnce(null);
-    expect((await call('use-scene', body)).statusCode).toBe(409);
     h.canRead.mockResolvedValueOnce(false);
     expect((await call('use-scene', body)).statusCode).toBe(403);
     expect(h.allowed).not.toHaveBeenCalled();

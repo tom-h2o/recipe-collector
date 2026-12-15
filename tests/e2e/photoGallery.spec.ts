@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { installMockBackend, MOCK_RECIPES, MOCK_USER } from './support/mockBackend';
-import type { PictureFixture } from './support/mockPictures';
+import type { MockPictures, PictureFixture } from './support/mockPictures';
 
 /**
  * A recipe's photos on a phone.
@@ -33,6 +33,8 @@ interface Backend {
   patches: Record<string, unknown>[];
   /** Ids of the gallery rows deleted. */
   deleted: string[];
+  /** The pictures of the dish, when the recipe has some. */
+  pictures?: MockPictures;
 }
 
 async function openRecipe(
@@ -43,9 +45,9 @@ async function openRecipe(
     pictures?: PictureFixture;
   } = {},
 ): Promise<Backend> {
-  if (pictures) await installMockBackend(page, { pictures });
-  else await installMockBackend(page);
   const backend: Backend = { patches: [], deleted: [] };
+  if (pictures) backend.pictures = await installMockBackend(page, { pictures });
+  else await installMockBackend(page);
   let photos = gallery.map((p) => ({ ...p, picture: undefined }));
   const recipe = { ...MOCK_RECIPES[0], user_id: owner, image_url: gallery[0].url, ...fields };
 
@@ -54,6 +56,11 @@ async function openRecipe(
     return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: photo?.picture ?? '' });
   });
   await page.route('**/storage/v1/**', (route) => route.fulfill({ status: 200, json: [] }));
+  // Without pictures of the dish the person's own choice row is still written (Use as cover), and comes back.
+  if (!pictures) {
+    await page.route('**/rest/v1/recipe_picture_choices*', (route) =>
+      route.fulfill({ status: 201, json: route.request().method() === 'POST' ? [route.request().postDataJSON()] : [] }));
+  }
   await page.route('**/rest/v1/recipe_images*', (route) => {
     const request = route.request();
     if (request.method() === 'DELETE') {
@@ -161,7 +168,7 @@ test('the paintings end the grid as one collage, and the photo viewer turns thro
   await gallery.scrollIntoViewIfNeeded();
   // Add photo, one per photo, and the collage, last; no tile per painting.
   await expect(gallery.getByRole('button')).toHaveCount(2 + PHOTOS.length);
-  await expect(gallery.getByRole('button').last()).toHaveAccessibleName(/Pictures in every style/);
+  await expect(gallery.getByRole('button').last()).toHaveAccessibleName(/Paintings/);
 
   await page.getByRole('button', { name: `View photo ${PHOTOS.length} of ${PHOTOS.length}` }).click();
   await expect(counter(page)).toHaveText(`${PHOTOS.length} / ${PHOTOS.length}`);
@@ -214,7 +221,105 @@ test("a connected account's recipe shows its photos without the controls", async
 
   await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
   await expect(viewer(page)).toBeVisible();
-  await expect(viewer(page).getByRole('button', { name: 'Use as cover' })).toHaveCount(0);
+  await expect(viewer(page).getByRole('button', { name: 'Use as cover' })).toBeVisible();
   await expect(viewer(page).getByRole('button', { name: 'Delete photo' })).toHaveCount(0);
   await expect(viewer(page).getByRole('link', { name: 'Open original' })).toBeVisible();
+});
+
+const SCENE_AT = '2026-12-13T10:00:00Z';
+const paintings = (owner?: string): PictureFixture => ({
+  ...(owner ? { owner } : {}),
+  scenes: [{ id: 'scene-1', recipe_id: 'recipe-a', title_en: 'On the windowsill', title_de: 'Auf der Fensterbank', created_at: SCENE_AT }],
+  pictures: ['cezanne', 'baroque'].map((style) => ({ id: `p-${style}`, scene_id: 'scene-1', style, url: `https://pictures.test/${style}.svg`, created_at: SCENE_AT })),
+});
+const routePaintings = (page: Page) => page.route('https://pictures.test/**', (route) =>
+  route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg('P', '#5d2a7a', 800, 600) }));
+const badges = (page: Page) => page.locator('#recipe-gallery').getByText('Cover', { exact: true });
+
+test('the Cover badge sits on the Paintings tile while the painting is shown, and on the photo otherwise', async ({ page }) => {
+  await routePaintings(page);
+  // A cover that is not the dish: the painting is shown.
+  await openRecipe(page, { pictures: paintings(), fields: { cover_shows_dish: false } });
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  const tile = gallery.locator('[data-picture-collage]');
+  await expect(tile).toContainText('Paintings');
+  await expect(tile).not.toContainText('On the windowsill');
+  await expect(tile.getByText('Cover', { exact: true })).toBeVisible();
+  await expect(badges(page)).toHaveCount(1);
+});
+
+test('the Cover badge is on the photo when the photo is shown', async ({ page }) => {
+  await routePaintings(page);
+  await openRecipe(page, { pictures: paintings(), fields: { cover_shows_dish: true } });
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  await expect(gallery.locator('[data-picture-collage]').getByText('Cover', { exact: true })).toHaveCount(0);
+  await expect(gallery.getByRole('button', { name: 'View photo 1 of 3' }).locator('xpath=..').getByText('Cover', { exact: true })).toBeVisible();
+});
+
+test('Use as cover on a photo while the painting is shown switches the recipe to that photo', async ({ page }) => {
+  await routePaintings(page);
+  const backend = await openRecipe(page, { pictures: paintings(), fields: { cover_shows_dish: false } });
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Use as cover' }).click();
+  await expect.poll(() => backend.patches).toContainEqual({ image_url: PHOTOS[1].url, cover_shows_dish: true });
+  await page.keyboard.press('Escape');
+  await expect(gallery.locator('[data-picture-collage]').getByText('Cover', { exact: true })).toHaveCount(0);
+  await expect(gallery.getByRole('button', { name: 'View photo 2 of 3' }).locator('xpath=..').getByText('Cover', { exact: true })).toBeVisible();
+});
+
+test("a connected account's recipe: Use as cover on another photo writes the reader's own choice, never the recipe", async ({ page }) => {
+  await routePaintings(page);
+  const backend = await openRecipe(page, { owner: 'someone-else', pictures: paintings('someone-else') });
+  const gallery = page.locator('#recipe-gallery');
+  await gallery.scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Use as cover' }).click();
+  await expect(page.getByText('Recipe image updated').first()).toBeVisible();
+  expect(backend.patches).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(gallery.getByRole('button', { name: 'View photo 2 of 3' }).locator('xpath=..').getByText('Cover', { exact: true })).toBeVisible();
+});
+
+test('deleting the photo that is the recipe image warns, also while the painting is shown', async ({ page }) => {
+  await routePaintings(page);
+  // A cover that is not the dish: the painting is shown, the first photo is still the recipe's image.
+  await openRecipe(page, { pictures: paintings(), fields: { cover_shows_dish: false } });
+  await page.locator('#recipe-gallery').scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'View photo 1 of 3' }).click();
+  await expect(viewer(page).getByRole('button', { name: 'Use as cover' })).toBeVisible();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await expect(viewer(page).getByText('It is currently the recipe image')).toBeVisible();
+
+  // Any other photo: no such warning.
+  await viewer(page).getByRole('button', { name: 'Cancel' }).click();
+  await viewer(page).getByRole('button', { name: 'Next photo' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await expect(viewer(page).getByText('Delete this photo?')).toBeVisible();
+  await expect(viewer(page).getByText('It is currently the recipe image')).toHaveCount(0);
+});
+
+test('Use as cover while a new scene is being painted changes neither the recipe nor the choice', async ({ page }) => {
+  await routePaintings(page);
+  const backend = await openRecipe(page, { pictures: { ...paintings(), drawingOn: true }, fields: { cover_shows_dish: false } });
+  const pictures = backend.pictures!;
+  pictures.hold();
+  await page.locator('#recipe-gallery').getByRole('button', { name: /Paintings/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Paintings', exact: true });
+  await sheet.getByRole('button', { name: 'New scene' }).click();
+  await expect.poll(() => pictures.requests.map((r) => r.action)).toContain('new-scene');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'View photo 2 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Use as cover' }).click();
+  await expect(page.getByText('Could not save your choice.').first()).toBeVisible();
+  await page.waitForTimeout(300);
+  // The recipe's cover is not moved while its choice could not be saved.
+  expect(backend.patches).toEqual([]);
+  expect(pictures.writes).toEqual([]);
+  pictures.release();
 });

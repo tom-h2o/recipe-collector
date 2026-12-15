@@ -80,8 +80,8 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     when: msg('Before a new scene is painted: where and how the dish is seen, with a title, from a direction picked per recipe.'),
   },
   surprise: {
-    title: msg('Surprise me picture'),
-    when: msg('Before a Surprise me picture is painted: a free picture text for the dish. The fixed ending about text and format is added afterwards.'),
+    title: msg('Creative picture'),
+    when: msg('Before a Creative picture is painted: a free picture text for the dish. The fixed ending about text and format is added afterwards.'),
   },
   repair: {
     title: msg('JSON repair'),

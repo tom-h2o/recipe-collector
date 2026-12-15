@@ -8,7 +8,10 @@ import { useT } from '@/i18n';
 
 interface Props {
   images: RecipeImage[];
+  /** The photo the recipe shows at the top, if it shows a photo: it carries the Cover badge. */
   coverUrl: string | null;
+  /** `recipes.image_url`: deleting the photo it names warns, whatever the recipe shows. */
+  recipeCover?: string | null;
   busy?: boolean;
   /** A picture of the dish is being painted: it will appear at the end. */
   drawing?: boolean;
@@ -21,7 +24,7 @@ interface Props {
   readOnly?: boolean;
   onAdd: (files: File[]) => void;
   onDelete: (image: RecipeImage) => void;
-  onSetCover: (image: RecipeImage) => void;
+  onSetCover: (image: RecipeImage) => void | Promise<void>;
 }
 
 /**
@@ -36,7 +39,7 @@ interface Props {
  * Painted pictures of the dish (migration 0093) are not photos: they end the
  * grid as one collage, which opens every style and scene.
  */
-export function RecipeGallery({ images, coverUrl, busy, drawing, collage, readOnly, onAdd, onDelete, onSetCover }: Props) {
+export function RecipeGallery({ images, coverUrl, recipeCover, busy, drawing, collage, readOnly, onAdd, onDelete, onSetCover }: Props) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -121,6 +124,7 @@ export function RecipeGallery({ images, coverUrl, busy, drawing, collage, readOn
         images={images}
         index={viewing}
         coverUrl={coverUrl}
+        recipeCover={recipeCover}
         busy={busy}
         readOnly={readOnly}
         onIndexChange={setViewing}

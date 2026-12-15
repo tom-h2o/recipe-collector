@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { PICTURE_STYLE_IDS, RANDOM_STYLE, hash, variantFor, type PictureStyleId } from '../../../shared/sketchPrompt';
 
 /**
  * Pictures of dishes for the mock backend (migration 0093): the scene tables,
@@ -11,7 +12,16 @@ import type { Page, Route } from '@playwright/test';
  * server made; the wanted style if the scene has it, else Post-Impressionism,
  * else its oldest picture; the viewer's chosen picture of a style, else the
  * oldest. Only what the specs need: owners' choices, read by everyone else in
- * the real function, are left out.
+ * the real function, are left out. Random (migration 0095) draws the viewer's
+ * own style per recipe from their seed by `randomStyleFor`, not by the
+ * database's hash.
+ *
+ * Repaint refuses what the server refuses (api/_lib/pictureActions.ts): any
+ * painting on an earlier scene (422), and a style, or a variant of it, the
+ * scene already has (409), except Creative, which always paints a new idea.
+ * Choosing a scene paints nothing, as there: a scene of today's kind has the
+ * styles it lacks ordered in Batch mode (they join `waiting`), an earlier
+ * scene nothing.
  */
 
 export interface MockScene {
@@ -44,6 +54,8 @@ export interface PictureFixture {
   ownStyle?: string;
   /** What the viewer's own settings row holds (null: none chosen); the admin's default stands in. */
   ownSketchStyle?: string | null;
+  /** The viewer's sketch_seed, which Random deals the styles by (null: never shuffled). */
+  ownSeed?: number | null;
   /** The admin's default style (settings row 1); Post-Impressionism when left out. */
   adminStyle?: string;
   /** Recipes the viewer shows in another style, by recipe id. */
@@ -67,7 +79,7 @@ export interface PictureFixture {
 const ACTIONS = ['new-scene', 'repaint', 'use-scene', 'delete-pictures', 'collect-pictures'] as const;
 export type PictureAction = typeof ACTIONS[number];
 
-interface RecipeChoice { user_id: string; recipe_id: string; scene_id?: string | null; style?: string | null; painting_over_photo?: boolean | null }
+interface RecipeChoice { user_id: string; recipe_id: string; scene_id?: string | null; style?: string | null; painting_over_photo?: boolean | null; photo_url?: string | null }
 interface SceneChoice { user_id: string; scene_id: string; style: string; picture_id: string }
 
 export interface MockPictures {
@@ -80,7 +92,7 @@ export interface MockPictures {
   requests: { action: string; body: Record<string, unknown> }[];
   /** Every write to a choice table, in order. */
   writes: { table: string; row: Record<string, unknown> }[];
-  /** Every write to the viewer's own settings row, in order. */
+  /** Every write to the viewer's own settings row, in order (a save's upsert, Shuffle again's update). */
   settingsWrites: Record<string, unknown>[];
   /** Painting routes wait until release() is called. */
   hold(): void;
@@ -103,6 +115,11 @@ function filterList(url: URL, column: string): string[] {
   return match ? match[1].split(',').map((v) => v.replace(/^"|"$/g, '')) : [];
 }
 
+/** The style Random gives a recipe for a seed: one of the seven, Creative included. */
+export function randomStyleFor(recipeId: string, seed: number | null | undefined): PictureStyleId {
+  return PICTURE_STYLE_IDS[hash(`${recipeId}:${seed ?? 0}`) % PICTURE_STYLE_IDS.length];
+}
+
 export async function installPictures(page: Page, viewer: string, recipes: Record<string, unknown>[], fixture: PictureFixture): Promise<MockPictures> {
   const owner = fixture.owner ?? viewer;
   let gate: Promise<void> | null = null;
@@ -122,9 +139,12 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
   let made = 0;
   // The viewer's own settings row: what they saved, else the admin's default.
   let ownSketchStyle: string | null = fixture.ownSketchStyle ?? fixture.ownStyle ?? null;
+  let ownSeed: number | null = fixture.ownSeed ?? null;
 
   function viewFor(recipeId: string) {
-    const own = ownSketchStyle ?? fixture.ownStyle ?? fixture.adminStyle ?? 'cezanne';
+    const setting = ownSketchStyle ?? fixture.ownStyle ?? fixture.adminStyle ?? 'cezanne';
+    const random = setting === RANDOM_STYLE;
+    const own = random ? randomStyleFor(recipeId, ownSeed) : setting;
     const mine = state.recipeChoices.find((c) => c.recipe_id === recipeId && c.user_id === viewer);
     const recipeStyle = mine?.style ?? null;
     const wanted = recipeStyle ?? own;
@@ -133,8 +153,9 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       ?? painted.filter((s) => !s.created_by || s.created_by === owner).sort(byTime).at(-1)
       ?? null;
     const none = {
-      scene_id: null, style: null, wanted_style: wanted, own_style: own, recipe_style: recipeStyle,
-      picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null,
+      scene_id: null, style: null, wanted_style: wanted, own_style: own, random_style: random, recipe_style: recipeStyle,
+      picture_id: null, url: null, variant: null, shown: {}, painting_over_photo: mine?.painting_over_photo ?? null, photo_url: mine?.photo_url ?? null,
+      owner_painting_over_photo: viewer === owner ? mine?.painting_over_photo ?? null : null,
     };
     if (!scene) return none;
     const pictures = state.pictures.filter((p) => p.scene_id === scene.id).sort(byTime);
@@ -166,7 +187,7 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       .map((r) => {
         if (r.id !== 'recipe-a') return r;
         const view = viewFor(String(r.id));
-        return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo };
+        return { ...r, user_id: owner, ...fixture.recipe, painting: view.url, painting_over_photo: view.painting_over_photo, cover_photo: view.photo_url };
       });
     return json(route, rows);
   });
@@ -240,7 +261,15 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       const row = request.postDataJSON() as Record<string, unknown>;
       state.settingsWrites.push(row);
       if ('sketch_style' in row) ownSketchStyle = (row.sketch_style as string | null) ?? null;
+      if ('sketch_seed' in row) ownSeed = (row.sketch_seed as number | null) ?? null;
       return json(route, [row], 201);
+    }
+    if (request.method() === 'PATCH') {
+      // Shuffle again: a new seed on the viewer's own row, answered with the row.
+      const patch = request.postDataJSON() as Record<string, unknown>;
+      state.settingsWrites.push(patch);
+      if ('sketch_seed' in patch) ownSeed = (patch.sketch_seed as number | null) ?? null;
+      return json(route, [{ user_id: viewer }]);
     }
     if (filterValue(url, 'id') === '1') {
       return json(route, { gemini_model: 'gemini-4-hydrogen', task_models: {}, sketch_style: fixture.adminStyle ?? 'cezanne' });
@@ -273,14 +302,31 @@ export async function installPictures(page: Page, viewer: string, recipes: Recor
       state.pictures.push({ id: `p-new-${made}`, scene_id: id, style: fixture.ownStyle ?? 'cezanne', url: `https://pictures.test/p-new-${made}.svg`, created_at: now(), created_by: viewer });
       chooseScene(recipeId, id);
     } else if (action === 'repaint') {
+      const sceneId = String(body.sceneId);
+      const style = String(body.style);
+      const variant = (body.variant as string | undefined) ?? variantFor(style as PictureStyleId, sceneId);
+      if (state.scenes.find((s) => s.id === sceneId)?.kind === 'legacy') {
+        return json(route, { error: 'An earlier picture cannot be painted in other styles. Make a new scene.' }, 422);
+      }
+      if (style !== 'surprise' && state.pictures.some((p) => p.scene_id === sceneId && p.style === style && (p.variant ?? null) === variant)) {
+        return json(route, { error: 'This style is painted once per scene. A new scene paints it again.' }, 409);
+      }
       made += 1;
-      const picture = { id: `p-repaint-${made}`, scene_id: String(body.sceneId), style: String(body.style), variant: (body.variant as string) ?? null, url: `https://pictures.test/p-repaint-${made}.svg`, created_at: now(), created_by: viewer };
+      const picture = { id: `p-repaint-${made}`, scene_id: sceneId, style, variant, url: `https://pictures.test/p-repaint-${made}.svg`, created_at: now(), created_by: viewer };
       state.pictures.push(picture);
       const row = state.sceneChoices.find((c) => c.scene_id === picture.scene_id && c.style === picture.style);
       if (row) row.picture_id = picture.id;
       else state.sceneChoices.push({ user_id: viewer, scene_id: picture.scene_id, style: picture.style, picture_id: picture.id });
     } else if (action === 'use-scene') {
-      chooseScene(recipeId, String(body.sceneId));
+      const sceneId = String(body.sceneId);
+      if (state.scenes.find((s) => s.id === sceneId)?.kind !== 'legacy') {
+        for (const style of PICTURE_STYLE_IDS) {
+          const has = state.pictures.some((p) => p.scene_id === sceneId && p.style === style);
+          const ordered = state.waiting.some((j) => j.scene_id === sceneId && j.style === style);
+          if (!has && !ordered) state.waiting.push({ scene_id: sceneId, style });
+        }
+      }
+      chooseScene(recipeId, sceneId);
     } else if (action === 'delete-pictures') {
       const target = String(body.pictureId ?? body.sceneId);
       const view = viewFor(recipeId);

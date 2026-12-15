@@ -336,7 +336,7 @@ export function coverCheckPrompt(): string {
   return COVER_CHECK_TEMPLATE;
 }
 
-// ─── Scenes and Surprise me pictures ─────────────────────────────────────────
+// ─── Scenes and Creative pictures ─────────────────────────────────────────
 
 const SCENE_TEMPLATE = `You write the scene for a painted picture of a dish: where it is, how it is seen and what lies beside it. Another call paints the picture from your text, in a style of its own, so say nothing about paint, medium or style.
 

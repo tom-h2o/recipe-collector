@@ -9,7 +9,7 @@ import { queueStyles, collectBatches } from './pictureBatch.js';
 import { sceneNeeds, type JobState } from './styleNeeds.js';
 import { removeUnusedFiles } from './recipeFiles.js';
 import { captureException } from './sentry.js';
-import { DEFAULT_SKETCH_STYLE, isPictureStyle, type PictureStyleId } from '../../shared/sketchPrompt.js';
+import { DEFAULT_SKETCH_STYLE, PICTURE_STYLES, isPictureStyle, variantFor, type PictureStyleId } from '../../shared/sketchPrompt.js';
 import { PICTURE_BUCKET, PICTURE_DAILY_LIMIT } from '../../shared/usage.js';
 
 /**
@@ -35,6 +35,8 @@ export class PictureActionError extends Error {
 }
 
 const COULD_NOT_PAINT = 'The picture could not be created. The recipe stays as it was.';
+export const ONCE_PER_SCENE = 'This style is painted once per scene. A new scene paints it again.';
+export const EARLIER_SCENE = 'An earlier picture cannot be painted in other styles. Make a new scene.';
 const NO_LOOK = 'This recipe has no description of the dish yet. Regenerate its tags first.';
 
 export type PictureView = {
@@ -176,6 +178,16 @@ export async function repaint(
   const { recipeId, userId } = input;
   await mustRead(supabase, recipeId, userId);
   const scene = await sceneOf(supabase, recipeId, input.sceneId);
+  // A style is painted once per scene; only Creative may be painted again. Checked before anything is spent.
+  if (scene.kind === 'legacy') throw new PictureActionError(422, EARLIER_SCENE);
+  if (input.style !== 'surprise') {
+    const hasVariants = !!PICTURE_STYLES.find((st) => st.id === input.style)?.variants?.length;
+    const variant = hasVariants ? input.variant ?? variantFor(input.style, scene.id) : null;
+    const { data, error } = await supabase.from('scene_pictures').select('variant').eq('scene_id', scene.id).eq('style', input.style);
+    if (error) throw error;
+    const painted = ((data ?? []) as { variant: string | null }[]).some((p) => (p.variant ?? null) === variant);
+    if (painted) throw new PictureActionError(409, ONCE_PER_SCENE);
+  }
   const model = await mustHaveModel(supabase);
   await mustHaveLook(supabase, recipeId);
   await mustTakeUnit(supabase, userId, { paints: true });
@@ -190,7 +202,13 @@ export async function repaint(
   return { view: await viewOf(supabase, recipeId, userId) };
 }
 
-/** The caller sees this scene from now on, in their own style; a scene that lacks styles is completed first. */
+/**
+ * The caller sees this scene from now on, in their own style. Switching never
+ * paints: a style the scene lacks shows another picture of it (the gap rule in
+ * picture_view). A scene of today's kind that lacks styles gets them queued for
+ * Batch mode when pictures are on, the recipe has a look and the allowance
+ * allows; any refusal only skips the queueing. An earlier scene is left as it is.
+ */
 export async function chooseScene(
   supabase: SupabaseClient,
   input: { recipeId: string; sceneId: string; userId: string },
@@ -202,25 +220,15 @@ export async function chooseScene(
   const have = await stylesOf(supabase, scene.id);
   if (have.size === 0) throw new PictureActionError(422, 'This scene has no picture yet.');
 
-  const before = await viewOf(supabase, recipeId, userId);
-  const wanted = wantedStyleOf(before);
-  const wantedMissing = !have.has(wanted);
-  const missing = await stylesToQueue(supabase, scene.id);
-
-  if (wantedMissing || missing.length > 0) {
-    const model = await mustHaveModel(supabase);
-    await mustHaveLook(supabase, recipeId);
-    await mustTakeUnit(supabase, userId, { paints: wantedMissing });
-    if (wantedMissing) {
-      // Now, even if a batch job for it is waiting; a failure leaves the choice as it was.
-      try {
-        await paintNow(supabase, { scene, style: wanted, model, userId, client: options.client });
-      } catch (err) {
-        captureException(err);
-        throw new PictureActionError(502, COULD_NOT_PAINT);
-      }
+  if (scene.kind !== 'legacy' && (await stylesToQueue(supabase, scene.id)).length > 0) {
+    try {
+      const model = await mustHaveModel(supabase);
+      await mustHaveLook(supabase, recipeId);
+      await mustTakeUnit(supabase, userId, { paints: false });
+      await queueMissing(supabase, scene, model, userId, [], options);
+    } catch (err) {
+      if (!(err instanceof PictureActionError) || ![409, 422, 429].includes(err.status)) throw err;
     }
-    await queueMissing(supabase, scene, model, userId, wantedMissing ? [wanted] : [], options);
   }
 
   const { data, error } = await supabase.from('recipe_picture_choices')

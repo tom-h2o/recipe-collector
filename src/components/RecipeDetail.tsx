@@ -29,6 +29,7 @@ import { PictureCollageTile } from '@/components/pictures/PictureCollageTile';
 import { PictureOverview } from '@/components/pictures/PictureOverview';
 import { StyleLabel } from '@/components/pictures/StyleLabel';
 import { peopleNames, recipeAsSeen } from '@/lib/pictureStyles';
+import { coverChoice, ownerShowsOf } from '@/lib/coverChoice';
 import { adoptRecipe } from '@/lib/adoptRecipe';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
@@ -199,10 +200,22 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   }
 
   /** Points the recipe at a different picture. The previous one stays in the gallery. */
-  function setCoverImage(image: { url: string }) {
+  async function setCoverImage(image: { url: string }) {
     if (!recipe) return;
-    // Chosen by the person, so shown whatever it is (migration 0085).
-    onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true });
+    const patch = coverChoice({ kind: 'photo', url: image.url }, {
+      isOwner: !isLinked,
+      ownerCover: recipe.image_url ?? null,
+      ownerShows: ownerShowsOf(recipe, pictures.view),
+    });
+    // The choice first: it is refused while a New scene or a Repaint is under
+    // way, and then the recipe's cover must not move either.
+    if (!(await pictures.chooseCover(patch))) {
+      toast.error(t('Could not save your choice.'));
+      return;
+    }
+    // The owner's choice is the recipe's cover, shown whatever it is (migration 0085);
+    // a reader's is a row of their own, and never touches the recipe.
+    if (!isLinked && !(await onUpdateRecipe(recipe.id, { image_url: image.url, cover_shows_dish: true }))) return;
     toast.success(t('Recipe image updated'));
   }
   const [showLangPicker, setShowLangPicker] = useState(false);
@@ -324,9 +337,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   // or not: an owner does not see a scene a connected account painted until
   // they choose it there. The newest one with a picture stands in.
   const collageScene = seenScene ?? pictures.scenes.find((s) => s.pictures.length > 0) ?? pictures.scenes[0] ?? null;
-  // Said on the picture only while it is the painting, in the style chosen for this recipe.
-  const styleHere = shownPicture?.kind === 'sketch' && view?.recipe_style && view.style === view.recipe_style
-    && view.recipe_style !== view.own_style ? view.recipe_style : null;
+  // Said on the picture whenever it is the painting: its style and variant, and
+  // "for this recipe only" when the person chose the style for this recipe.
+  const styleHere = shownPicture?.kind === 'sketch' && view?.style ? view.style : null;
+  const styleOnlyHere = !!view?.recipe_style && view.style === view.recipe_style && view.recipe_style !== view.own_style;
   const painting = pictures.busy === 'new-scene' || pictures.busy === 'repaint';
 
   const baseServings = recipe.original_servings || recipe.servings || 1;
@@ -697,7 +711,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
             imageUrl={shownPicture?.url}
             title={recipe.title}
             className="h-48 rounded-t-3xl"
-            label={styleHere && <StyleLabel style={styleHere} onOpen={openOverview} />}
+            label={styleHere && <StyleLabel style={styleHere} variant={view?.variant ?? null} recipeOnly={styleOnlyHere} onOpen={openOverview} />}
           />
           <div className="p-4 sm:p-6 md:p-10 space-y-6 sm:space-y-8">
             <DialogHeader className="text-left space-y-2">
@@ -1170,7 +1184,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                 <div className="h-px bg-gradient-to-r from-transparent via-sk-outline-variant/20 to-transparent mb-6 -mt-2" />
                 <RecipeGallery
                   images={images}
-                  coverUrl={recipe.image_url || null}
+                  coverUrl={shownPicture?.kind === 'photo' ? shownPicture.url : null}
+                  recipeCover={recipe.image_url ?? null}
                   busy={galleryBusy}
                   drawing={painting}
                   readOnly={isLinked}
@@ -1179,6 +1194,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                       scene={collageScene}
                       shown={collageScene === seenScene ? view?.shown : null}
                       first={collageScene === seenScene ? view?.style : view?.wanted_style}
+                      isCover={shownPicture?.kind === 'sketch'}
                       onOpen={openOverview}
                     />
                   )}
@@ -1294,8 +1310,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           pictures={pictures}
           drawingOn={drawingOn}
           canDelete={!isLinked}
-          hasPhoto={!!recipe.image_url}
           showsPainting={shownPicture?.kind === 'sketch'}
+          cover={{ isOwner: !isLinked, ownerCover: recipe.image_url ?? null, ownerShows: ownerShowsOf(recipe, view) }}
           viewerId={userId ?? null}
           names={names}
         />

@@ -88,11 +88,11 @@ describe('picturePrompt', () => {
     for (const t of texts) expect(t).not.toMatch(/tablecloth|wooden|curtain|marker|doodle|background|viewpoint|from slightly above|from above|table|ground|frontal|perspective|from one side|from a window/i);
   });
 
-  it('refuses Surprise me, whose prompt is written per scene', () => {
+  it('refuses Creative, whose prompt is written per scene', () => {
     expect(() => picturePrompt({ style: 'surprise', scene: 'S.', dishLook: 'D.' })).toThrow();
   });
 
-  it('ends a Surprise me text with the fixed paragraph', () => {
+  it('ends a Creative text with the fixed paragraph', () => {
     expect(surpriseTail()).toBe(`${NO_TEXT}. Landscape, 4:3.`);
   });
 });

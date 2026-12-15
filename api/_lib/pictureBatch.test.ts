@@ -276,6 +276,56 @@ describe('collectBatches', () => {
     expect(db.tables.scene_pictures).toHaveLength(1);
   });
 
+  it('a batch picture of a style painted meanwhile is discarded: no upload, job discarded, one log row, not counted as stored', async () => {
+    const db = fakeDatabase({
+      recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }],
+      scene_pictures: [{ id: 'old', scene_id: 's1', style: 'baroque', variant: null }],
+      picture_jobs: [job({ id: 'late', style: 'baroque' })],
+    });
+    const upload = vi.fn(async () => ({ error: null }));
+    const spied = { ...db.supabase, storage: { from: () => ({ upload, getPublicUrl: () => ({ data: { publicUrl: 'x' } }), remove: async () => ({ error: null }) }) } } as unknown as SupabaseClient;
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('late')] });
+    expect(await collectBatches(spied, { client })).toEqual({ done: 0, failed: 0, waiting: 0 });
+    expect(upload).not.toHaveBeenCalled();
+    expect(db.tables.scene_pictures).toHaveLength(1);
+    expect(db.tables.picture_jobs[0]).toMatchObject({ status: 'discarded' });
+    expect(db.logs).toHaveLength(1);
+    expect(db.logs[0]).toMatchObject({ endpoint: 'sketch-batch', status: 'success', output: 'Discarded: painted meanwhile', error_message: null });
+  });
+
+  it('a batch picture of another variant of that style is still stored', async () => {
+    const db = fakeDatabase({
+      recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }],
+      scene_pictures: [{ id: 'old', scene_id: 's1', style: 'pop', variant: 'frosting' }],
+      picture_jobs: [job({ id: 'other', style: 'pop', variant: 'sculpture' })],
+    });
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('other')] });
+    expect(await collectBatches(db.supabase, { client })).toEqual({ done: 1, failed: 0, waiting: 0 });
+    expect(db.tables.scene_pictures).toHaveLength(2);
+  });
+
+  it('before 0095 (check refuses discarded) the job stays done and nothing is stored', async () => {
+    const db = fakeDatabase({
+      recipes: [{ ...recipe }], recipe_scenes: [{ ...sceneRow }],
+      scene_pictures: [{ id: 'old', scene_id: 's1', style: 'baroque', variant: null }],
+      picture_jobs: [job({ id: 'late', style: 'baroque' })],
+    });
+    const real = db.supabase.from.bind(db.supabase);
+    const old = {
+      ...db.supabase,
+      from: (t: string) => {
+        const chain = real(t) as unknown as { update: (v: Row) => unknown };
+        if (t !== 'picture_jobs') return chain;
+        const update = chain.update.bind(chain);
+        return { ...chain, update: (v: Row) => (v.status === 'discarded' ? { eq: async () => ({ data: null, error: { code: '23514', message: 'violates check constraint' } }) } : update(v)) };
+      },
+    } as unknown as SupabaseClient;
+    const { client } = batchClient({ state: 'JOB_STATE_SUCCEEDED', responses: [picture('late')] });
+    expect(await collectBatches(old, { client })).toEqual({ done: 0, failed: 0, waiting: 0 });
+    expect(db.tables.picture_jobs[0]).toMatchObject({ status: 'done' });
+    expect(db.tables.scene_pictures).toHaveLength(1);
+  });
+
   it('sets a job failed when storing its picture fails', async () => {
     const db = waiting();
     const real = db.supabase.from.bind(db.supabase);

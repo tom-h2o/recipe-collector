@@ -126,7 +126,7 @@ describe('Admin → Prompts', () => {
     expect(text('picture-baroque')).toMatch(/^An oil painting in the manner of Willem Claesz\. Heda/);
     expect(listed.prompts.map((p) => p.id)).not.toContain('sketch');
     expect(listed.prompts.map((p) => p.id)).toEqual(expect.arrayContaining(['scene', 'surprise']));
-    // Surprise me is written per scene; its prompt is the Surprise me text call.
+    // Creative is written per scene; its prompt is the Creative text call.
     expect(listed.prompts.map((p) => p.id)).not.toContain('picture-surprise');
     h.readStyle.mockResolvedValue('baroque');
     expect((await call('GET', { tab: 'prompts' })).body).toEqual(listed);

@@ -222,6 +222,22 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Paintings: clearer, and a cover of your own':
+    'Gemälde: übersichtlicher, und ein eigenes Titelbild',
+  'A recipe\'s paintings now have their own overview, which keeps the large picture in view while you look through the styles.':
+    'Die Gemälde eines Rezepts haben eine eigene Übersicht, in der das große Bild sichtbar bleibt, während du die Stile durchsiehst.',
+  'A style still on its way says it arrives by tomorrow. Paint now paints it at once.':
+    'Ein Stil, der noch unterwegs ist, sagt, dass er bis morgen kommt. „Jetzt malen“ malt ihn sofort.',
+  'Switching scenes is instant and paints nothing. Deleting a scene or a picture can be undone for a few seconds.':
+    'Szenen wechseln sofort und malen nichts. Eine gelöschte Szene oder ein gelöschtes Bild lässt sich ein paar Sekunden lang zurückholen.',
+  'Use as cover works for photos and paintings, and everyone who sees a recipe chooses their own cover.':
+    '„Als Titelbild verwenden“ geht für Fotos und Gemälde, und jede Person, die ein Rezept sieht, wählt ihr eigenes Titelbild.',
+  'Surprise me is now called Creative, with New idea for another one.':
+    '„Überrasch mich“ heißt jetzt „Kreativ“, mit „Neue Idee“ für eine weitere.',
+  'A painting always shows its style.':
+    'Ein Gemälde zeigt immer seinen Stil.',
+  'Settings explain every style, with its epoch and best-known painters, and Random gives every recipe a style of its own.':
+    'Die Einstellungen erklären jeden Stil mit Epoche und bekanntesten Malern, und „Zufällig“ gibt jedem Rezept einen eigenen Stil.',
   'Pictures in the style you like': 'Bilder in deinem Stil',
   'Choose how the painted pictures of dishes look to you, in Settings → General → Style of your pictures: Baroque, Impressionism, Post-Impressionism, Cubism, Pop Art, Modern or Surprise me.':
     'Wähle unter Einstellungen → Allgemein → Stil deiner Bilder, wie die gemalten Bilder von Gerichten für dich aussehen: Barock, Impressionismus, Postimpressionismus, Kubismus, Pop Art, Moderne oder Überrasch mich.',
@@ -765,8 +781,8 @@ const admin: Record<string, string> = {
   'Picture: Modern · Illustration': 'Bild: Moderne · Illustration',
   'Scene of a picture': 'Szene eines Bildes',
   'Before a new scene is painted: where and how the dish is seen, with a title, from a direction picked per recipe.': 'Bevor eine neue Szene gemalt wird: wo und wie das Gericht zu sehen ist, mit Titel, nach einer Richtung, die pro Rezept gewählt wird.',
-  'Surprise me picture': 'Überrasch-mich-Bild',
-  'Before a Surprise me picture is painted: a free picture text for the dish. The fixed ending about text and format is added afterwards.': 'Bevor ein Überrasch-mich-Bild gemalt wird: ein freier Bildtext für das Gericht. Der feste Schluss zu Text und Format wird danach angehängt.',
+  'Creative picture': 'Kreativ-Bild',
+  'Before a Creative picture is painted: a free picture text for the dish. The fixed ending about text and format is added afterwards.': 'Bevor ein Kreativ-Bild gemalt wird: ein freier Bildtext für das Gericht. Der feste Schluss zu Text und Format wird danach angehängt.',
   'What a recipe makes': 'Was ein Rezept ergibt',
   'Only for Admin → System → Check what recipes make: recipes saved before the unit existed.':
     'Nur für Admin → System → Prüfen, was Rezepte ergeben: Rezepte, die gespeichert wurden, bevor es die Einheit gab.',
@@ -816,7 +832,7 @@ const admin: Record<string, string> = {
   'Cubism': 'Kubismus',
   'Pop Art': 'Pop Art',
   'Modern': 'Moderne',
-  'Surprise me': 'Überrasch mich',
+  'Creative': 'Kreativ',
   'Off': 'Aus',
   '{model}, about {cents} ct a picture': '{model}, etwa {cents} ct pro Bild',
   'JSON repair': 'JSON-Reparatur',

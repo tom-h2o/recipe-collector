@@ -1,5 +1,5 @@
 import type { YieldUnit } from '../shared/yieldUnits';
-import type { PictureStyleId } from '../shared/sketchPrompt';
+import type { PictureStyleId, StyleSetting } from '../shared/sketchPrompt';
 
 export interface Nutrition {
   calories: number;
@@ -78,6 +78,8 @@ export interface Recipe {
   painting?: string | null;
   /** This viewer's choice of painting over photo, else the owner's; null: no choice. */
   painting_over_photo?: boolean | null;
+  /** The photo this viewer shows as the cover, else null: the owner's `image_url` (computed; migration 0095). */
+  cover_photo?: string | null;
   /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
   cover_shows_dish?: boolean | null;
 }
@@ -172,7 +174,10 @@ export interface PictureView {
   style: string | null;
   /** The style for this recipe if one was chosen, else the person's own. */
   wanted_style: string | null;
+  /** The person's own style for this recipe: their setting, else the admin's default; under Random, the style drawn for this recipe. */
   own_style: string | null;
+  /** Whether own_style was drawn by Random (Settings). Absent before migration 0095. */
+  random_style?: boolean;
   /** A style chosen for this recipe only; null: the person's own. */
   recipe_style: string | null;
   picture_id: string | null;
@@ -181,6 +186,10 @@ export interface PictureView {
   /** Of every style the scene has, the picture this person sees. */
   shown: Record<string, string> | null;
   painting_over_photo: boolean | null;
+  /** The reader's own cover photo; null: none, or the photo is gone. Absent before migration 0095. */
+  photo_url: string | null;
+  /** The owner's painting-or-photo choice, which a reader without one follows. Absent before 0095. */
+  owner_painting_over_photo: boolean | null;
 }
 
 /** One picture of a scene in one style (`scene_pictures`); a style may have several. */
@@ -277,8 +286,10 @@ export interface AppSettings {
   /**
    * The person's own style of pictures (migration 0092, their own row); null
    * until they choose one. Never `marker`: that one is no longer offered.
+   * `random` (0095): every recipe without a style of its own shows one drawn
+   * at random, dealt by `settings.sketch_seed`.
    */
-  sketch_style?: PictureStyleId | null;
+  sketch_style?: StyleSetting | null;
   /** The admin's default, from the global row; what a person who has not chosen sees. */
   default_sketch_style?: PictureStyleId;
 }
