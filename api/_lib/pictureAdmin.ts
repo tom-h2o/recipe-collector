@@ -4,6 +4,7 @@ import { writeScene } from './scenes.js';
 import { queueStyles } from './pictureBatch.js';
 import type { SceneRow } from './painting.js';
 import { captureException } from './sentry.js';
+import { shrinkPicture } from './shrinkPicture.js';
 import { sceneNeeds, type JobState } from './styleNeeds.js';
 import { PICTURE_STYLE_IDS, type PictureStyleId } from '../../shared/sketchPrompt.js';
 
@@ -334,4 +335,75 @@ export async function scenesOfRecipe(supabase: SupabaseClient, recipeId: string)
     .select('id, scene_id, style, variant, url, prompt, created_at, created_by')
     .in('scene_id', scenes.map((s) => s.id)).order('created_at', { ascending: true }).range(a, b));
   return scenes.map((scene) => ({ ...scene, pictures: pictures.filter((p) => p.scene_id === scene.id) }));
+}
+
+/** A stored painting is replaced only when the new file is at least this much smaller. */
+export const SHRINK_MIN_SAVING = 0.2;
+/** Files per request of the one-time shrink: each is downloaded, re-encoded and uploaded. */
+export const SHRINK_LIMIT = 5;
+const SHRINK_BUCKET = 'recipe-images';
+
+export interface ShrinkResult { checked: number; shrunk: number; savedBytes: number; failed: string[]; next: string | null }
+
+/**
+ * One step of the one-time shrink of stored paintings: the next `limit`
+ * distinct .jpg/.jpeg files named by scene pictures, after `after`, each
+ * re-encoded (shrinkPicture) and overwritten at the same address when at least
+ * SHRINK_MIN_SAVING smaller, so a second run replaces nothing. PNG files (the
+ * old drawings) are left alone, and a file several rows name (copies) is done
+ * once. A download or upload that fails puts the path in `failed` and leaves
+ * the file as it was; the step goes on. `next` is the last path checked, null
+ * when none were left. Calls no AI and takes from nobody's allowance.
+ */
+export async function shrinkStoredStep(
+  supabase: SupabaseClient,
+  input: { after: string | null; limit: number },
+): Promise<ShrinkResult> {
+  const paths: string[] = [];
+  const seen = new Set<string>();
+  let cursor = input.after ?? '';
+  // Paged on the path: the API stops at 1000 rows without saying so, and the
+  // PNGs and repeated rows are skipped here, so a page may hold no new file.
+  while (paths.length < input.limit) {
+    const { data, error } = await supabase
+      .from('scene_pictures')
+      .select('storage_path')
+      .not('storage_path', 'is', null)
+      .gt('storage_path', cursor)
+      .order('storage_path', { ascending: true })
+      .range(0, PAGE - 1);
+    if (error) fail(error);
+    const rows = (data ?? []) as { storage_path: string }[];
+    for (const { storage_path: path } of rows) {
+      cursor = path;
+      if (!/\.jpe?g$/i.test(path) || seen.has(path)) continue;
+      seen.add(path);
+      paths.push(path);
+      if (paths.length >= input.limit) break;
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  const result: ShrinkResult = { checked: 0, shrunk: 0, savedBytes: 0, failed: [], next: null };
+  const bucket = supabase.storage.from(SHRINK_BUCKET);
+  for (const path of paths) {
+    result.checked += 1;
+    result.next = path;
+    try {
+      const { data: blob, error: downloadError } = await bucket.download(path);
+      if (downloadError || !blob) throw new Error(downloadError?.message ?? 'Download failed.');
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const out = await shrinkPicture({ bytes, mimeType: 'image/jpeg' });
+      if (out.bytes === bytes || out.mimeType !== 'image/jpeg') continue;
+      if (out.bytes.length > bytes.length * (1 - SHRINK_MIN_SAVING)) continue;
+      const { error: uploadError } = await bucket.upload(path, out.bytes, { contentType: 'image/jpeg', upsert: true });
+      if (uploadError) throw new Error(uploadError.message);
+      result.shrunk += 1;
+      result.savedBytes += bytes.length - out.bytes.length;
+    } catch (err) {
+      captureException(err);
+      result.failed.push(path);
+    }
+  }
+  return result;
 }

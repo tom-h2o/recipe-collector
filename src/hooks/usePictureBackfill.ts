@@ -61,6 +61,9 @@ export function usePictureBackfill() {
   const [collecting, setCollecting] = useState(false);
   const [collected, setCollected] = useState<Collected | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shrinking, setShrinking] = useState(false);
+  const [shrinkChecked, setShrinkChecked] = useState(0);
+  const [shrinkResult, setShrinkResult] = useState<{ shrunk: number; savedBytes: number; failed: number } | null>(null);
   const stop = useRef(false);
   const collectedOnOpen = useRef(false);
 
@@ -158,8 +161,40 @@ export function usePictureBackfill() {
     await readCounts().catch((err) => setError(messageOf(err)));
   }
 
+  /**
+   * The one-time shrink of stored paintings: a few files per request, each
+   * replaced in place when at least 20 % smaller, until the server has none
+   * left. A file that failed is left as it was; running it again is harmless.
+   */
+  async function shrink() {
+    setShrinking(true);
+    setError(null);
+    setShrinkResult(null);
+    setShrinkChecked(0);
+    const total = { shrunk: 0, savedBytes: 0, failed: 0 };
+    try {
+      let after: string | null = null;
+      for (;;) {
+        const step: { checked: number; shrunk: number; savedBytes: number; failed: string[]; next: string | null } =
+          await send('/api/account?action=shrink-pictures', { after });
+        total.shrunk += step.shrunk;
+        total.savedBytes += step.savedBytes;
+        total.failed += step.failed.length;
+        setShrinkChecked((n) => n + step.checked);
+        setShrinkResult({ ...total });
+        if (step.next === null) break;
+        after = step.next;
+      }
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setShrinking(false);
+    }
+  }
+
   return {
     counts, model, style, savingModel, savingStyle, running, queuedNow, failures, refused, collecting, collected, error,
+    shrinking, shrinkChecked, shrinkResult, shrink,
     chooseModel, chooseStyle, run, collect: () => collect(false), stop: () => { stop.current = true; },
   };
 }

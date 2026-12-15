@@ -1,5 +1,3 @@
-import sharp from 'sharp';
-
 export type StoredPicture = { bytes: Uint8Array; mimeType: string };
 
 /**
@@ -10,6 +8,9 @@ export type StoredPicture = { bytes: Uint8Array; mimeType: string };
  */
 export async function shrinkPicture(picture: StoredPicture): Promise<StoredPicture> {
   try {
+    // Loaded here, not at the top: a native binary that will not load on the
+    // host must cost one picture its shrinking, not every route that imports this.
+    const { default: sharp } = await import('sharp');
     const out = await sharp(picture.bytes).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
     if (out.length >= picture.bytes.length) return picture;
     return { bytes: new Uint8Array(out.buffer, out.byteOffset, out.byteLength), mimeType: 'image/jpeg' };

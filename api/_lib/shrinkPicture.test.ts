@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import { shrinkPicture } from './shrinkPicture';
 
@@ -35,5 +35,22 @@ describe('shrinkPicture', () => {
     const out = await shrinkPicture({ bytes, mimeType: 'image/jpeg' });
     expect(out.bytes).toBe(bytes);
     expect(out.mimeType).toBe('image/jpeg');
+  });
+
+  it('returns the picture unchanged when sharp cannot be loaded', async () => {
+    vi.resetModules();
+    vi.doMock('sharp', () => { throw new Error('native binary missing'); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { shrinkPicture: shrink } = await import('./shrinkPicture');
+      const bytes = new Uint8Array([1, 2, 3]);
+      const out = await shrink({ bytes, mimeType: 'image/jpeg' });
+      expect(out.bytes).toBe(bytes);
+      expect(out.mimeType).toBe('image/jpeg');
+    } finally {
+      warn.mockRestore();
+      vi.doUnmock('sharp');
+      vi.resetModules();
+    }
   });
 });
