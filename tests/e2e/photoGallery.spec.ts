@@ -33,6 +33,8 @@ interface Backend {
   patches: Record<string, unknown>[];
   /** Ids of the gallery rows deleted. */
   deleted: string[];
+  /** Requests that removed a file from storage; the browser must send none. */
+  storageDeletes: number;
   /** The pictures of the dish, when the recipe has some. */
   pictures?: MockPictures;
 }
@@ -45,7 +47,7 @@ async function openRecipe(
     pictures?: PictureFixture;
   } = {},
 ): Promise<Backend> {
-  const backend: Backend = { patches: [], deleted: [] };
+  const backend: Backend = { patches: [], deleted: [], storageDeletes: 0 };
   if (pictures) backend.pictures = await installMockBackend(page, { pictures });
   else await installMockBackend(page);
   let photos = gallery.map((p) => ({ ...p, picture: undefined }));
@@ -55,22 +57,23 @@ async function openRecipe(
     const photo = gallery.find((p) => p.url === route.request().url());
     return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: photo?.picture ?? '' });
   });
-  await page.route('**/storage/v1/**', (route) => route.fulfill({ status: 200, json: [] }));
+  await page.route('**/storage/v1/**', (route) => {
+    if (route.request().method() === 'DELETE') backend.storageDeletes += 1;
+    return route.fulfill({ status: 200, json: [] });
+  });
   // Without pictures of the dish the person's own choice row is still written (Use as cover), and comes back.
   if (!pictures) {
     await page.route('**/rest/v1/recipe_picture_choices*', (route) =>
       route.fulfill({ status: 201, json: route.request().method() === 'POST' ? [route.request().postDataJSON()] : [] }));
   }
-  await page.route('**/rest/v1/recipe_images*', (route) => {
-    const request = route.request();
-    if (request.method() === 'DELETE') {
-      const id = new URL(request.url()).searchParams.get('id')!.replace(/^eq\./, '');
-      backend.deleted.push(id);
-      photos = photos.filter((p) => p.id !== id);
-      return route.fulfill({ status: 204, body: '' });
-    }
-    return route.fulfill({ status: 200, json: photos });
+  // Deleting goes through the server, which removes the file only if nothing else shows it.
+  await page.route('**/api/account?action=delete-photo', (route) => {
+    const { imageId } = route.request().postDataJSON() as { imageId: string };
+    backend.deleted.push(imageId);
+    photos = photos.filter((p) => p.id !== imageId);
+    return route.fulfill({ status: 200, json: { removedFile: true } });
   });
+  await page.route('**/rest/v1/recipe_images*', (route) => route.fulfill({ status: 200, json: photos }));
   await page.route('**/rest/v1/recipes*', (route) => {
     const request = route.request();
     if (request.method() === 'PATCH') {
@@ -145,13 +148,35 @@ test('Delete asks first, in the same bar, then shows the next photo', async ({ p
   await expect(viewer(page).locator('img')).toHaveAttribute('src', PHOTOS[2].url);
 });
 
+test('deleting a photo goes to the server and never removes a file from the browser', async ({ page }) => {
+  const backend = await openRecipe(page);
+  await page.getByRole('button', { name: 'View photo 3 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => backend.deleted).toEqual(['img-3']);
+  expect(backend.storageDeletes).toBe(0);
+});
+
+test('a photo already deleted elsewhere (404) leaves the list without an error', async ({ page }) => {
+  await openRecipe(page);
+  // Registered later, so it answers first: another tab or device deleted the row already.
+  await page.route('**/api/account?action=delete-photo', (route) =>
+    route.fulfill({ status: 404, json: { error: 'Photo not found.' } }));
+  await page.getByRole('button', { name: 'View photo 3 of 3' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
+  await viewer(page).getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Photo removed')).toBeVisible();
+  await expect(page.getByText('Could not remove the photo.')).toHaveCount(0);
+  await expect(counter(page)).toHaveText('2 / 2');
+});
+
 test('deleting the cover says so', async ({ page }) => {
   await openRecipe(page);
   await page.getByRole('button', { name: 'View photo 1 of 3' }).click();
   await expect(viewer(page).getByText('This is the cover')).toBeVisible();
   await viewer(page).getByRole('button', { name: 'Delete photo' }).click();
   await expect(viewer(page).getByText('It is currently the recipe image')).toBeVisible();
-  await expect(viewer(page).getByText('cannot be recovered')).toBeVisible();
+  await expect(viewer(page).getByText('cannot be brought back')).toBeVisible();
 });
 
 test('the paintings end the grid as one collage, and the photo viewer turns through photos only', async ({ page }) => {

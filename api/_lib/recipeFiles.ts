@@ -153,3 +153,26 @@ export async function deleteRecipeAndFiles(supabase: SupabaseClient, recipeId: s
   const removed = await removeUnusedFiles(supabase, files);
   return { removedFiles: removed.length };
 }
+
+/**
+ * Deletes one gallery photo of the person's own, and its file when nothing
+ * else names it. Copies of a recipe point at the same file, and the recipe's
+ * cover may too, so the browser must never remove the file itself.
+ */
+export async function deletePhotoAndFile(
+  supabase: SupabaseClient,
+  imageId: string,
+  userId: string,
+): Promise<{ removedFile: boolean } | 'not-found' | 'forbidden'> {
+  const { data: row, error: readError } = await supabase
+    .from('recipe_images').select('id, user_id, url, storage_path').eq('id', imageId).maybeSingle();
+  if (readError) throw readError;
+  if (!row) return 'not-found';
+  if (row.user_id !== userId) return 'forbidden';
+  const { error } = await supabase.from('recipe_images').delete().eq('id', imageId);
+  if (error) throw error;
+  const path = (row.storage_path as string | null) || ourFilePath(row.url);
+  if (!path) return { removedFile: false };
+  const removed = await removeUnusedFiles(supabase, [path]);
+  return { removedFile: removed.length > 0 };
+}

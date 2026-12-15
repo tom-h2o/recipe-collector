@@ -623,3 +623,61 @@ describe('the recipes shown in another style', () => {
     expect(useRecipeStore.getState().otherStyleIds).toEqual([]);
   });
 });
+
+/**
+ * A new recipe without a picture gets one from the picture search. Since 0096
+ * every cover is one of the recipe's photos, so the search's picture is added
+ * to them as stock, beside becoming the cover.
+ */
+describe('the picture search after saving', () => {
+  const payload = { title: 'Pasta', description: '', ingredients: [], instructions: 'Boil.', image_url: '', servings: 2 } as never;
+  const answerWith = async (imageUrl: string) => {
+    const { apiFetch } = await import('@/lib/api');
+    vi.mocked(apiFetch).mockImplementation(async (url) =>
+      ({ ok: true, json: async () => (url === '/api/find-image' ? { imageUrl } : {}) }) as unknown as Response);
+    return vi.mocked(apiFetch);
+  };
+
+  afterEach(async () => {
+    const { apiFetch } = await import('@/lib/api');
+    vi.mocked(apiFetch).mockReset().mockResolvedValue({ json: async () => ({ imageUrl: '' }) } as unknown as Response);
+  });
+
+  it('makes the address the cover and one of the recipe\'s photos', async () => {
+    await answerWith('https://images.unsplash.com/photo-1');
+    queueResult({ id: 'new-1', user_id: 'u1', title: 'Pasta', image_url: '' }); // the insert
+    expect(await useRecipeStore.getState().saveRecipe(payload, 'u1')).toBe('new-1');
+
+    await vi.waitFor(() => expect(calls.some((c) => c.table === 'recipe_images' && c.op === 'insert')).toBe(true));
+    const update = calls.find((c) => c.table === 'recipes' && c.op === 'update');
+    expect(update?.payload).toEqual({ image_url: 'https://images.unsplash.com/photo-1' });
+    const gallery = calls.filter((c) => c.table === 'recipe_images');
+    // Read first by recipe and address, then written once.
+    expect(gallery.filter((c) => c.op === 'eq').map((c) => c.args)).toEqual([['recipe_id', 'new-1'], ['url', 'https://images.unsplash.com/photo-1']]);
+    expect(gallery.filter((c) => c.op === 'insert').map((c) => c.payload)).toEqual([{
+      recipe_id: 'new-1', user_id: 'u1', url: 'https://images.unsplash.com/photo-1', storage_path: null, source: 'stock', sort_order: 0,
+    }]);
+    expect(useRecipeStore.getState().recipes[0].image_url).toBe('https://images.unsplash.com/photo-1');
+  });
+
+  it('adds no photo when the cover could not be written', async () => {
+    await answerWith('https://images.unsplash.com/photo-1');
+    queueResult({ id: 'new-1', user_id: 'u1', title: 'Pasta', image_url: '' }); // the insert
+    queueResult(null, { message: 'denied' }); // the cover
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await useRecipeStore.getState().saveRecipe(payload, 'u1');
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith({ message: 'denied' }));
+    expect(calls.filter((c) => c.table === 'recipe_images')).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('adds no photo when the search finds none', async () => {
+    const apiFetch = await answerWith('');
+    queueResult({ id: 'new-1', user_id: 'u1', title: 'Pasta', image_url: '' });
+    await useRecipeStore.getState().saveRecipe(payload, 'u1');
+    await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/find-image', expect.anything()));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls.filter((c) => c.table === 'recipe_images')).toEqual([]);
+    expect(calls.some((c) => c.table === 'recipes' && c.op === 'update')).toBe(false);
+  });
+});

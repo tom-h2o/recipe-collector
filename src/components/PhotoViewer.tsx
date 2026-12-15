@@ -206,7 +206,7 @@ export function PhotoViewer({ images, index, coverUrl, recipeCover, busy, readOn
                     <p className="text-base font-semibold">{t('Delete this photo?')}</p>
                     <p className="text-sm text-white/70">
                       {shown.storage_path
-                        ? t('The file is removed permanently and cannot be recovered.')
+                        ? t('The photo is removed from this recipe and cannot be brought back.')
                         : t('This removes the link from the gallery. The original stays on the website it came from.')}
                       {isRecipeImage && ` ${t('It is currently the recipe image, so pick another one afterwards.')}`}
                     </p>

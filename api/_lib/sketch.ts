@@ -139,10 +139,15 @@ export async function coverShowsDish(
 
 const PHOTO_PATH_MARKER = '/storage/v1/object/public/recipe-images/';
 
-/** Adds the cover to the recipe's gallery if it is not there yet. */
+/**
+ * Adds the cover to the recipe's gallery if it is not there yet (every cover
+ * is one of the recipe's photos, migration 0096). `source` defaults to
+ * `upload` for a file in our bucket and `website` for any other address.
+ */
 export async function keepCoverInGallery(
   supabase: SupabaseClient,
   recipe: { id: string; user_id: string | null; image_url: string },
+  source?: 'upload' | 'website' | 'stock',
 ): Promise<void> {
   const { data, error } = await supabase.from('recipe_images').select('id').eq('recipe_id', recipe.id).eq('url', recipe.image_url).limit(1);
   if (error) throw error;
@@ -153,7 +158,7 @@ export async function keepCoverInGallery(
     user_id: recipe.user_id,
     url: recipe.image_url,
     storage_path: path ? decodeURIComponent(path) : null,
-    source: 'upload',
+    source: source ?? (path ? 'upload' : 'website'),
     sort_order: 0,
   });
   if (insertError) throw insertError;

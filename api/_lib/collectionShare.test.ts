@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 const copyPicturesMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock('./pictureCopies.js', () => ({ copyPictures: copyPicturesMock }));
+const copyGalleryMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('./pictureCopies.js', () => ({ copyPictures: copyPicturesMock, copyGallery: copyGalleryMock }));
 
 import {
   acceptCollectionShare,
@@ -163,7 +164,7 @@ describe('prepareCollectionShare', () => {
 });
 
 describe('acceptCollectionShare', () => {
-  beforeEach(() => copyPicturesMock.mockClear());
+  beforeEach(() => { copyPicturesMock.mockClear(); copyGalleryMock.mockClear(); });
 
   it('copies the pictures of each recipe it copied, once, and of none it only linked', async () => {
     const { supabase, tables } = memoryDb(annasShelf());
@@ -179,6 +180,17 @@ describe('acceptCollectionShare', () => {
     const pairs = copyPicturesMock.mock.calls.map(([, a]) => [a.fromRecipeId, a.toRecipeId]);
     expect(pairs.map(([from]) => from).sort()).toEqual(['r1', 'r2']);
     expect(pairs.map(([, to]) => to).sort()).toEqual(copies.map((c) => c.id as string).sort());
+  });
+
+  it('copies the gallery of each recipe it copied, and of none it only linked', async () => {
+    const { supabase, tables } = memoryDb(annasShelf());
+    tables.recipes.push(recipe('had-stollen', RECIPIENT, { title: 'Stollen', source_url: 'https://example.com/stollen', instructions: 'edited' }));
+    await acceptCollectionShare(supabase, share, RECIPIENT, 'en');
+    const copies = tables.recipes.filter((r) => r.user_id === RECIPIENT && r.id !== 'had-stollen');
+    expect(copyGalleryMock).toHaveBeenCalledTimes(2);
+    for (const [, args] of copyGalleryMock.mock.calls) expect(args.ownerOfCopy).toBe(RECIPIENT);
+    expect(copyGalleryMock.mock.calls.map(([, a]) => a.fromRecipeId).sort()).toEqual(['r1', 'r2']);
+    expect(copyGalleryMock.mock.calls.map(([, a]) => a.toRecipeId).sort()).toEqual(copies.map((c) => c.id as string).sort());
   });
 
   it('copies the sender\'s recipes into a new collection of the same name, in the sender\'s order', async () => {

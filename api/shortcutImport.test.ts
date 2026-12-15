@@ -20,7 +20,11 @@ const h = vi.hoisted(() => {
     uploads: [] as { path: string; type: string; bytes?: Uint8Array }[],
     // The minutes after a deploy before migration 0088 (recipes.yield_unit).
     noYieldUnitColumn: false,
+    // Every read and write of recipe_images fails.
+    galleryFails: false,
   };
+  // A file's public address in our bucket, shaped as Supabase gives it.
+  const publicUrl = (path: string) => `https://proj.supabase.co/storage/v1/object/public/recipe-images/${path}`;
   const table = (name: string) => {
     if (name === 'shortcut_keys') {
       return {
@@ -63,7 +67,21 @@ const h = vi.hoisted(() => {
       };
     }
     if (name === 'recipe_images') {
-      return { insert: async (rows: Record<string, unknown>[]) => { db.images.push(...rows); return { error: null }; } };
+      const down = { message: 'gallery down' };
+      const filters: Record<string, unknown> = {};
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => { filters[column] = value; return chain; },
+        limit: async () => (db.galleryFails
+          ? { data: null, error: down }
+          : { data: db.images.filter((r) => Object.entries(filters).every(([c, v]) => r[c] === v)), error: null }),
+        insert: async (rows: Record<string, unknown>[] | Record<string, unknown>) => {
+          if (db.galleryFails) return { error: down };
+          db.images.push(...(Array.isArray(rows) ? rows : [rows]));
+          return { error: null };
+        },
+      };
+      return chain;
     }
     throw new Error(`unexpected table ${name}`);
   };
@@ -72,13 +90,14 @@ const h = vi.hoisted(() => {
     storage: {
       from: () => ({
         upload: async (path: string, bytes: Uint8Array, opts: { contentType: string }) => { db.uploads.push({ path, type: opts.contentType, bytes }); return { error: null }; },
-        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.test/${path}` } }),
+        getPublicUrl: (path: string) => ({ data: { publicUrl: publicUrl(path) } }),
       }),
     },
   };
   return {
     db,
     supabase,
+    publicUrl,
     extract: vi.fn(),
     generateJson: vi.fn(),
     tag: vi.fn(),
@@ -114,6 +133,7 @@ vi.mock('./_lib/enrich.js', async (importOriginal) => {
 });
 
 import { REPLY_WITHIN_MS, handleShortcutImport, hashShortcutKey, newShortcutKey, readSharedPage, summarise } from './_lib/shortcutImport';
+import { captureException } from './_lib/sentry.js';
 
 const KEY = newShortcutKey();
 const recipe = (title: string) => ({
@@ -152,6 +172,7 @@ beforeEach(() => {
   h.db.images.length = 0;
   h.db.uploads.length = 0;
   h.db.noYieldUnitColumn = false;
+  h.db.galleryFails = false;
   h.rateAllowed.value = true;
   h.extract.mockReset();
   h.extract.mockImplementation(async ({ images }: { images: unknown[] }) => recipe(images.length > 1 ? 'Grandma\'s soup' : 'Pancakes'));
@@ -215,7 +236,7 @@ describe('one recipe across several pages', () => {
     expect(call.images.map((i) => i.mimeType)).toEqual(['image/jpeg', 'image/jpeg']);
 
     expect(h.db.recipes).toHaveLength(1);
-    expect(h.db.recipes[0]).toMatchObject({ title: 'Grandma\'s soup', user_id: 'user-1', servings: 4, original_servings: 4, image_url: `https://storage.test/${h.db.uploads[0].path}` });
+    expect(h.db.recipes[0]).toMatchObject({ title: 'Grandma\'s soup', user_id: 'user-1', servings: 4, original_servings: 4, image_url: h.publicUrl(h.db.uploads[0].path) });
     expect(h.db.images.map((i) => i.sort_order)).toEqual([0, 1]);
     expect(h.db.uploads.map((u) => u.type)).toEqual(['image/jpeg', 'image/jpeg']);
     // The bucket is public: what is stored carries no camera metadata (make,
@@ -352,6 +373,31 @@ describe('a web page from the Safari Shortcut', () => {
     expect(h.db.imports).toEqual([expect.objectContaining({ user_id: 'user-1', status: 'saved', page_count: 1, source: 'page', recipe_id: 'recipe-1' })]);
   });
 
+  // Migration 0096: every cover is one of the recipe's photos, so it can be
+  // chosen again once a painting is shown, and travels with a copy.
+  it('keeps the page\'s picture among the recipe\'s photos', async () => {
+    await send({ page });
+    expect(h.db.images).toEqual([expect.objectContaining({
+      recipe_id: 'recipe-1', user_id: 'user-1', url: 'https://www.rewe.de/images/kuerbissuppe.jpg', storage_path: null, source: 'website', sort_order: 0,
+    })]);
+  });
+
+  it('adds no photo for a page without a picture', async () => {
+    h.generateJson.mockResolvedValue(recipe('Suppe'));
+    await send({ page });
+    expect(h.db.recipes).toHaveLength(1);
+    expect(h.db.images).toHaveLength(0);
+  });
+
+  it('saves the recipe when its picture cannot be added to the photos', async () => {
+    h.db.galleryFails = true;
+    const { res } = await send({ page });
+    expect(res.statusCode).toBe(200);
+    expect(h.db.recipes).toHaveLength(1);
+    expect(h.db.imports[0]).toMatchObject({ status: 'saved', recipe_id: 'recipe-1' });
+    expect(vi.mocked(captureException)).toHaveBeenCalledWith(expect.objectContaining({ message: 'gallery down' }));
+  });
+
   it('takes the page however Shortcuts sends it', async () => {
     await send({ page: { url: REWE, html: HTML } });
     await send({ url: REWE, html: HTML });
@@ -442,8 +488,12 @@ describe('a link from the link Shortcut (Instagram and any other app)', () => {
       // Without the share's tracking.
       source_url: 'https://www.instagram.com/reel/DAbc123xyz/',
       source_name: 'kochmal',
-      image_url: `https://storage.test/${h.db.uploads[0].path}`,
+      image_url: h.publicUrl(h.db.uploads[0].path),
     });
+    // And it is one of the recipe's photos: a file in our bucket, so an upload with its path.
+    expect(h.db.images).toEqual([expect.objectContaining({
+      recipe_id: 'recipe-1', url: h.publicUrl(h.db.uploads[0].path), storage_path: h.db.uploads[0].path, source: 'upload', sort_order: 0,
+    })]);
     expect(h.tag).toHaveBeenCalledTimes(1);
     expect(h.db.imports).toEqual([expect.objectContaining({ status: 'saved', source: 'link', page_count: 1, recipe_id: 'recipe-1' })]);
   });

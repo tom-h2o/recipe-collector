@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
 import { encodeForGallery } from '@/lib/imageUtils';
 import type { RecipeImage, RecipeImageSource } from '@/types';
+import { isOwnPhotoUrl } from '../../shared/photoUrl';
 import { t, translateMessage } from '@/i18n';
 
 const BUCKET = 'recipe-images';
@@ -40,6 +42,43 @@ export async function attachRecipeImages(
   }));
   const { error } = await supabase.from('recipe_images').insert(rows);
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Makes a recipe's cover one of its photos, unless a row already names it:
+ * every cover is a gallery row (migration 0096), so it can be chosen again
+ * once a painting is shown. Added with sort order 0. Throws on a
+ * database error.
+ */
+export async function addCoverToGallery(
+  recipeId: string,
+  userId: string,
+  url: string,
+  source: RecipeImageSource,
+): Promise<void> {
+  const { data, error } = await supabase.from('recipe_images').select('id').eq('recipe_id', recipeId).eq('url', url).limit(1);
+  if (error) throw new Error(error.message);
+  if (data?.length) return;
+  const { error: insertError } = await supabase.from('recipe_images').insert({
+    recipe_id: recipeId,
+    user_id: userId,
+    url,
+    storage_path: pathInOurBucket(url),
+    source,
+    sort_order: 0,
+  });
+  if (insertError) throw new Error(insertError.message);
+}
+
+/** The file an address names in our bucket, or null for any other address. */
+function pathInOurBucket(url: string): string | null {
+  if (!isOwnPhotoUrl(url, import.meta.env.VITE_SUPABASE_URL)) return null;
+  const path = new URL(url).pathname.slice(`/storage/v1/object/public/${BUCKET}/`.length);
+  try {
+    return decodeURIComponent(path) || null;
+  } catch {
+    return null;
+  }
 }
 
 export function useRecipeImages(recipeId: string | null, userId: string | null) {
@@ -87,20 +126,23 @@ export function useRecipeImages(recipeId: string | null, userId: string | null) 
   );
 
   /**
-   * Removes an image from the gallery, and the underlying file when we hold one.
+   * Removes an image from the gallery, and the underlying file when we hold one
+   * and nothing else shows it.
    * External URLs have nothing to delete. True when the gallery row is gone.
    */
   const deleteImage = useCallback(
     async (image: RecipeImage): Promise<boolean> => {
       setBusy(true);
       try {
-        const { error } = await supabase.from('recipe_images').delete().eq('id', image.id);
-        if (error) throw new Error(error.message);
-        if (image.storage_path) {
-          // A failure here leaves an orphaned file, which is not worth surfacing
-          // to the user or blocking on.
-          supabase.storage.from(BUCKET).remove([image.storage_path]).then(() => {}, () => {});
-        }
+        // Through the server, which removes the file only when nothing else
+        // (a copy of the recipe, a cover) still names it.
+        const res = await apiFetch('/api/account?action=delete-photo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageId: image.id }),
+        });
+        // 404: the row is already gone (deleted in another tab or device), which is what was asked.
+        if (!res.ok && res.status !== 404) throw new Error(t('Could not remove the photo.'));
         setImages((prev) => prev.filter((i) => i.id !== image.id));
         toast.success(t('Photo removed'));
         return true;
