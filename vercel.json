@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "claude/*": false
+    }
+  },
   "schedules": {
     "collect-pictures": {
       "schedule": "17 3 * * *",
