@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'A cleaner close button': 'Ein ruhigerer Schließen-Knopf',
+  'The button that closes a recipe is now a plain round disc, without the uneven edges it had.':
+    'Der Knopf, der ein Rezept schließt, ist jetzt eine schlichte runde Scheibe, ohne die unruhigen Ränder von vorher.',
   'Paintings load faster': 'Gemälde laden schneller',
   'Paintings are now stored about four times smaller, so recipes with a painting open faster on your phone.':
     'Gemälde werden jetzt etwa viermal kleiner gespeichert, so öffnen sich Rezepte mit Gemälde auf dem Handy schneller.',

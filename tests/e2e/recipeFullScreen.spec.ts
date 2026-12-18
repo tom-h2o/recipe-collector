@@ -122,3 +122,47 @@ test('on a computer it stays a card over the list', async ({ browser }) => {
   expect(await recipe.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).not.toBe('0px');
   await context.close();
 });
+
+/**
+ * The close button over the picture was the full glass recipe on a 36 px
+ * circle: a 1 px border, a hairline, a light line inside the top edge and a
+ * dark one inside the bottom. At that size they read as four rings of
+ * different shades and two crescents, which looked like rendering faults.
+ * It is now a plain smoked disc with a soft shadow, a whole number of pixels
+ * across, its cross centred, in the top right as in every other sheet.
+ */
+for (const [name, viewport] of [['phone', PHONE], ['computer', { width: 1280, height: 900 }]] as const) {
+  test(`the close button is a clean round disc in the top right (${name})`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    const recipe = await openRecipe(page);
+    const close = recipe.getByRole('button', { name: 'Close' }).first();
+    const look = await close.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const icon = el.querySelector('svg')!.getBoundingClientRect();
+      return {
+        width: r.width,
+        height: r.height,
+        border: s.borderTopWidth,
+        image: s.backgroundImage,
+        shadow: s.boxShadow,
+        iconOffsetX: icon.left + icon.width / 2 - (r.left + r.width / 2),
+        iconOffsetY: icon.top + icon.height / 2 - (r.top + r.height / 2),
+      };
+    });
+    expect(look.width).toBe(36);
+    expect(look.height).toBe(36);
+    expect(look.border).toBe('0px');
+    expect(look.image).toBe('none');
+    expect(look.shadow).not.toContain('inset');
+    expect(Math.abs(look.iconOffsetX)).toBeLessThan(0.5);
+    expect(Math.abs(look.iconOffsetY)).toBeLessThan(0.5);
+
+    const box = (await close.boundingBox())!;
+    const sheet = (await recipe.boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(sheet.x + sheet.width - 60);
+    expect(box.y).toBeLessThan(sheet.y + 24);
+    await context.close();
+  });
+}

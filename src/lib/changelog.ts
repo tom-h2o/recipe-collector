@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-01',
+    date: '2026-12-18',
+    title: msg('A cleaner close button'),
+    items: [
+      msg('The button that closes a recipe is now a plain round disc, without the uneven edges it had.'),
+    ],
+  },
+  {
     id: '2027-01-31',
     date: '2026-12-15',
     title: msg('Paintings load faster'),
