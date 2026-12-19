@@ -384,6 +384,23 @@
 }
 
 /*
+ * A small round button over a picture (the recipe's close button). The full
+ * glass recipe is a 1 px border, a hairline, a light line inside the top edge
+ * and a dark one inside the bottom; on a 36 px circle those read as four rings
+ * of different shades and two crescents, which looked like rendering faults.
+ * Here it is a plain disc: the smoked colour and the blur from the tokens (so
+ * the fallbacks still make it solid), no edge lines, and a soft shadow that
+ * lifts it off a light picture.
+ */
+.glass-disc {
+  border: 0;
+  background-image: none;
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.18),
+    0 4px 14px rgb(0 0 0 / 0.16);
+}
+
+/*
  * The header is a bar, not a floating shape: one edge, no drop shadow. It is
  * denser than the tab bar, for the reason menus are: it carries the name and
  * the buttons, and at 0.5 a photo scrolling underneath turned it into a smear

@@ -730,10 +730,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         {/* Fixed close button — always visible, never scrolls away. */}
         <button
           onClick={handleClose}
-          className="absolute top-3 right-[calc(var(--safe-right)+0.75rem)] z-20 p-2.5 rounded-full glass glass-dark text-white print:hidden"
+          className="absolute top-3 right-[calc(var(--safe-right)+0.75rem)] z-20 grid size-9 place-items-center rounded-full glass glass-dark glass-disc text-white print:hidden"
           title={t('Close')}
         >
-          <X className="w-4 h-4" />
+          <X className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
         </button>
         <div
           ref={contentSwipe}
