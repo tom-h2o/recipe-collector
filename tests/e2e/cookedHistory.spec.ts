@@ -96,8 +96,8 @@ test('a second tap says it is marked and stores nothing', async ({ page }) => {
   await line.getByRole('button', { name: 'Cooked today', exact: true }).click();
   await expect(toast(page)).toContainText('Already marked as cooked today.');
   await expect.poll(() => rows).toHaveLength(2);
-  // Marked today: nothing to offer after the steps.
-  await expect(dialog.locator('[data-cooked-after-steps]')).toHaveCount(0);
+  // Marked today: the button after the steps shows the same done state.
+  await expect(dialog.locator('[data-cooked-after-steps]').getByRole('button', { name: 'Cooked today', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('"Done? Cooked today" after the last step marks it', async ({ page }) => {
@@ -108,7 +108,8 @@ test('"Done? Cooked today" after the last step marks it', async ({ page }) => {
   await expect(after).toContainText('Done?');
   await after.getByRole('button', { name: 'Cooked today', exact: true }).click();
   await expect(dialog.locator('[data-cooked-line]')).toContainText('Cooked today · 2×');
-  await expect(after).toHaveCount(0);
+  // Same behaviour, same state: it stays, done.
+  await expect(after.getByRole('button', { name: 'Cooked today', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => rows.map((r) => r.cooked_on)).toEqual([day(-21), day()]);
 });
 

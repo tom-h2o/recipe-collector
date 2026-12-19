@@ -49,6 +49,8 @@ export function useCookedHistory(recipeId: string, initial: Values): CookedHisto
   valuesRef.current = values;
   const daysRef = useRef(days);
   daysRef.current = days;
+  /** Counts writes: a read that started before one is out of date when it arrives. */
+  const writes = useRef(0);
   /** What was shown before the last mark that added a row, for Undo. */
   const beforeMark = useRef<{ values: Values; days: string[] | null } | null>(null);
 
@@ -60,6 +62,7 @@ export function useCookedHistory(recipeId: string, initial: Values): CookedHisto
   useEffect(() => { setDays(null); beforeMark.current = null; }, [recipeId]);
 
   const show = useCallback((next: Values, nextDays: string[] | null) => {
+    writes.current += 1;
     setValues(next);
     setDays(nextDays);
     mergeRecipe(recipeId, { last_cooked: next.last, cooked_count: next.count });
@@ -83,11 +86,14 @@ export function useCookedHistory(recipeId: string, initial: Values): CookedHisto
   }, []);
 
   const loadDays = useCallback(async () => {
+    const asked = writes.current;
     const { data, error: readError } = await supabase
       .from('recipe_cooked')
       .select('cooked_on')
       .eq('recipe_id', recipeId)
       .order('cooked_on', { ascending: false });
+    // A mark or a removal since: its values are newer than this answer.
+    if (writes.current !== asked) return;
     if (readError) { setError(t('That did not work. Try again.')); return; }
     const list = newestFirst(((data ?? []) as { cooked_on: string }[]).map((r) => r.cooked_on));
     setDays(list);
@@ -95,6 +101,13 @@ export function useCookedHistory(recipeId: string, initial: Values): CookedHisto
     const shown = valuesRef.current;
     if (next.last !== shown.last || next.count !== shown.count) show(next, list);
   }, [recipeId, show]);
+
+  // The days are read when the recipe opens: it may come with no cooked fields
+  // (from the planner, the shopping list, Suggest) or with ones from before a
+  // mark (reopened after an edit), and only the table knows.
+  useEffect(() => {
+    if (recipeId) void loadDays();
+  }, [recipeId, loadDays]);
 
   const markToday = useCallback(() => run<'added' | 'already'>(async () => {
     const today = localDay();
@@ -111,14 +124,16 @@ export function useCookedHistory(recipeId: string, initial: Values): CookedHisto
       throw new Error(writeError.message);
     }
     if (!data || data.length === 0) {
-      // Marked before, on another device or tab: it is there, once.
-      show({ last: today, count: before.values.count }, before.days && newestFirst([today, ...before.days]));
+      // Marked before, on another device or tab: it is there, once. How many
+      // days there are is not known here, so they are read again.
+      show({ last: today, count: Math.max(1, before.values.count) }, null);
+      await loadDays();
       return 'already';
     }
     beforeMark.current = before;
     show(optimistic, before.days && newestFirst([today, ...before.days]));
     return 'added';
-  }, 'already'), [recipeId, run, show]);
+  }, 'already'), [loadDays, recipeId, run, show]);
 
   const remove = useCallback(async (day: string) => {
     const { data, error: deleteError } = await supabase

@@ -1141,10 +1141,11 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               method={<>
                 <SectionLabel>{t('Instructions')}</SectionLabel>
                 <StepList steps={steps} />
-                {steps.length > 0 && !cooked.cookedToday && (
+                {steps.length > 0 && (
                   <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground print:hidden" data-cooked-after-steps>
                     <span>{t('Done?')}</span>
-                    <CookedTodayButton cookedToday={false} busy={cooked.busy} onMark={() => { void markCooked(); }} />
+                    {/* Same button, same state as under the title: done once today is marked. */}
+                    <CookedTodayButton cookedToday={cooked.cookedToday} busy={cooked.busy} onMark={() => { void markCooked(); }} />
                   </p>
                 )}
               </>}
