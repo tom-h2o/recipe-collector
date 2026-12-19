@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Dishes keep their shape': 'Gerichte behalten ihre Form',
+  'A dish with a shape of its own, like Franzbrötchen, is now described so that new paintings keep it instead of turning it into something more familiar.':
+    'Ein Gericht mit eigener Form, etwa Franzbrötchen, wird jetzt so beschrieben, dass neue Gemälde diese Form behalten, statt etwas Bekannteres daraus zu machen.',
   'Scenes that suit the dish': 'Szenen, die zum Gericht passen',
   'A new painting of a dish is set where it belongs: cookies cool on a rack or wait for afternoon coffee, and noodles no longer come fresh from the oven.':
     'Ein neues Gemälde zeigt das Gericht dort, wo es hingehört: Plätzchen kühlen auf dem Gitter aus oder warten auf den Nachmittagskaffee, und Nudeln kommen nicht mehr frisch aus dem Ofen.',

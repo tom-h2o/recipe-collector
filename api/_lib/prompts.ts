@@ -117,6 +117,7 @@ Also write "ask_questions": three questions a home cook would really ask about T
 Also write "dish_look": what the finished dish looks like as it is served, for someone who will draw it and has never heard of it.
 - One or two plain English sentences, at most 300 characters, whatever language the recipe is written in.
 - Describe, do not just name: the shape, the main things you can see and how it is served (a slice on a plate, a bowl, a tray, a glass). A regional or unusual dish gets its look spelled out, e.g. "Triangular shortbread pastries topped with a thick layer of caramelised hazelnuts, two corners of each dipped in dark chocolate."
+- Say what sets it apart from its nearest familiar relative, the dish an image model would paint instead if it only read the main features. Franzbrötchen are not round cinnamon rolls: "Flattened pastries pressed down hard across the middle, so the layered cinnamon-sugar spirals fan up and out on both sides like a butterfly, the base dark and caramelised." The same goes for a smaller or cookie version of a classic: it keeps the classic's shape.
 - Only the food and what it is served in or on: no people, hands, table setting, background or text.
 
 Also write "sketch_ingredients": up to three raw ingredients to draw beside the finished dish, smaller, as a cookbook photo lays them next to it, so the drawing says what kind of dish it is.

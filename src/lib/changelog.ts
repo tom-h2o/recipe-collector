@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-05',
+    date: '2026-12-19',
+    title: msg('Dishes keep their shape'),
+    items: [
+      msg('A dish with a shape of its own, like Franzbrötchen, is now described so that new paintings keep it instead of turning it into something more familiar.'),
+    ],
+  },
+  {
     id: '2027-02-04',
     date: '2026-12-19',
     title: msg('Scenes that suit the dish'),

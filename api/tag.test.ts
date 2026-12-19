@@ -310,10 +310,17 @@ describe('/api/tag', () => {
     expect(update.mock.calls.map((c) => (c as unknown[])[0])).toEqual([{ sketch_ingredients: ['a broken bar of dark chocolate'] }]);
   });
 
-  it('asks the model again rather than serving an answer cached before 0091', async () => {
+  it('asks the model again rather than serving a look written before the rule on near relatives', async () => {
     const { handler } = await loadHandler({ tags: ['Breakfast'], search_words: [] });
     const cache = await import('./_lib/cache.js');
     await handler(REQUEST, createResponse());
-    expect(vi.mocked(cache.makeCacheKey).mock.calls[0][0]).toBe('tag-v4');
+    expect(vi.mocked(cache.makeCacheKey).mock.calls[0][0]).toBe('tag-v5');
+  });
+
+  it('asks for what sets the dish apart from the familiar one an image model would paint instead', async () => {
+    const { TAG_TEMPLATE } = await import('./_lib/prompts.js');
+    expect(TAG_TEMPLATE).toContain('nearest familiar relative');
+    // The example that showed it: Franzbrötchen came out as cinnamon rolls.
+    expect(TAG_TEMPLATE).toMatch(/Franzbrötchen[\s\S]*not round cinnamon rolls/);
   });
 });
