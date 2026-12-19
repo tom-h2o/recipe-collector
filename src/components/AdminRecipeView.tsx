@@ -72,9 +72,9 @@ export function AdminRecipeView({ recipe, title, imageUrl, ownerEmail, scenes, o
           onClick={onClose}
           aria-label={t('Close recipe')}
           title={t('Close')}
-          className="absolute top-3 right-3 z-20 p-2.5 rounded-full glass glass-dark text-white"
+          className="absolute top-3 right-3 z-20 grid size-9 place-items-center rounded-full glass glass-dark glass-disc text-white"
         >
-          <X className="w-4 h-4" />
+          <X className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
         </button>
 
         <div className="overflow-y-auto max-h-[var(--dialog-max-h)]">

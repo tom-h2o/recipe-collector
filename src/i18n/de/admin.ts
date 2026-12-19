@@ -225,6 +225,9 @@ const admin: Record<string, string> = {
   'Scenes that suit the dish': 'Szenen, die zum Gericht passen',
   'A new painting of a dish is set where it belongs: cookies cool on a rack or wait for afternoon coffee, and noodles no longer come fresh from the oven.':
     'Ein neues Gemälde zeigt das Gericht dort, wo es hingehört: Plätzchen kühlen auf dem Gitter aus oder warten auf den Nachmittagskaffee, und Nudeln kommen nicht mehr frisch aus dem Ofen.',
+  'A cleaner close button': 'Ein ruhigerer Schließen-Knopf',
+  'The button that closes a recipe is now a plain round disc, without the uneven edges it had.':
+    'Der Knopf, der ein Rezept schließt, ist jetzt eine schlichte runde Scheibe, ohne die unruhigen Ränder von vorher.',
   'Mark the days you cooked a recipe: it shows when you last made it and how often, and the list can show what you have not cooked for a while.': 'Markiere, an welchen Tagen du ein Rezept gekocht hast: Es zeigt, wann du es zuletzt gemacht hast und wie oft, und die Liste zeigt dir, was du länger nicht gekocht hast.',
   'Paintings load faster': 'Gemälde laden schneller',
   'Paintings are now stored about four times smaller, so recipes with a painting open faster on your phone.':
