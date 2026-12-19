@@ -12,6 +12,7 @@ const cooked: Record<string, string> = {
   'cooked {n} wk. ago': 'vor {n} Wo. gekocht',
   'cooked {n} mo. ago': 'vor {n} Mon. gekocht',
   'cooked 1 yr.+ ago': 'vor über 1 J. gekocht',
+  'That did not work. Try again.': 'Das hat nicht geklappt. Versuch es noch einmal.',
 };
 
 export default cooked;
