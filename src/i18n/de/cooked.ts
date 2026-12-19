@@ -14,6 +14,7 @@ const cooked: Record<string, string> = {
   'cooked 1 yr.+ ago': 'vor über 1 J. gekocht',
   'That did not work. Try again.': 'Das hat nicht geklappt. Versuch es noch einmal.',
   'Never cooked': 'Noch nie gekocht',
+  'Not cooked for a while': 'Länger nicht gekocht',
   '{text}. Show the days cooked': '{text}. Die Tage anzeigen, an denen du es gekocht hast',
   'Already marked as cooked today.': 'Heute schon als gekocht markiert.',
   'Marked as cooked today': 'Als heute gekocht markiert',

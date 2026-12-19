@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
-import { AVAILABLE_TAGS, DIRECT_FILTERS } from './constants';
+import { AVAILABLE_TAGS, COOKED_NEVER, COOKED_NOT_LATELY, DIRECT_FILTERS } from './constants';
 import { NEW_FROM_IPHONE } from '@/store/recipeStore';
 import { MENU_GROUPS, TagIcon, chipClass, chosenInGroup, setGroupFilter, tagClass, tagLabel, toggleFilter } from './tags';
 
@@ -69,8 +69,28 @@ describe('combining filters', () => {
   });
 
   it('offers every tag in exactly one menu or chip', () => {
-    const offered = [...MENU_GROUPS.flatMap((g) => g.tags), ...DIRECT_FILTERS.filter((f) => AVAILABLE_TAGS.includes(f))];
+    const offered = [...MENU_GROUPS.filter((g) => g.id !== 'cooked').flatMap((g) => g.tags), ...DIRECT_FILTERS.filter((f) => AVAILABLE_TAGS.includes(f))];
     expect([...offered].sort()).toEqual([...AVAILABLE_TAGS].sort());
     expect(new Set(offered).size).toBe(offered.length);
+  });
+});
+
+/** Cooked history (0097): a last group in the Filters sheet, one choice at a time. */
+describe('the Cooked group', () => {
+  it('is the last group, with its two choices', () => {
+    const last = MENU_GROUPS[MENU_GROUPS.length - 1];
+    expect(last).toMatchObject({ id: 'cooked', label: 'Cooked', tags: [COOKED_NOT_LATELY, COOKED_NEVER] });
+  });
+
+  it('holds one choice and leaves the tags alone', () => {
+    const a = setGroupFilter(['Vegetarian'], 'cooked', COOKED_NOT_LATELY);
+    expect(setGroupFilter(a, 'cooked', COOKED_NEVER)).toEqual(['Vegetarian', COOKED_NEVER]);
+    expect(chosenInGroup([COOKED_NEVER, 'Italian'], 'cooked')).toBe(COOKED_NEVER);
+    expect(toggleFilter([COOKED_NEVER], COOKED_NOT_LATELY)).toEqual([COOKED_NOT_LATELY]);
+  });
+
+  it('reads on its own in the row', () => {
+    expect(tagLabel(COOKED_NOT_LATELY)).toBe('Not cooked for a while');
+    expect(tagLabel(COOKED_NEVER)).toBe('Never cooked');
   });
 });

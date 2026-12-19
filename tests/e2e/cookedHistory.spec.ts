@@ -81,11 +81,11 @@ test('marks a recipe cooked from the line, and Undo takes it back', async ({ pag
   await line.getByRole('button', { name: 'Cooked today', exact: true }).click();
   await expect(line).toContainText('Cooked today · 1×');
   await expect(line.getByRole('button', { name: 'Cooked today', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  expect(rows).toEqual([{ recipe_id: 'recipe-a', cooked_on: day() }]);
+  await expect.poll(() => rows).toEqual([{ recipe_id: 'recipe-a', cooked_on: day() }]);
 
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(line).toContainText('Never cooked');
-  expect(rows).toEqual([]);
+  await expect.poll(() => rows).toEqual([]);
 });
 
 test('a second tap says it is marked and stores nothing', async ({ page }) => {
@@ -95,7 +95,7 @@ test('a second tap says it is marked and stores nothing', async ({ page }) => {
   await expect(line).toContainText('Cooked today · 2×');
   await line.getByRole('button', { name: 'Cooked today', exact: true }).click();
   await expect(toast(page)).toContainText('Already marked as cooked today.');
-  expect(rows).toHaveLength(2);
+  await expect.poll(() => rows).toHaveLength(2);
   // Marked today: nothing to offer after the steps.
   await expect(dialog.locator('[data-cooked-after-steps]')).toHaveCount(0);
 });
@@ -109,7 +109,7 @@ test('"Done? Cooked today" after the last step marks it', async ({ page }) => {
   await after.getByRole('button', { name: 'Cooked today', exact: true }).click();
   await expect(dialog.locator('[data-cooked-line]')).toContainText('Cooked today · 2×');
   await expect(after).toHaveCount(0);
-  expect(rows.map((r) => r.cooked_on)).toEqual([day(-21), day()]);
+  await expect.poll(() => rows.map((r) => r.cooked_on)).toEqual([day(-21), day()]);
 });
 
 test('the line opens the days: one removed, one added', async ({ page }) => {
@@ -122,13 +122,13 @@ test('the line opens the days: one removed, one added', async ({ page }) => {
 
   await list.getByRole('button', { name: /^Remove/ }).first().click();
   await expect(list.getByRole('listitem')).toHaveCount(1);
-  expect(rows.map((r) => r.cooked_on)).toEqual([day(-40)]);
+  await expect.poll(() => rows.map((r) => r.cooked_on)).toEqual([day(-40)]);
 
   await sheet.getByRole('button', { name: 'Add another day' }).click();
   await sheet.getByLabel('Day cooked').fill(day(-1));
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(list.getByRole('listitem')).toHaveCount(2);
-  expect(rows.map((r) => r.cooked_on).sort()).toEqual([day(-40), day(-1)]);
+  await expect.poll(() => rows.map((r) => r.cooked_on).sort()).toEqual([day(-40), day(-1)]);
 
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
@@ -143,7 +143,7 @@ test('closing cook mode after the last step offers to mark it', async ({ page })
   await expect(toast(page)).toContainText('Mark as cooked today?');
   await toast(page).getByRole('button', { name: 'Cooked today', exact: true }).click();
   await expect(dialog.locator('[data-cooked-line]')).toContainText('Cooked today · 1×');
-  expect(rows).toEqual([{ recipe_id: 'recipe-a', cooked_on: day() }]);
+  await expect.poll(() => rows).toEqual([{ recipe_id: 'recipe-a', cooked_on: day() }]);
 });
 
 test('fits a 320 px phone, in German', async ({ page }) => {
@@ -157,4 +157,38 @@ test('fits a 320 px phone, in German', async ({ page }) => {
   const width = await dialog.evaluate((el) => el.getBoundingClientRect().width);
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('a card says when it was cooked, and follows a new mark without a reload', async ({ page }) => {
+  await setUp(page, { rows: [{ recipe_id: 'recipe-b', cooked_on: day(-21) }] });
+  const toast = page.locator('.recipe-card').filter({ hasText: 'Avocado Toast' });
+  const pizza = page.locator('.recipe-card').filter({ hasText: 'Classic Margherita Pizza' });
+  await expect(toast.locator('[data-cooked-ago]')).toHaveText('cooked 3 wk. ago');
+  // Never cooked: the card says nothing.
+  await expect(pizza.locator('[data-cooked-ago]')).toHaveCount(0);
+
+  const dialog = await openPizza(page);
+  await dialog.locator('[data-cooked-line]').getByRole('button', { name: 'Cooked today', exact: true }).click();
+  await expect(dialog.locator('[data-cooked-line]')).toContainText('Cooked today · 1×');
+  await page.keyboard.press('Escape');
+  await expect(pizza.locator('[data-cooked-ago]')).toHaveText('cooked today');
+});
+
+test('the Filters sheet has a Cooked group, and the sort a Recently cooked order', async ({ page }) => {
+  const { lists } = await setUp(page);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filters' });
+  const group = sheet.getByRole('group', { name: 'Cooked' });
+  await group.getByRole('button', { name: 'Never cooked' }).click();
+  await expect.poll(() => lists.at(-1) ?? '').toContain('last_cooked=is.null');
+  await group.getByRole('button', { name: 'Not cooked for a while' }).click();
+  await expect.poll(() => decodeURIComponent(lists.at(-1) ?? '')).toMatch(/or=\(last_cooked\.is\.null,last_cooked\.lt\.\d{4}-\d{2}-\d{2}\)/);
+  expect(decodeURIComponent(lists.at(-1)!)).not.toContain('last_cooked=is.null');
+  await sheet.getByRole('button', { name: 'Show recipes' }).click();
+  // The choice shows in the row, by itself.
+  await expect(page.getByRole('button', { name: 'Cooked: Not cooked for a while' })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Sort recipes/ }).click();
+  await page.getByRole('menuitemradio', { name: 'Recently cooked' }).click();
+  await expect.poll(() => decodeURIComponent(lists.at(-1) ?? '')).toContain('order=last_cooked.desc.nullslast,created_at.desc');
 });
