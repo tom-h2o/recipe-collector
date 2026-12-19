@@ -371,11 +371,14 @@ export const MAX_SURPRISE = 1200;
 
 const oneLineTitle = z.string().trim().min(1).max(MAX_SCENE_TITLE).refine((v) => !/[\r\n]/.test(v), 'A title is one line.');
 
-/** A scene as the model writes it: text for the picture, and a title in each language. */
+/** A scene as the model writes it: text for the picture, a title in each language, and the moment and place it chose. */
 export const sceneResultSchema = z.object({
   scene: z.string().trim().min(1).max(MAX_SCENE),
   title_en: oneLineTitle,
   title_de: oneLineTitle,
+  /** The moment and the place it chose from those offered; checked against them in writeScene. */
+  moment: z.string().optional(),
+  place: z.string().optional(),
 });
 
 /** A Creative picture's text, without its fixed ending. */

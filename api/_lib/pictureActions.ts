@@ -64,9 +64,9 @@ async function mustHaveModel(supabase: SupabaseClient): Promise<string> {
 }
 
 async function mustHaveLook(supabase: SupabaseClient, recipeId: string) {
-  const { data, error } = await supabase.from('recipes').select('user_id, title, dish_look, sketch_ingredients, image_url, cover_shows_dish').eq('id', recipeId).maybeSingle();
+  const { data, error } = await supabase.from('recipes').select('user_id, title, dish_look, sketch_ingredients, tags, image_url, cover_shows_dish').eq('id', recipeId).maybeSingle();
   if (error) throw error;
-  const row = data as { user_id: string | null; cover_shows_dish: boolean | null; title: string; dish_look: string | null; sketch_ingredients: string[] | null; image_url: string | null } | null;
+  const row = data as { user_id: string | null; cover_shows_dish: boolean | null; title: string; dish_look: string | null; sketch_ingredients: string[] | null; tags?: string[] | null; image_url: string | null } | null;
   if (!row) throw new PictureActionError(404, 'Not found');
   if (!row.dish_look?.trim()) throw new PictureActionError(422, NO_LOOK);
   return { ...row, dish_look: row.dish_look };
@@ -150,7 +150,7 @@ export async function newScene(
   let created: Awaited<ReturnType<typeof createScene>>;
   try {
     created = await createScene(supabase, {
-      recipe: { id: recipeId, title: recipe.title, dish_look: recipe.dish_look, sketch_ingredients: recipe.sketch_ingredients },
+      recipe: { id: recipeId, title: recipe.title, dish_look: recipe.dish_look, sketch_ingredients: recipe.sketch_ingredients, tags: recipe.tags },
       avoid, createdBy: userId, style, model, userId, chooseFor: userId,
       client: options.client, paint: paintNow,
     });

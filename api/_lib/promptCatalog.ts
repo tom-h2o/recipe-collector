@@ -150,7 +150,7 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
       id: 'scene',
       endpoints: ['scene'],
       runs: [run('scene')],
-      text: scenePrompt(slot('title'), slot('how the dish looks'), slot('up to three raw ingredients, or "none"'), slot('a viewpoint; a moment; a place, picked by the recipe\'s id')),
+      text: scenePrompt(slot('title'), slot('how the dish looks'), slot('up to three raw ingredients, or "none"'), slot('a viewpoint, drawn by the recipe\'s id'), [slot('three moments that suit the kind of dish, from its tags')], [slot('three places that suit the kind of dish, from its tags')]),
     },
     {
       id: 'surprise',

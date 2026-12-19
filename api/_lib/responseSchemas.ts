@@ -227,9 +227,11 @@ export const sceneResponseSchema: Schema = {
     scene: { type: Type.STRING },
     title_en: { type: Type.STRING },
     title_de: { type: Type.STRING },
+    moment: { type: Type.STRING },
+    place: { type: Type.STRING },
   },
-  required: ['scene', 'title_en', 'title_de'],
-  propertyOrdering: ['scene', 'title_en', 'title_de'],
+  required: ['scene', 'title_en', 'title_de', 'moment', 'place'],
+  propertyOrdering: ['scene', 'title_en', 'title_de', 'moment', 'place'],
 };
 
 export const surpriseResponseSchema: Schema = {

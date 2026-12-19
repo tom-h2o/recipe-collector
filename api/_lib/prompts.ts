@@ -347,21 +347,26 @@ Write two to four plain English sentences that say:
 
 Rules:
 - Keep the dish itself recognisable: it stays the main thing, shown whole and as it is described below.
-- Take the direction as your starting point and make it fit the dish. The place list is a suggestion: pick the one place that suits this dish, or the nearest kitchen-plausible one, and never somewhere a person would not cook or eat this.
+- Use the viewpoint given below.
+- Choose one of the moments and one of the places offered below: the one that suits this dish best, as a cook would serve and keep it. Write the scene from those two, and never put the dish somewhere a person would not cook or eat it.
 - No people, no hands, no text, no numbers, no labels.
 - No artist names.
 
 Also write a short title for the scene, once in English and once in German ("Fresh from the oven on the windowsill" / "Frisch aus dem Ofen auf der Fensterbank"): at most 60 characters each, one line, no full stop.
 
-Return ONLY a JSON object: { "scene": "...", "title_en": "...", "title_de": "..." }.`;
+Return ONLY a JSON object: { "scene": "...", "title_en": "...", "title_de": "...", "moment": "...", "place": "..." }, with "moment" and "place" copied exactly from the ones you chose.`;
 
-export function scenePrompt(title: string, dishLook: string, ingredientText: string, direction: string): string {
+export function scenePrompt(title: string, dishLook: string, ingredientText: string, viewpoint: string, moments: string[], places: string[]): string {
   return `${SCENE_TEMPLATE}
 
 Dish: ${title}
 How it looks: ${dishLook}
 Ingredients: ${ingredientText}
-Direction (viewpoint; moment; place): ${direction}`;
+Viewpoint: ${viewpoint}
+Moments to choose from:
+${moments.map((m) => `- ${m}`).join('\n')}
+Places to choose from:
+${places.map((p) => `- ${p}`).join('\n')}`;
 }
 
 const SURPRISE_TEMPLATE = `You invent one free, imaginative picture of a dish, to be painted by an image model.

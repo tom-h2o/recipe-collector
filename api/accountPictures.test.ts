@@ -138,7 +138,7 @@ beforeEach(() => {
   h.views.clear();
   h.inUse = [];
   h.db = {
-    recipes: [{ id: RECIPE, user_id: 'me', title: 'Soup', dish_look: 'A bowl of soup', sketch_ingredients: null, image_url: 'https://x/cover.jpg', sketch_url: null }],
+    recipes: [{ id: RECIPE, user_id: 'me', title: 'Soup', dish_look: 'A bowl of soup', sketch_ingredients: null, tags: ['Soup'], image_url: 'https://x/cover.jpg', sketch_url: null }],
     recipe_scenes: [scene(), { ...scene(FOREIGN_SCENE), recipe_id: '99999999-9999-4999-8999-999999999999' }],
     scene_pictures: [],
     picture_jobs: [],
@@ -169,7 +169,7 @@ describe('POST /api/account?action=new-scene', () => {
     expect(h.queue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ styles: ALL.filter((s) => s !== 'baroque') }));
     expect(res.body).toEqual({ view: view() });
     // created by the caller, and different from the scene they see now
-    expect(h.writeScene).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ avoid: 'from above', userId: 'me' }));
+    expect(h.writeScene).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ avoid: 'from above', userId: 'me', tags: ['Soup'] }));
     expect(h.db.recipe_scenes.at(-1)).toMatchObject({ created_by: 'me', direction: 'from the side' });
   });
 
