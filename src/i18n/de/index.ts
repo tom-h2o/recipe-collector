@@ -4,6 +4,7 @@
  *   common   words used everywhere (navigation names, Cancel, Save…)
  *   vault    the app shell, the vault, filters, collections, cards, imports
  *   recipe   the recipe drawer, cook mode, printing, sending, the inbox
+ *   cooked   the cooked history: the line in the recipe, the card, its sheet
  *   pictures pictures of dishes in every style: the collage, the overview, the label
  *   create   adding a recipe, suggestions, Plan, Einkauf, the public pages
  *   account  sign-in, the account menu, Settings, feedback, load failures
@@ -17,6 +18,7 @@ import common from './common';
 import vault from './vault';
 import recipe from './recipe';
 import pictures from './pictures';
+import cooked from './cooked';
 import create from './create';
 import account from './account';
 import admin from './admin';
@@ -24,7 +26,7 @@ import server from './server';
 import facts from './facts';
 
 export const fragments: Record<string, Record<string, string>> = {
-  vault, recipe, pictures, create, account, admin, facts, server, common,
+  vault, recipe, cooked, pictures, create, account, admin, facts, server, common,
 };
 
 export const de: Record<string, string> = Object.assign({}, ...Object.values(fragments));

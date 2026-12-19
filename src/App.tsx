@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { recipePicture } from '../shared/recipePicture';
-import { RECIPE_SELECT, readWithPainting } from '../shared/paintingFields';
+import { VAULT_SELECT, readWithPainting } from '../shared/paintingFields';
 import { toast } from 'sonner';
 import { AppToaster } from '@/components/AppToaster';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
@@ -137,7 +137,7 @@ export default function App() {
       // table directly, so it resolves only for someone the RLS policy allows.
       const id = path.split('/recipe/')[1];
       if (id) {
-        readWithPainting((columns) => supabase.from('recipes').select(columns).eq('id', id).single(), RECIPE_SELECT).then(({ data }) => {
+        readWithPainting((columns) => supabase.from('recipes').select(columns).eq('id', id).single(), VAULT_SELECT).then(({ data }) => {
           if (data) { setPublicRecipe(data as unknown as Recipe); setActiveView('public_recipe'); }
         });
       }

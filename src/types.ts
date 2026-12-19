@@ -80,6 +80,10 @@ export interface Recipe {
   painting_over_photo?: boolean | null;
   /** The photo this viewer shows as the cover, else null: the owner's `image_url` (computed; migration 0095). */
   cover_photo?: string | null;
+  /** The reader's last day cooking it, `YYYY-MM-DD` (computed field, 0097); null when never. */
+  last_cooked?: string | null;
+  /** How many days the reader marked it cooked (computed field, 0097). */
+  cooked_count?: number;
   /** Whether image_url shows the dish: false for a cookbook page or a handwritten card; null, not looked at. */
   cover_shows_dish?: boolean | null;
 }
