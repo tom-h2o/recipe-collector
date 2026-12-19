@@ -18,6 +18,7 @@ vi.mock('./scenes.js', () => ({
 vi.mock('./pictureBatch.js', () => ({ queueStyles: vi.fn(async () => ({ batchName: null, queued: 0 })) }));
 
 import sharp from 'sharp';
+import { writeScene } from './scenes.js';
 import { generateFromParts } from './gemini.js';
 import { createScene, firstScene, paintNow, promptFor, storePicture, type SceneRow } from './painting';
 import { queueStyles } from './pictureBatch.js';
@@ -105,7 +106,7 @@ const drawing = () => Promise.resolve({ modelVersion: 'img-1', candidates: [{ co
 
 const MODEL = 'gemini-nano-banana-3';
 const scene = (fields: Partial<SceneRow> = {}): SceneRow => ({ id: 's1', recipe_id: 'r1', scene: 'A pizza on a windowsill.', direction: 'seen from above', kind: 'scene', ...fields });
-const recipe = (fields: Row = {}): Row => ({ id: 'r1', user_id: 'u1', title: 'Pizza', image_url: null, cover_shows_dish: null, sketch_url: null, dish_look: 'A round pizza with basil.', sketch_ingredients: null, ...fields });
+const recipe = (fields: Row = {}): Row => ({ id: 'r1', user_id: 'u1', title: 'Pizza', image_url: null, cover_shows_dish: null, sketch_url: null, dish_look: 'A round pizza with basil.', sketch_ingredients: null, tags: ['Baking', 'Italian'], ...fields });
 const sceneRow = (fields: Row = {}): Row => ({ id: 's1', recipe_id: 'r1', scene: 'x', direction: null, kind: 'scene', ...fields });
 
 beforeEach(() => {
@@ -283,6 +284,8 @@ describe('firstScene', () => {
     const result = await firstScene(db.supabase, 'r1', { model: MODEL, client });
     expect(result).toMatchObject({ outcome: 'painted' });
     expect(db.tables.recipe_scenes).toEqual([expect.objectContaining({ recipe_id: 'r1', kind: 'scene', created_by: null, title_en: 'On the windowsill' })]);
+    // the kind of dish, for the moments and places it is offered
+    expect(writeScene).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ recipeId: 'r1', tags: ['Baking', 'Italian'] }));
     expect(db.uploads).toEqual([expect.stringMatching(/^sketches\/r1-baroque-[0-9a-f]{8}\.png$/)]);
     expect(db.tables.scene_pictures).toEqual([expect.objectContaining({ style: 'baroque', created_by: null })]);
     expect(db.logs.map((l) => l.endpoint)).toEqual(['sketch']);

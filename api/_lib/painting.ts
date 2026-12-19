@@ -243,7 +243,7 @@ async function discardScene(supabase: SupabaseClient, sceneId: string): Promise<
 export async function createScene(
   supabase: SupabaseClient,
   input: {
-    recipe: { id: string; title: string; dish_look: string; sketch_ingredients?: string[] | null };
+    recipe: { id: string; title: string; dish_look: string; sketch_ingredients?: string[] | null; tags?: string[] | null };
     avoid?: string | null;
     createdBy: string | null;
     style: PictureStyleId;
@@ -264,6 +264,7 @@ export async function createScene(
       title: recipe.title,
       dishLook: recipe.dish_look,
       ingredients: recipe.sketch_ingredients ?? null,
+      tags: recipe.tags ?? null,
       avoid: input.avoid,
       userId: input.userId,
     });
@@ -299,11 +300,11 @@ export async function createScene(
 export type FirstSceneOutcome = 'painted' | 'off' | 'missing' | 'has-scene' | 'no-look' | 'cover-shows-dish' | 'failed';
 
 /** The recipe columns a first scene depends on. */
-const FIRST_SCENE_COLUMNS = 'id, user_id, title, image_url, cover_shows_dish, dish_look, sketch_ingredients';
+const FIRST_SCENE_COLUMNS = 'id, user_id, title, image_url, cover_shows_dish, dish_look, sketch_ingredients, tags';
 
 type RecipeRow = {
   id: string; user_id: string | null; title: string; image_url: string | null; cover_shows_dish: boolean | null;
-  dish_look: string | null; sketch_ingredients?: string[] | null;
+  dish_look: string | null; sketch_ingredients?: string[] | null; tags?: string[] | null;
 };
 
 /** The owner's own style, as picture_view() decides it (the one place that rule lives). */
@@ -373,7 +374,7 @@ export async function firstScene(
     const style = await ownStyleOf(supabase, recipeId, row.user_id);
     // Automatic, not a person's tap: created_by stays null (the owner's default).
     const { picture } = await createScene(supabase, {
-      recipe: { id: recipeId, title: row.title, dish_look: row.dish_look, sketch_ingredients: row.sketch_ingredients },
+      recipe: { id: recipeId, title: row.title, dish_look: row.dish_look, sketch_ingredients: row.sketch_ingredients, tags: row.tags },
       createdBy: null, style, model, userId: null, client: options.client,
     });
     return { outcome: 'painted', url: picture.url, image_url: row.image_url };

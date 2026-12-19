@@ -152,7 +152,7 @@ function call(method: 'GET' | 'POST', query: Record<string, string>, body?: unkn
 
 const recipe = (id: string, fields: Row = {}): Row => ({
   id, user_id: 'owner', title: `Recipe ${id.slice(-1)}`, image_url: null, cover_shows_dish: null,
-  dish_look: 'A golden tart.', sketch_ingredients: null, painting_over_photo: null,
+  dish_look: 'A golden tart.', sketch_ingredients: null, tags: ['Baking'], painting_over_photo: null,
   created_at: `2026-12-0${id.slice(-1)}T10:00:00Z`, ...fields,
 });
 const picture = (sceneId: string, style: string): Row => ({ id: `pic-${sceneId.slice(-1)}-${style}`, scene_id: sceneId, style, variant: null, url: `https://x/${style}.png`, prompt: 'P' });
@@ -288,7 +288,7 @@ describe('POST /api/account?action=sketches', () => {
       expect(sent?.model).toBe('image-model');
     }
     expect(h.writeScene).toHaveBeenCalledTimes(2);
-    expect(h.writeScene).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ recipeId: R1, dishLook: 'A golden tart.', userId: null }));
+    expect(h.writeScene).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ recipeId: R1, dishLook: 'A golden tart.', tags: ['Baking'], userId: null }));
     expect(h.generateContent).not.toHaveBeenCalled();
     expect(h.db.tables.scene_pictures).toHaveLength(7);
     expect(h.allowed).not.toHaveBeenCalled();

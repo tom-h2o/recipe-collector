@@ -89,16 +89,16 @@ const messageOf = (err: unknown) => (err instanceof Error ? err.message : String
 
 type RecipeRow = {
   id: string; title: string; created_at: string; image_url: string | null; cover_shows_dish: boolean | null;
-  dish_look: string | null; sketch_ingredients: string[] | null; painting_over_photo: boolean | null;
+  dish_look: string | null; sketch_ingredients: string[] | null; tags?: string[] | null; painting_over_photo: boolean | null;
 };
 
 /** `painting_over_photo` is computed (0093); with the service key it answers for the owner. */
-const RECIPE_COLUMNS = 'id, title, created_at, image_url, cover_shows_dish, dish_look, sketch_ingredients, painting_over_photo';
+const RECIPE_COLUMNS = 'id, title, created_at, image_url, cover_shows_dish, dish_look, sketch_ingredients, tags, painting_over_photo';
 
 /** The rule pictures_in_use() uses: no cover, or a cover that is not the dish. */
 const noPhotoOfDish = (r: RecipeRow) => !r.image_url?.trim() || r.cover_shows_dish === false;
 
-export interface Candidate { id: string; title: string; dish_look: string; sketch_ingredients: string[] | null }
+export interface Candidate { id: string; title: string; dish_look: string; sketch_ingredients: string[] | null; tags: string[] | null }
 /** A scene of its own lacking styles: `fresh` need a new job, `resend` have a failed job the next batch sends again. */
 export interface MissingScene { scene: SceneRow; title: string; fresh: PictureStyleId[]; resend: PictureStyleId[] }
 
@@ -117,7 +117,7 @@ async function readWork(supabase: SupabaseClient, skip: ReadonlySet<string>): Pr
   const candidates = recipes
     .filter((r) => !withScene.has(r.id) && !skip.has(r.id) && !!r.dish_look?.trim() && (r.painting_over_photo === true || noPhotoOfDish(r)))
     .sort((x, y) => x.created_at.localeCompare(y.created_at) || x.id.localeCompare(y.id))
-    .map((r) => ({ id: r.id, title: r.title, dish_look: r.dish_look!.trim(), sketch_ingredients: r.sketch_ingredients ?? null }));
+    .map((r) => ({ id: r.id, title: r.title, dish_look: r.dish_look!.trim(), sketch_ingredients: r.sketch_ingredients ?? null, tags: r.tags ?? null }));
 
   // Every scene of its own, seen or not: what each style still needs.
   const open = own.filter((s) => !skip.has(s.id));
@@ -219,6 +219,7 @@ async function writeOwnersScene(supabase: SupabaseClient, recipe: Candidate): Pr
     title: recipe.title,
     dishLook: recipe.dish_look,
     ingredients: recipe.sketch_ingredients,
+    tags: recipe.tags,
     userId: null,
   });
   const { data, error } = await supabase.from('recipe_scenes').insert({
