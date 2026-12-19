@@ -76,6 +76,7 @@ const vault: Record<string, string> = {
   'Z → A': 'Z → A',
   'Highest rated': 'Beste Bewertung',
   'Favourites first': 'Favoriten zuerst',
+  'Recently cooked': 'Zuletzt gekocht',
 
   // ── Recipe card ────────────────────────────────────────────────────────────
   'View Recipe': 'Rezept ansehen',

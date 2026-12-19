@@ -18,7 +18,7 @@ function makeBuilder(table: string) {
     calls.push({ table, op, payload: args[0], args });
     return builder;
   };
-  for (const op of ['select', 'eq', 'is', 'in', 'order', 'range', 'textSearch', 'ilike', 'limit', 'not', 'gte']) {
+  for (const op of ['select', 'eq', 'is', 'in', 'order', 'range', 'textSearch', 'ilike', 'limit', 'not', 'gte', 'or', 'contains']) {
     builder[op] = chain(op);
   }
   for (const op of ['insert', 'update', 'delete', 'upsert']) {
@@ -70,6 +70,7 @@ vi.mock('@/lib/api', () => ({ apiFetch: vi.fn().mockResolvedValue({ json: async 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), loading: vi.fn() } }));
 
 import { useRecipeStore } from './recipeStore';
+import { COOKED_NEVER, COOKED_NOT_LATELY } from '@/lib/constants';
 
 const recipe = (over: Partial<Recipe> = {}): Recipe => ({
   id: 'r1', title: 'Pasta', description: '', ingredients: [], instructions: '',
@@ -532,14 +533,15 @@ describe('the viewer\'s painting', () => {
   it('asks for the two computed fields with every list read', async () => {
     queueResult([recipe()]);
     await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
-    expect(selects()[0]).toBe('*, painting, painting_over_photo, cover_photo');
+    expect(selects()[0]).toBe('*, painting, painting_over_photo, cover_photo, last_cooked, cooked_count');
   });
 
   it('asks again without them when the database does not have them yet, and still shows the list', async () => {
     queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
+    queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
     queueResult([recipe({ id: 'r1' })]);
     await useRecipeStore.getState().fetchRecipes('', null, null, [], 'newest', null);
-    expect(selects()).toEqual(['*, painting, painting_over_photo, cover_photo', '*']);
+    expect(selects()).toEqual(['*, painting, painting_over_photo, cover_photo, last_cooked, cooked_count', '*, painting, painting_over_photo, cover_photo', '*']);
     expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1']);
     expect(useRecipeStore.getState().loadError).toBe(false);
   });
@@ -547,9 +549,10 @@ describe('the viewer\'s painting', () => {
   it('does the same when loading the next page', async () => {
     useRecipeStore.setState({ recipes: [recipe({ id: 'r1' })], page: 0 });
     queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
+    queueResult(null, { code: '42703', message: 'column recipes.painting does not exist' });
     queueResult([recipe({ id: 'r2' })]);
     await useRecipeStore.getState().loadMore();
-    expect(selects()).toEqual(['*, painting, painting_over_photo, cover_photo', '*']);
+    expect(selects()).toEqual(['*, painting, painting_over_photo, cover_photo, last_cooked, cooked_count', '*, painting, painting_over_photo, cover_photo', '*']);
     expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1', 'r2']);
   });
 
@@ -679,5 +682,68 @@ describe('the picture search after saving', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(calls.filter((c) => c.table === 'recipe_images')).toEqual([]);
     expect(calls.some((c) => c.table === 'recipes' && c.op === 'update')).toBe(false);
+  });
+});
+
+/**
+ * Cooked history (migration 0097): the list reads the reader's last_cooked and
+ * cooked_count, filters on them in the database and sorts by them.
+ */
+describe('cooked history in the list', () => {
+  const ops = (op: string) => calls.filter((c) => c.table === 'recipes' && c.op === op).map((c) => c.args);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 19, 12, 0));
+  });
+
+  it('names the cooked fields in the list read', async () => {
+    queueResult([]);
+    await useRecipeStore.getState().fetchRecipes('');
+    expect(ops('select')[0][0]).toBe('*, painting, painting_over_photo, cover_photo, last_cooked, cooked_count');
+  });
+
+  it('"Never" asks for recipes with no day', async () => {
+    queueResult([]);
+    await useRecipeStore.getState().fetchRecipes('', [COOKED_NEVER]);
+    expect(ops('is')).toContainEqual(['last_cooked', null]);
+  });
+
+  it('"Not for a while" asks for none, or none in the last 60 days', async () => {
+    queueResult([]);
+    await useRecipeStore.getState().fetchRecipes('', [COOKED_NOT_LATELY, 'Vegetarian']);
+    expect(ops('or')).toEqual([['last_cooked.is.null,last_cooked.lt.2026-10-20']]);
+    expect(ops('contains')).toEqual([['tags', ['Vegetarian']]]);
+  });
+
+  it('sorts by the last day, never cooked last, then newest, on every page', async () => {
+    queueResult([]);
+    await useRecipeStore.getState().fetchRecipes('', [], null, [], 'cooked');
+    const first = ops('order');
+    expect(first).toEqual([
+      ['last_cooked', { ascending: false, nullsFirst: false }],
+      ['created_at', { ascending: false }],
+    ]);
+    calls.length = 0;
+    queueResult([]);
+    await useRecipeStore.getState().loadMore();
+    expect(ops('order')).toEqual(first);
+  });
+
+  it('before the migration, loads the list without the cooked filter and sort', async () => {
+    queueResult(null, { message: 'column recipes.last_cooked does not exist' });
+    queueResult([{ id: 'r1' }]);
+    await useRecipeStore.getState().fetchRecipes('', [COOKED_NEVER], null, [], 'cooked');
+    expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['r1']);
+    const second = calls.slice(calls.findLastIndex((c) => c.op === 'select'));
+    expect(second.find((c) => c.op === 'select')?.args[0]).toBe('*, painting, painting_over_photo, cover_photo');
+    expect(second.some((c) => c.op === 'is' && c.args[0] === 'last_cooked')).toBe(false);
+    expect(second.filter((c) => c.op === 'order').map((c) => c.args[0])).toEqual(['created_at']);
+  });
+
+  it('a realtime row keeps the reader\'s cooked fields', () => {
+    useRecipeStore.setState({ recipes: [recipe({ id: 'r1', last_cooked: '2026-12-01', cooked_count: 3 })] });
+    useRecipeStore.getState().mergeRecipe('r1', { last_cooked: '2026-12-19', cooked_count: 4 });
+    expect(useRecipeStore.getState().recipes[0]).toMatchObject({ last_cooked: '2026-12-19', cooked_count: 4 });
   });
 });
