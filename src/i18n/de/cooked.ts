@@ -13,6 +13,19 @@ const cooked: Record<string, string> = {
   'cooked {n} mo. ago': 'vor {n} Mon. gekocht',
   'cooked 1 yr.+ ago': 'vor über 1 J. gekocht',
   'That did not work. Try again.': 'Das hat nicht geklappt. Versuch es noch einmal.',
+  'Never cooked': 'Noch nie gekocht',
+  '{text}. Show the days cooked': '{text}. Die Tage anzeigen, an denen du es gekocht hast',
+  'Already marked as cooked today.': 'Heute schon als gekocht markiert.',
+  'Marked as cooked today': 'Als heute gekocht markiert',
+  'Mark as cooked today?': 'Als heute gekocht markieren?',
+  'Done?': 'Fertig?',
+  'Cooked': 'Gekocht',
+  'The days you cooked this recipe.': 'Die Tage, an denen du dieses Rezept gekocht hast.',
+  'Not cooked yet.': 'Noch nicht gekocht.',
+  'Days cooked': 'Gekochte Tage',
+  'Remove {date}': '{date} entfernen',
+  'Day cooked': 'Gekocht am',
+  'Add another day': 'Weiteren Tag hinzufügen',
 };
 
 export default cooked;
