@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { TagIcon, tagClass, tagLabel } from '@/lib/tags';
-import { Star, Loader2, Clock, ExternalLink, Share2 } from 'lucide-react';
+import { Star, Loader2, Clock, ExternalLink, Share2, ChefHat } from 'lucide-react';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { dateLocale, tn, useT } from '@/i18n';
 import type { Recipe } from '@/types';
 import { recipePicture } from '../../shared/recipePicture';
 import { YieldIcon } from '@/components/recipe/YieldIcon';
 import { yieldShort } from '@/lib/yieldUnits';
+import { cookedAgoShort } from '@/lib/cookedAgo';
 
 interface Props {
   recipe: Recipe;
@@ -155,7 +156,7 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
 
       {/* Footer — tonal background, no border */}
       <div className="px-4 py-3 bg-sk-surface-low dark:bg-muted rounded-b-xl flex justify-between items-center">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {recipe.servings ? (
             <span className="flex items-center gap-1.5 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
               <YieldIcon unit={recipe.yield_unit} className="w-3.5 h-3.5" /> {yieldShort(recipe.servings, recipe.yield_unit)}
@@ -164,6 +165,12 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
           {totalTime > 0 && (
             <span className="flex items-center gap-1 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
               <Clock className="w-3.5 h-3.5" /> {t('{n}m', { n: totalTime })}
+            </span>
+          )}
+          {/* The reader's own last day cooking it (0097); nothing when never, so the card does not nag. */}
+          {recipe.last_cooked && (
+            <span data-cooked-ago className="flex items-center gap-1 min-w-0 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
+              <ChefHat className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> <span className="truncate">{cookedAgoShort(recipe.last_cooked)}</span>
             </span>
           )}
         </div>

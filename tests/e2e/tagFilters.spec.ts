@@ -50,11 +50,13 @@ test('the Filters sheet shows every tag at once, by group, inside a phone screen
   await page.evaluate(() =>
     Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined));
 
-  for (const group of ['Diet', 'Cuisine', 'Meal', 'Main ingredient', 'More']) {
+  for (const group of ['Diet', 'Cuisine', 'Meal', 'Main ingredient', 'More', 'Cooked']) {
     await expect(sheet.getByRole('group', { name: group })).toBeVisible();
   }
-  // 30 tags: all 31 but Under 30 min, which has its own chip in the row.
-  await expect(sheet.locator('section').getByRole('button')).toHaveCount(30);
+  // 30 tags: all 31 but Under 30 min, which has its own chip in the row;
+  // then the two choices of Cooked (the reader's own history, 0097).
+  await expect(sheet.locator('section').getByRole('button')).toHaveCount(32);
+  await expect(sheet.getByRole('group', { name: 'Cooked' }).getByRole('button')).toHaveText(['Not cooked for a while', 'Never cooked']);
   const box = (await sheet.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);

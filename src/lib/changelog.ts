@@ -32,11 +32,19 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
-    id: '2027-02-01',
-    date: '2026-12-18',
+    id: '2027-02-03',
+    date: '2026-12-19',
     title: msg('A cleaner close button'),
     items: [
       msg('The button that closes a recipe is now a plain round disc, without the uneven edges it had.'),
+    ],
+  },
+  {
+    id: '2027-02-02',
+    date: '2026-12-19',
+    title: msg('Cooked'),
+    items: [
+      msg('Mark the days you cooked a recipe: it shows when you last made it and how often, and the list can show what you have not cooked for a while.'),
     ],
   },
   {

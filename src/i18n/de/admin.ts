@@ -225,6 +225,7 @@ const admin: Record<string, string> = {
   'A cleaner close button': 'Ein ruhigerer Schließen-Knopf',
   'The button that closes a recipe is now a plain round disc, without the uneven edges it had.':
     'Der Knopf, der ein Rezept schließt, ist jetzt eine schlichte runde Scheibe, ohne die unruhigen Ränder von vorher.',
+  'Mark the days you cooked a recipe: it shows when you last made it and how often, and the list can show what you have not cooked for a while.': 'Markiere, an welchen Tagen du ein Rezept gekocht hast: Es zeigt, wann du es zuletzt gemacht hast und wie oft, und die Liste zeigt dir, was du länger nicht gekocht hast.',
   'Paintings load faster': 'Gemälde laden schneller',
   'Paintings are now stored about four times smaller, so recipes with a painting open faster on your phone.':
     'Gemälde werden jetzt etwa viermal kleiner gespeichert, so öffnen sich Rezepte mit Gemälde auf dem Handy schneller.',

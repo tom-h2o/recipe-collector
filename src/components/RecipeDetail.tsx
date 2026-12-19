@@ -40,6 +40,10 @@ import { cn } from '@/lib/utils';
 import { isPhoneWidth, useContentSwipeToClose, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { recipePicture } from '../../shared/recipePicture';
 import { recipeForChat } from '@/lib/recipeForChat';
+import { useCookedHistory } from '@/hooks/useCookedHistory';
+import { UNDO_MS } from '@/hooks/usePendingDelete';
+import { CookedLine, CookedTodayButton } from '@/components/CookedLine';
+import { CookedHistorySheet } from '@/components/CookedHistorySheet';
 
 interface Props {
   recipe: Recipe | null;
@@ -115,6 +119,36 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [aiIngredients, setAiIngredients] = useState<{ amount: string; name: string; details: string }[] | null>(null);
   const [isAiScaling, setIsAiScaling] = useState(false);
   const [isCookMode, setIsCookMode] = useState(false);
+  // Cooked history (migration 0097): the reader's own days, never the owner's.
+  const cooked = useCookedHistory(recipe?.id ?? '', { last: recipe?.last_cooked ?? null, count: recipe?.cooked_count ?? 0 });
+  const [cookedSheetOpen, setCookedSheetOpen] = useState(false);
+  /** "Cooked today", from the line, after the last step or after cook mode. */
+  const markCooked = async () => {
+    if (cooked.cookedToday) {
+      toast.success(t('Already marked as cooked today.'));
+      return;
+    }
+    try {
+      const outcome = await cooked.markToday();
+      if (outcome === 'added') {
+        toast.success(t('Marked as cooked today'), {
+          duration: UNDO_MS,
+          action: { label: t('Undo'), onClick: () => { void cooked.undoMark().catch(() => toast.error(t('That did not work. Try again.'))); } },
+        });
+      } else {
+        toast.success(t('Already marked as cooked today.'));
+      }
+    } catch {
+      toast.error(t('That did not work. Try again.'));
+    }
+  };
+  /** Cook mode closed: after its last step, and with today not marked, offer it once. */
+  const closeCookMode = (reachedEnd: boolean) => {
+    setIsCookMode(false);
+    if (reachedEnd && !cooked.cookedToday) {
+      toast(t('Mark as cooked today?'), { duration: 8000, action: { label: t('Cooked today'), onClick: () => { void markCooked(); } } });
+    }
+  };
   const { images, busy: galleryBusy, fetchImages, addImages, deleteImage } = useRecipeImages(recipe?.id ?? null, userId ?? null);
   const { myRating, otherRatings, busy: ratingBusy, setRating } = useRecipeRatings(recipe?.id ?? null, userId ?? null);
   // Which languages already exist in the cache, so the picker can say which
@@ -718,6 +752,14 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               <DialogTitle className="font-serif text-2xl sm:text-3xl md:text-[2.25rem] font-bold tracking-tight text-sk-on-surface dark:text-foreground leading-tight">
                 {translation ? String(translation.title ?? recipe.title) : recipe.title}
               </DialogTitle>
+              <CookedLine
+                last={cooked.last}
+                count={cooked.count}
+                cookedToday={cooked.cookedToday}
+                busy={cooked.busy}
+                onOpenHistory={() => setCookedSheetOpen(true)}
+                onMark={() => { void markCooked(); }}
+              />
               {/*
                 Ordered by how often each is reached for, not by how many fit.
                 Cooking is why a recipe gets opened, so it is the one labelled
@@ -1099,6 +1141,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
               method={<>
                 <SectionLabel>{t('Instructions')}</SectionLabel>
                 <StepList steps={steps} />
+                {steps.length > 0 && (
+                  <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-sans text-sk-on-surface-variant dark:text-muted-foreground print:hidden" data-cooked-after-steps>
+                    <span>{t('Done?')}</span>
+                    {/* Same button, same state as under the title: done once today is marked. */}
+                    <CookedTodayButton cookedToday={cooked.cookedToday} busy={cooked.busy} onMark={() => { void markCooked(); }} />
+                  </p>
+                )}
               </>}
               /* Per serving, so deliberately not multiplied by `scale`. */
               nutrition={recipe.nutrition && <NutritionTiles nutrition={recipe.nutrition} yieldUnit={recipe.yield_unit} />}
@@ -1315,6 +1364,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           viewerId={userId ?? null}
           names={names}
         />
+        <CookedHistorySheet open={cookedSheetOpen} onClose={() => setCookedSheetOpen(false)} history={cooked} />
         {nestedDialogs}
       </DialogContent>
 
@@ -1323,7 +1373,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
     <CookMode
       recipe={recipe}
       isOpen={isCookMode}
-      onClose={() => setIsCookMode(false)}
+      onClose={closeCookMode}
       shown={{
         title: (typeof translation?.title === 'string' ? translation.title : null) || recipe.title,
         ingredients: displayIngredients,

@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { QUICK_TAG, TAG_GROUPS, groupOfTag, type TagGroupId } from '../../shared/tags';
+import { COOKED_NEVER, COOKED_NOT_LATELY } from './constants';
 import { msg, t } from '../i18n';
 
 /**
@@ -25,6 +26,9 @@ const LABELS: Record<string, string> = {
   '🆕 New from iPhone': msg('New from iPhone'),
   '🎨 Other style': msg('Other style'),
   'Quick (<30min)': msg('Under 30 min'),
+  // Cooked history (0097): shown alone in the row, so each says what it is.
+  [COOKED_NOT_LATELY]: msg('Not cooked for a while'),
+  [COOKED_NEVER]: msg('Never cooked'),
 };
 
 /*
@@ -104,10 +108,20 @@ export function TagIcon({ tag, className }: { tag: string; className?: string })
  * own, so any of them goes with anything else.
  */
 
-/** Which slot a filter takes: its tag group, or itself for a direct chip. */
+/** A group of the Filters sheet: a tag group, or Cooked (0097), whose keys are not tags. */
+export type FilterGroupId = TagGroupId | 'cooked';
+
+const COOKED_KEYS: readonly string[] = [COOKED_NOT_LATELY, COOKED_NEVER];
+
+/** The Filters sheet's group a key belongs to, if any. */
+function groupOfFilter(key: string): FilterGroupId | undefined {
+  return COOKED_KEYS.includes(key) ? 'cooked' : groupOfTag(key);
+}
+
+/** Which slot a filter takes: its group, or itself for a direct chip. */
 export function filterSlot(key: string): string {
   if (key === QUICK_TAG) return key;
-  return groupOfTag(key) ?? key;
+  return groupOfFilter(key) ?? key;
 }
 
 /** Turns a filter on, replacing whatever held its slot, or off if it was on. */
@@ -117,23 +131,29 @@ export function toggleFilter(active: readonly string[], key: string): string[] {
   return [...active.filter((k) => filterSlot(k) !== slot), key];
 }
 
-/** The tag chosen in a group's menu, if any. */
-export function chosenInGroup(active: readonly string[], group: TagGroupId): string | null {
-  return active.find((k) => k !== QUICK_TAG && groupOfTag(k) === group) ?? null;
+/** The choice made in a group, if any. */
+export function chosenInGroup(active: readonly string[], group: FilterGroupId): string | null {
+  return active.find((k) => k !== QUICK_TAG && groupOfFilter(k) === group) ?? null;
 }
 
 /** Sets (or, with null, clears) a group's choice, leaving every other filter as it was. */
-export function setGroupFilter(active: readonly string[], group: TagGroupId, tag: string | null): string[] {
-  const rest = active.filter((k) => k === QUICK_TAG || groupOfTag(k) !== group);
+export function setGroupFilter(active: readonly string[], group: FilterGroupId, tag: string | null): string[] {
+  const rest = active.filter((k) => k === QUICK_TAG || groupOfFilter(k) !== group);
   return tag ? [...rest, tag] : rest;
 }
 
-/** The groups offered as menus in the vault: every tag but the direct chip. */
-export const MENU_GROUPS = TAG_GROUPS.map((g) => ({
-  id: g.id as TagGroupId,
-  label: g.label,
-  tags: (g.tags as readonly string[]).filter((tag) => tag !== QUICK_TAG),
-}));
+/**
+ * The groups of the Filters sheet: every tag but the direct chip, by group,
+ * then Cooked, the reader's own history (migration 0097).
+ */
+export const MENU_GROUPS: readonly { id: FilterGroupId; label: string; tags: readonly string[] }[] = [
+  ...TAG_GROUPS.map((g) => ({
+    id: g.id as FilterGroupId,
+    label: g.label,
+    tags: (g.tags as readonly string[]).filter((tag) => tag !== QUICK_TAG),
+  })),
+  { id: 'cooked', label: msg('Cooked'), tags: COOKED_KEYS },
+];
 
 /**
  * The one chip used for every choice in the vault (filters, people,

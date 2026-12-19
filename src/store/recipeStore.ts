@@ -4,8 +4,9 @@ import { create } from 'zustand';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
-import { PAGE_SIZE } from '@/lib/constants';
-import { RECIPE_SELECT, MEAL_PLAN_SELECT, MEAL_PLAN_SELECT_PLAIN, readWithPainting } from '../../shared/paintingFields';
+import { COOKED_LATELY_DAYS, COOKED_NEVER, COOKED_NOT_LATELY, PAGE_SIZE } from '@/lib/constants';
+import { localDay } from '@/lib/cookedAgo';
+import { VAULT_SELECT, MEAL_PLAN_SELECT, MEAL_PLAN_SELECT_PLAIN, readWithPainting } from '../../shared/paintingFields';
 import { getLanguage, t, tn, translateMessage } from '@/i18n';
 import { basketIngredients, upcomingMeals } from '@/lib/shoppingMeals';
 import { addCoverToGallery } from '@/hooks/useRecipeImages';
@@ -170,10 +171,17 @@ function otherStyleIdsOf(rows: { recipe_id: string; style: string }[], own: stri
 /** Matches no row: `in` with an empty list is not valid PostgREST. */
 const NO_RECIPE = '00000000-0000-0000-0000-000000000000';
 
-function applyTagFilter<T extends RecipeQuery>(query: T, filters: string | readonly string[], newImportIds: string[] = [], otherStyleIds: string[] = []): T {
+function applyTagFilter<T extends RecipeQuery>(query: T, filters: string | readonly string[], newImportIds: string[] = [], otherStyleIds: string[] = [], withCooked = true): T {
   let q = query;
   const tags: string[] = [];
   for (const filter of typeof filters === 'string' ? [filters] : filters) {
+    // The cooked keys read the reader's last_cooked (0097); before the
+    // migration job they are left out rather than failing the list.
+    if (filter === COOKED_NEVER) { if (withCooked) q = q.is('last_cooked', null) as T; continue; }
+    if (filter === COOKED_NOT_LATELY) {
+      if (withCooked) q = q.or(`last_cooked.is.null,last_cooked.lt.${localDay(-COOKED_LATELY_DAYS)}`) as T;
+      continue;
+    }
     if (filter === NEW_FROM_IPHONE) q = q.in('id', newImportIds.length ? newImportIds : [NO_RECIPE]) as T;
     else if (filter === OTHER_STYLE) q = q.in('id', otherStyleIds.length ? otherStyleIds : [NO_RECIPE]) as T;
     else if (filter === '\u2b50 Favourites') q = q.eq('is_favourite', true) as T;
@@ -192,6 +200,21 @@ function applySearch<T extends RecipeQuery>(query: T, input: string): T {
   let q = query;
   for (const word of searchWords(input)) q = q.ilike('search_text', `%${word}%`) as T;
   return q;
+}
+
+/** The chosen order, for the first page and the next alike. */
+function applySort<T extends RecipeQuery>(query: T, sortBy: string, withCooked = true): T {
+  switch (sortBy) {
+    case 'oldest': return query.order('created_at', { ascending: true }) as T;
+    case 'a-z': return query.order('title', { ascending: true }) as T;
+    case 'z-a': return query.order('title', { ascending: false }) as T;
+    case 'rating': return query.order('rating', { ascending: false, nullsFirst: false }) as T;
+    case 'favourites': return query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }) as T;
+    case 'cooked':
+      if (withCooked) return query.order('last_cooked', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }) as T;
+      return query.order('created_at', { ascending: false }) as T;
+    default: return query.order('created_at', { ascending: false }) as T;
+  }
 }
 
 /** Whether any filter chip is in use. */
@@ -237,6 +260,8 @@ function withoutViewerFields(row: Partial<Recipe>): Partial<Recipe> {
   delete rest.painting;
   delete rest.painting_over_photo;
   delete rest.cover_photo;
+  delete rest.last_cooked;
+  delete rest.cooked_count;
   return rest;
 }
 
@@ -340,8 +365,8 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     });
 
     const adoptedIds = await getAdoptedOriginalIds();
-    const build = (columns: string) => {
-      // `columns` is only ever RECIPE_SELECT or '*'; typed as '*' so rows stay loosely typed.
+    const build = (columns: string, withCooked: boolean) => {
+      // `columns` is VAULT_SELECT or a part of it; typed as '*' so rows stay loosely typed.
       let query = supabase.from('recipes').select(columns as '*');
       // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
       if (ownerFilter) query = query.eq('user_id', ownerFilter);
@@ -351,7 +376,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       query = applySearch(query, searchQuery);
 
       if (hasFilters(tagFilter)) {
-        query = applyTagFilter(query, tagFilter, get().newImportIds, get().otherStyleIds);
+        query = applyTagFilter(query, tagFilter, get().newImportIds, get().otherStyleIds, withCooked);
       }
 
       if (collectionId) {
@@ -359,19 +384,11 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
         query = query.in('id', ids);
       }
 
-      // Apply sorting
-      switch (sortBy) {
-        case 'oldest': query = query.order('created_at', { ascending: true }); break;
-        case 'a-z': query = query.order('title', { ascending: true }); break;
-        case 'z-a': query = query.order('title', { ascending: false }); break;
-        case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
-        case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
-        default: query = query.order('created_at', { ascending: false }); break;
-      }
+      query = applySort(query, sortBy, withCooked);
       return query.range(0, PAGE_SIZE - 1);
     };
 
-    const { data, error } = await readWithPainting(build, RECIPE_SELECT);
+    const { data, error } = await readWithPainting(build, VAULT_SELECT);
     // A newer search or filter was started while this one was on its way: its
     // answer is the one to show, whichever arrives last.
     if (get().fetchSeq !== seq) return true;
@@ -401,8 +418,8 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     const { page, recipes, currentSearchQuery, currentTagFilter, currentCollectionId, currentMemberships, currentSortBy, currentOwnerFilter } = get();
     const nextPage = page + 1;
     const adoptedIds = await getAdoptedOriginalIds();
-    const build = (columns: string) => {
-      // `columns` is only ever RECIPE_SELECT or '*'; typed as '*' so rows stay loosely typed.
+    const build = (columns: string, withCooked: boolean) => {
+      // `columns` is VAULT_SELECT or a part of it; typed as '*' so rows stay loosely typed.
       let query = supabase.from('recipes').select(columns as '*');
       // Linked accounts' recipes arrive via RLS; the chip narrows to one owner.
       if (currentOwnerFilter) query = query.eq("user_id", currentOwnerFilter);
@@ -411,26 +428,18 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
 
       query = applySearch(query, currentSearchQuery);
       if (hasFilters(currentTagFilter)) {
-        query = applyTagFilter(query, currentTagFilter, get().newImportIds, get().otherStyleIds);
+        query = applyTagFilter(query, currentTagFilter, get().newImportIds, get().otherStyleIds, withCooked);
       }
       if (currentCollectionId) {
         const ids = currentMemberships.filter((m) => m.collection_id === currentCollectionId).map((m) => m.recipe_id);
         query = query.in('id', ids);
       }
 
-      // Apply sorting
-      switch (currentSortBy) {
-        case 'oldest': query = query.order('created_at', { ascending: true }); break;
-        case 'a-z': query = query.order('title', { ascending: true }); break;
-        case 'z-a': query = query.order('title', { ascending: false }); break;
-        case 'rating': query = query.order('rating', { ascending: false, nullsFirst: false }); break;
-        case 'favourites': query = query.order('is_favourite', { ascending: false }).order('created_at', { ascending: false }); break;
-        default: query = query.order('created_at', { ascending: false }); break;
-      }
+      query = applySort(query, currentSortBy, withCooked);
       return query.range(nextPage * PAGE_SIZE, (nextPage + 1) * PAGE_SIZE - 1);
     };
 
-    const { data } = await readWithPainting(build, RECIPE_SELECT);
+    const { data } = await readWithPainting(build, VAULT_SELECT);
     if (data) {
       set({
         recipes: [...recipes, ...(data as Recipe[])],

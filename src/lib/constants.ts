@@ -198,6 +198,15 @@ export const FAVOURITES_FILTER = '⭐ Favourites';
 export const SHARED_FILTER = '🔗 Shared';
 export { QUICK_TAG };
 /** The chips with a place of their own in the vault's filter row, in its order: Shared comes last. */
+/**
+ * The Cooked group of the Filters sheet (migration 0097): one at a time. Not
+ * tags: filter keys on the reader's last_cooked, applied in the store.
+ */
+export const COOKED_NOT_LATELY = 'Cooked: not for a while';
+export const COOKED_NEVER = 'Cooked: never';
+/** "Not for a while": no day in the last this many days. */
+export const COOKED_LATELY_DAYS = 60;
+
 export const DIRECT_FILTERS = [FAVOURITES_FILTER, QUICK_TAG, SHARED_FILTER] as const;
 
 /** The one tag list, shared with the server's tagging prompt: shared/tags.ts. */
@@ -230,6 +239,7 @@ export const SORT_OPTIONS = [
   { value: 'z-a', label: msg('Z → A') },
   { value: 'rating', label: msg('Highest rated') },
   { value: 'favourites', label: msg('Favourites first') },
+  { value: 'cooked', label: msg('Recently cooked') },
 ] as const;
 
 export type SortOption = typeof SORT_OPTIONS[number]['value'];

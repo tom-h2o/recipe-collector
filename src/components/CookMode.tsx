@@ -1,7 +1,7 @@
 import { Flame, X, CheckSquare, Square, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CookTimer } from '@/components/CookTimer';
 import { useCookTimer } from '@/hooks/useCookTimer';
 import { useWakeLock } from '@/hooks/useWakeLock';
@@ -17,7 +17,8 @@ import { useT } from '@/i18n';
 interface Props {
   recipe: Recipe | null;
   isOpen: boolean;
-  onClose: () => void;
+  /** `reachedEnd`: the last step was shown at some point while it was open. */
+  onClose: (reachedEnd: boolean) => void;
   /**
    * What the screen that opened cook mode shows (scaled, translated,
    * temperatures converted). Without it the recipe is cooked as stored.
@@ -33,6 +34,8 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
   // Deliberately not reset when the step changes: a timer set for one step
   // usually needs to keep running while the cook reads ahead.
   const timer = useCookTimer();
+  // Whether the last step was shown: closing then offers "Cooked today".
+  const reachedEnd = useRef(false);
   // The screen stays on for as long as cook mode is open.
   useWakeLock(isOpen && !!recipe);
   // On a phone the ingredient list is a sheet, and pulling it down closes it.
@@ -67,8 +70,15 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
   const isFirst = cookStep === 0;
   const isLast = cookStep === steps.length - 1;
 
+  /** Moves to a step; remembers when the last one was shown. */
+  function goTo(step: number) {
+    if (step >= steps.length - 1) reachedEnd.current = true;
+    setCookStep(step);
+  }
+
   function handleClose() {
-    onClose();
+    onClose(reachedEnd.current || isLast);
+    reachedEnd.current = false;
     setCookStep(0);
     setCheckedIngredients(new Set());
     setShowIngredients(false);
@@ -232,7 +242,7 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
               {steps.map((_, i) => (
                 <button
                   key={i}
-                  onClick={() => setCookStep(i)}
+                  onClick={() => goTo(i)}
                   aria-label={t('Go to step {n} of {total}', { n: i + 1, total: steps.length })}
                   aria-current={i === cookStep ? 'step' : undefined}
                   className="p-2 flex items-center justify-center"
@@ -245,7 +255,7 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
             {/* Nav buttons — never scrolls */}
             <div className="shrink-0 flex gap-3 sm:gap-4 px-4 sm:px-6 pb-6 sm:pb-8 pt-2">
               <Button
-                onClick={() => setCookStep((s) => Math.max(0, s - 1))}
+                onClick={() => goTo(Math.max(0, cookStep - 1))}
                 disabled={isFirst}
                 variant="outline"
                 className="flex-1 h-12 sm:h-14 text-base sm:text-lg font-bold rounded-2xl border-white/20 text-white hover:bg-white/10 bg-transparent"
@@ -257,7 +267,7 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
                   {t('✓ Done!')}
                 </Button>
               ) : (
-                <Button onClick={() => setCookStep((s) => Math.min(steps.length - 1, s + 1))} className="flex-1 h-12 sm:h-14 text-base sm:text-lg font-bold rounded-2xl bg-sk-primary hover:bg-sk-primary-container">
+                <Button onClick={() => goTo(Math.min(steps.length - 1, cookStep + 1))} className="flex-1 h-12 sm:h-14 text-base sm:text-lg font-bold rounded-2xl bg-sk-primary hover:bg-sk-primary-container">
                   {t('Next →')}
                 </Button>
               )}
