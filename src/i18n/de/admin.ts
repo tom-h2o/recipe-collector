@@ -222,6 +222,7 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Mark the days you cooked a recipe: it shows when you last made it and how often, and the list can show what you have not cooked for a while.': 'Markiere, an welchen Tagen du ein Rezept gekocht hast: Es zeigt, wann du es zuletzt gemacht hast und wie oft, und die Liste zeigt dir, was du länger nicht gekocht hast.',
   'Paintings load faster': 'Gemälde laden schneller',
   'Paintings are now stored about four times smaller, so recipes with a painting open faster on your phone.':
     'Gemälde werden jetzt etwa viermal kleiner gespeichert, so öffnen sich Rezepte mit Gemälde auf dem Handy schneller.',
