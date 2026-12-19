@@ -254,11 +254,12 @@ async function readTags(
   const instructionPreview = (recipe.instructions || '').substring(0, 1000);
   const prompt = buildTagPrompt(TAG_TEMPLATE, recipe.title, recipe.description ?? '', ingredientText, instructionPreview);
 
-  // 'tag-v4': answers cached before the ingredients to draw beside the dish
-  // (0091) existed have none, and serving one would store "none fits" for
-  // every recipe. ('tag-v3' was the same for the questions and the dish's
-  // look, 'tag-v2' for search words.)
-  const cacheKey = makeCacheKey('tag-v4', { title: recipe.title, description: recipe.description ?? '', ingredientText, instructions: instructionPreview });
+  // 'tag-v5': a look cached before the rule on the dish's nearest familiar
+  // relative would be stored again by Regenerate tags, which is how a wrong
+  // look is put right. ('tag-v4' was the same for the ingredients drawn beside
+  // the dish (0091), 'tag-v3' for the questions and the dish's look, 'tag-v2'
+  // for search words.)
+  const cacheKey = makeCacheKey('tag-v5', { title: recipe.title, description: recipe.description ?? '', ingredientText, instructions: instructionPreview });
   const cached = await getCached<unknown>(supabase, cacheKey);
   if (cached) {
     const answer = parseTagResult(cached);
