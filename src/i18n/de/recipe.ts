@@ -19,6 +19,14 @@ const recipe: Record<string, string> = {
   'The picture for “{title}” is ready.': 'Das Bild für „{title}“ ist fertig.',
   'Regenerate nutrition': 'Nährwerte neu berechnen',
   'Delete {language} translation': 'Übersetzung auf {language} löschen',
+  'Edit translation': 'Übersetzung bearbeiten',
+  'You are editing the {language} translation.': 'Du bearbeitest die Übersetzung auf {language}.',
+  'Photos, tags, servings and times belong to the recipe itself.': 'Fotos, Tags, Portionen und Zeiten gehören zum Rezept selbst.',
+  'Edit the original': 'Original bearbeiten',
+  'One step per line.': 'Ein Schritt pro Zeile.',
+  'Save translation': 'Übersetzung speichern',
+  'Translation saved.': 'Übersetzung gespeichert.',
+  'The translation could not be saved.': 'Die Übersetzung konnte nicht gespeichert werden.',
   'Delete recipe': 'Rezept löschen',
 
   // Public link

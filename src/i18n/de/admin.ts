@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Translations you can correct': 'Übersetzungen, die du korrigieren kannst',
+  'While a recipe is shown in a translation, Edit translation in the ⋯ menu changes its title, description, ingredients and steps in that language. The original stays as it is.':
+    'Wird ein Rezept in einer Übersetzung angezeigt, änderst du über „Übersetzung bearbeiten“ im ⋯-Menü Titel, Beschreibung, Zutaten und Schritte in dieser Sprache. Das Original bleibt, wie es ist.',
   'Dishes keep their shape': 'Gerichte behalten ihre Form',
   'A dish with a shape of its own, like Franzbrötchen, is now described so that new paintings keep it instead of turning it into something more familiar.':
     'Ein Gericht mit eigener Form, etwa Franzbrötchen, wird jetzt so beschrieben, dass neue Gemälde diese Form behalten, statt etwas Bekannteres daraus zu machen.',
