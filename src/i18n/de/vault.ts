@@ -190,19 +190,19 @@ const vault: Record<string, string> = {
 
   // ── AI tasks (AI_TASKS) ────────────────────────────────────────────────────
   'Recipe extraction': 'Rezept einlesen',
-  'Reading a recipe off a web page, a PDF, a screenshot or pasted text. The text is already digital and clean, so Sonnet reads it reliably and quickly.':
-    'Ein Rezept von einer Webseite, aus einem PDF, einem Screenshot oder eingefügtem Text lesen. Der Text ist schon digital und sauber, deshalb liest Sonnet ihn zuverlässig und schnell.',
+  'Reading a recipe off a web page, a PDF, a screenshot or pasted text. A mistake shows up in the recipe at once, and it happens rarely, so it runs on Opus.':
+    'Ein Rezept von einer Webseite, aus einem PDF, einem Screenshot oder eingefügtem Text lesen. Ein Fehler steht sofort im Rezept, und es kommt selten vor, deshalb läuft es auf Opus.',
   'Photographed pages': 'Fotografierte Seiten',
   'Reading photos taken with a camera: cookbook pages, handwritten cards, a recipe on the fridge. The hardest reading job here (curved pages, bad light, handwriting), so it runs on Opus. A screenshot is not a photo and counts as recipe extraction.':
     'Mit der Kamera aufgenommene Fotos lesen: Kochbuchseiten, handgeschriebene Karten, ein Rezept am Kühlschrank. Die schwierigste Leseaufgabe hier (gewölbte Seiten, schlechtes Licht, Handschrift), deshalb läuft sie auf Opus. Ein Screenshot ist kein Foto und zählt zu „Rezept einlesen“.',
-  'Rewriting a recipe in another language. Wrong quantities or mistranslated techniques are hard to notice, so this is worth a stronger model.':
-    'Ein Rezept in eine andere Sprache übertragen. Falsche Mengen oder falsch übersetzte Techniken fallen kaum auf, deshalb lohnt sich hier ein stärkeres Modell.',
+  'Rewriting a recipe in another language. Wrong quantities or mistranslated techniques are hard to notice, so it runs on Opus.':
+    'Ein Rezept in eine andere Sprache übertragen. Falsche Mengen oder falsch übersetzte Techniken fallen kaum auf, deshalb läuft es auf Opus.',
   'Recipe suggestions': 'Rezeptvorschläge',
-  'Picking recipes that match the ingredients you have. Most of the work is done by the embedding search; the model only ranks the shortlist.':
-    'Rezepte auswählen, die zu deinen vorhandenen Zutaten passen. Die meiste Arbeit erledigt die Embedding-Suche; das Modell sortiert nur die engere Auswahl.',
+  'Picking recipes that match the ingredients you have. The embedding search finds a shortlist; judging what fits needs some sense of cooking, so it runs on Sonnet.':
+    'Rezepte auswählen, die zu deinen vorhandenen Zutaten passen. Die Embedding-Suche findet eine engere Auswahl; was wirklich passt, braucht etwas Küchenverstand, deshalb läuft es auf Sonnet.',
   'Tagging': 'Tags vergeben',
-  'Assigning tags to a recipe whose text is already available. Short, structured, and forgiving of a cheaper model.':
-    'Tags für ein Rezept vergeben, dessen Text schon vorliegt. Kurz, strukturiert und auch mit einem günstigeren Modell gut machbar.',
+  'Assigning tags to a recipe, and writing how the dish looks, what lies beside it in a picture, search words and questions. The pictures are painted from that description, so it runs on Sonnet.':
+    'Tags für ein Rezept vergeben und beschreiben, wie das Gericht aussieht, was im Bild daneben liegt, dazu Suchwörter und Fragen. Aus dieser Beschreibung werden die Bilder gemalt, deshalb läuft es auf Sonnet.',
   'Nutrition estimates': 'Nährwerte schätzen',
   'Estimating calories and macros from the ingredient list. An approximation either way, but quantities and portion sizes need some judgement, so it runs on Sonnet.':
     'Kalorien und Makronährstoffe aus der Zutatenliste schätzen. So oder so eine Näherung, aber Mengen und Portionsgrößen brauchen etwas Urteilsvermögen, deshalb läuft es auf Sonnet.',
@@ -219,8 +219,8 @@ const vault: Record<string, string> = {
     'Ein freies, fantasievolles Bild eines Gerichts für den Stil „Kreativ“ erfinden. Die einzige Aufgabe, die Fantasie braucht, deshalb läuft sie auf Opus.',
   'Answering a question about the open recipe: a substitute, frozen instead of fresh, a step that went wrong. A judgement about food, sometimes about food safety, so it runs on Sonnet.':
     'Eine Frage zum geöffneten Rezept beantworten: ein Ersatz, gefroren statt frisch, ein Schritt, der schiefging. Ein Urteil übers Essen, manchmal über Lebensmittelsicherheit, deshalb läuft es auf Sonnet.',
-  'Merging the meal plan into one list and grouping it by aisle. Repetitive and well within a cheap model.':
-    'Den Plan zu einer Liste zusammenführen und nach Abteilungen ordnen. Routinearbeit, die ein günstiges Modell gut schafft.',
+  'Merging the meal plan into one list, grouping it by aisle and leaving out what the pantry covers. Merging the same food written differently needs some judgement, so it runs on Sonnet.':
+    'Den Plan zu einer Liste zusammenführen, nach Abteilungen ordnen und weglassen, was der Vorrat abdeckt. Dasselbe Lebensmittel in anderer Schreibweise zu erkennen braucht Urteilsvermögen, deshalb läuft es auf Sonnet.',
 
   // ── Toasts and errors from the store (recipeStore.ts) ──────────────────────
   'Auto-tagging took too long — you can edit tags manually.': 'Das automatische Taggen hat zu lange gedauert – du kannst die Tags von Hand bearbeiten.',
