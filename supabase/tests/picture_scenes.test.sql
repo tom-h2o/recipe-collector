@@ -706,9 +706,10 @@ select ok(
   'only the service role may run it');
 
 -- ── Row 1 ───────────────────────────────────────────────────────────────────
+-- 0093 gave them Sonnet 5.5 and Opus 5.5; 0098 moved both to 5.6.
 select is(
   (select (task_models ->> 'scene') || ' ' || (task_models ->> 'surprise') from public.settings where id = 1),
-  'claude-sonnet-5-5 claude-opus-5-5',
+  'claude-sonnet-5-6 claude-opus-5-6',
   'the two new tasks have their models on the global row'
 );
 
