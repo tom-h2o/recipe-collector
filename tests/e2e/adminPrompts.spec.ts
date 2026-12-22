@@ -13,7 +13,7 @@ const PROMPTS = [
   {
     id: 'page',
     endpoints: ['extract', 'extract-page', 'extract-link'],
-    runs: [{ task: 'extract', model: 'claude-sonnet-5-5', reasoning: 'on' }],
+    runs: [{ task: 'extract', model: 'claude-sonnet-5-6', reasoning: 'on' }],
     text: 'You are a culinary assistant that extracts recipes from raw extracted webpage text.\n\nBody Text:\n«the page\'s visible text, up to 20,000 characters»',
   },
   {
@@ -26,7 +26,7 @@ const PROMPTS = [
   {
     id: 'scene',
     endpoints: ['scene'],
-    runs: [{ task: 'scene', model: 'claude-sonnet-5-5', reasoning: 'on' }],
+    runs: [{ task: 'scene', model: 'claude-sonnet-5-6', reasoning: 'on' }],
     text: 'Write the scene of a picture of a dish.\n\nDish: «title»\nDirection: «a viewpoint; a moment; a place, picked by the recipe\'s id»',
   },
   {

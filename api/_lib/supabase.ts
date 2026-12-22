@@ -54,13 +54,13 @@ export function thinkingFor(task: AiTask): boolean {
  * System tab probes every one of these, whether or not anyone has chosen it.
  */
 export const OFFERED_MODELS: readonly string[] = [
-  'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5',
+  'claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6',
   'gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-4-carbon',
 ];
 
 // The main model since migration 0069 (Claude; Gemini is the backup). Kept
 // equal to DEFAULT_MODEL in src/lib/constants.ts by modelDefaults.test.ts.
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 /**
  * The server's client, with the service key. There is deliberately no fallback

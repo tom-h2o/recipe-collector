@@ -46,7 +46,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.ADMIN_USER_ID;
   h.userId.mockResolvedValue(ADMIN);
-  h.getSettings.mockResolvedValue({ gemini_model: 'claude-sonnet-5-5', task_models: { photo: 'claude-opus-5-5', tag: 'claude-haiku-5-5' }, temperature_unit: 'C' });
+  h.getSettings.mockResolvedValue({ gemini_model: 'claude-sonnet-5-6', task_models: { photo: 'claude-opus-5-6', tag: 'claude-haiku-5-5' }, temperature_unit: 'C' });
 });
 
 describe('GET /api/account?tab=prompts', () => {
@@ -56,8 +56,8 @@ describe('GET /api/account?tab=prompts', () => {
     const { prompts } = res.body as Body;
     const byId = Object.fromEntries(prompts.map((p) => [p.id, p]));
     expect(byId.photo.runs).toEqual([
-      { task: 'photo', model: 'claude-opus-5-5', reasoning: 'on' },
-      { task: 'extract', model: 'claude-sonnet-5-5', reasoning: 'on' },
+      { task: 'photo', model: 'claude-opus-5-6', reasoning: 'on' },
+      { task: 'extract', model: 'claude-sonnet-5-6', reasoning: 'on' },
     ]);
     expect(byId.tag.runs).toEqual([{ task: 'tag', model: 'claude-haiku-5-5', reasoning: 'lowered' }]);
     expect(byId.page.text).toMatch(/^You are a culinary assistant that extracts recipes/);

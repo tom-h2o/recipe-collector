@@ -143,7 +143,7 @@ async function serveSettingsRow(page: Page, shortcutUrl: string | null, safariUr
   await page.route('**/rest/v1/settings*', (route) => {
     const url = route.request().url();
     const body = url.includes('id=eq.1')
-      ? { gemini_model: 'claude-sonnet-5-5', task_models: {}, shortcut_url: shortcutUrl, safari_shortcut_url: safariUrl }
+      ? { gemini_model: 'claude-sonnet-5-6', task_models: {}, shortcut_url: shortcutUrl, safari_shortcut_url: safariUrl }
       : { temperature_unit: 'C' };
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });

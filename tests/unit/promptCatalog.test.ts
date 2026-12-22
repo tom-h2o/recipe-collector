@@ -11,7 +11,7 @@ import { PROMPT_LABELS } from '../../src/lib/promptLabels';
  * prompt in it, every prompt has a label, and no endpoint writes a prompt of
  * its own inline, where the list would not see it.
  */
-const SETTINGS = { gemini_model: 'claude-sonnet-5-5', task_models: {}, temperature_unit: 'C' } as unknown as Settings;
+const SETTINGS = { gemini_model: 'claude-sonnet-5-6', task_models: {}, temperature_unit: 'C' } as unknown as Settings;
 const catalog = promptCatalog(SETTINGS);
 
 describe('the prompt list', () => {

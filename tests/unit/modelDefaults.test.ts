@@ -21,7 +21,7 @@ describe('default AI model', () => {
     // Gemini stays as the automatic backup (fallbackModelFor). The id is exact,
     // from Anthropic's model list: a guessed one would fail every call and fall
     // back to Gemini, which hides the mistake instead of surfacing it.
-    expect(CLIENT_DEFAULT).toBe('claude-sonnet-5-5');
+    expect(CLIENT_DEFAULT).toBe('claude-sonnet-5-6');
   });
 });
 

@@ -23,7 +23,7 @@ describe('AI model list', () => {
   it('uses plausible model IDs', () => {
     // Exact Claude ids only: a guessed one fails every call (and then falls
     // back to Gemini, which would hide the mistake).
-    const claude = new Set(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+    const claude = new Set(['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6']);
     for (const model of MODELS) {
       expect(claude.has(model) || /^gemini-/.test(model), `"${model}" is neither a known Claude id nor a gemini-* id`).toBe(true);
     }
