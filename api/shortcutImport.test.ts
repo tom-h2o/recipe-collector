@@ -111,7 +111,7 @@ vi.mock('./_lib/supabase.js', () => ({
   getServerSupabase: () => h.supabase,
   modelFor: (s: { task_models?: Record<string, string>; gemini_model: string }, task: string) => s.task_models?.[task] || s.gemini_model,
   thinkingFor: () => true,
-  getSettings: vi.fn().mockResolvedValue({ gemini_model: 'claude-sonnet-5-5', task_models: {}, temperature_unit: 'C' }),
+  getSettings: vi.fn().mockResolvedValue({ gemini_model: 'claude-sonnet-5-6', task_models: {}, temperature_unit: 'C' }),
   resolveApiKey: () => 'key',
 }));
 vi.mock('./_lib/gemini.js', () => ({
@@ -352,7 +352,7 @@ describe('a web page from the Safari Shortcut', () => {
     // Read like a pasted link, with the page's structured data, logged as a page.
     expect(h.generateJson).toHaveBeenCalledTimes(1);
     const [, model, prompt, log] = h.generateJson.mock.calls[0] as [unknown, string, string, { endpoint: string; userId: string }];
-    expect(model).toBe('claude-sonnet-5-5');
+    expect(model).toBe('claude-sonnet-5-6');
     expect(prompt).toContain('Structured Recipe JSON');
     expect(prompt).toContain('1 Hokkaido');
     expect(log).toMatchObject({ endpoint: 'extract-page', userId: 'user-1' });

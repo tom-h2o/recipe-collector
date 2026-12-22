@@ -13,10 +13,11 @@ import { Type, type Part, type Schema } from '@google/genai';
  *
  * Three rules from the API reference shape every request:
  *  - No temperature. Claude Haiku 5.5 rejects any sampling parameter.
- *  - "Reasoning off" is `effort: 'low'`. Each model switches thinking off its
- *    own way (Sonnet 5.5 rejects `disabled`, Opus 5.5 cannot switch it off at
- *    all); low effort is the one setting all three accept, and at it the model
- *    skips thinking on most simple requests.
+ *  - "Reasoning off" is `effort: 'low'`. Opus 5.6 and Sonnet 5.6 cannot switch
+ *    thinking off at all (`disabled` is a 400), and Haiku 5.5 only at some
+ *    efforts; low effort is the one setting all three accept, and at it the
+ *    model skips thinking on most simple requests. With reasoning on, no effort
+ *    is sent: all three then run at their default, `medium`.
  *  - Answers are constrained by `output_config.format`, built from the same
  *    response schemas Gemini gets (responseSchemas.ts), so there is still one
  *    definition of each answer's shape; Zod checks the result as before.
@@ -37,11 +38,18 @@ export class ClaudeNotConfiguredError extends Error {
   }
 }
 
-/** Claude answered, but not with something usable: a refusal or a cut-off answer. */
+/**
+ * Claude answered, but not with something usable: a refusal, a cut-off answer,
+ * or an answer that never matched the schema. Only the last is `retryable`:
+ * asking again can succeed, so callWithRetry asks Claude again before the
+ * call goes to Gemini. A refusal or a cut-off would come back the same.
+ */
 export class ClaudeAnswerError extends Error {
-  constructor(message: string) {
+  readonly retryable: boolean;
+  constructor(message: string, retryable = false) {
     super(message);
     this.name = 'ClaudeAnswerError';
+    this.retryable = retryable;
   }
 }
 
@@ -175,6 +183,12 @@ export async function askClaude(request: ClaudeRequest): Promise<{ text: string;
   // Neither answer matches the schema, so neither may reach the caller as one.
   if (message.stop_reason === 'refusal') throw new ClaudeAnswerError('Claude declined to answer this request.');
   if (message.stop_reason === 'max_tokens') throw new ClaudeAnswerError('Claude ran out of room before finishing the answer.');
+  // Opus 5.6 and Sonnet 5.6: structured output that never matched the schema
+  // (HTTP 200). Discard it; sending the request again can succeed. Compared as
+  // a string because SDK 1.12's StopReason type does not list it yet.
+  if ((message.stop_reason as string) === 'schema_enforcement_failed') {
+    throw new ClaudeAnswerError('Claude\'s answer did not match the expected shape.', true);
+  }
 
   // Read by block type, not position: a response may begin with a thinking block.
   const text = message.content

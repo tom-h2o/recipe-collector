@@ -1,7 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, type Part, type Schema, type ThinkingConfig } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureException } from './sentry.js';
-import { askClaude, isClaudeModel, toClaudeContent } from './claude.js';
+import { ClaudeAnswerError, askClaude, isClaudeModel, toClaudeContent } from './claude.js';
 import { repairJsonPrompt } from './prompts.js';
 
 export interface GeminiLogContext {
@@ -175,6 +175,8 @@ const TRANSIENT_STATUSES = new Set([
 
 export function isTransientGeminiError(err: unknown): boolean {
   if (!err) return false;
+  // Claude's own verdict on its answer: only a schema miss is worth asking again.
+  if (err instanceof ClaudeAnswerError) return err.retryable;
   const e = err as { status?: unknown; code?: unknown; message?: unknown };
 
   for (const v of [e.status, e.code]) {

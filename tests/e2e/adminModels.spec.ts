@@ -15,14 +15,14 @@ import { openSettings } from './support/nav';
 
 // As migration 0069 leaves the global row.
 const GLOBAL = {
-  gemini_model: 'claude-sonnet-5-5',
+  gemini_model: 'claude-sonnet-5-6',
   task_models: {
-    extract: 'claude-sonnet-5-5',
-    photo: 'claude-opus-5-5',
-    translate: 'claude-sonnet-5-5',
+    extract: 'claude-sonnet-5-6',
+    photo: 'claude-opus-5-6',
+    translate: 'claude-sonnet-5-6',
     suggest: 'claude-haiku-5-5',
     tag: 'claude-haiku-5-5',
-    nutrition: 'claude-sonnet-5-5',
+    nutrition: 'claude-sonnet-5-6',
     scale: 'claude-haiku-5-5',
     shopping: 'claude-haiku-5-5',
   },
@@ -96,7 +96,7 @@ test('the admin changes a task\'s model for everyone through the admin endpoint'
   await expect.poll(() => modelPosts.length).toBe(1);
   expect(modelPosts[0]).toEqual({
     gemini_model: GLOBAL.gemini_model,
-    task_models: { ...GLOBAL.task_models, tag: 'claude-sonnet-5-5' },
+    task_models: { ...GLOBAL.task_models, tag: 'claude-sonnet-5-6' },
   });
   // The admin's own row gets the unit and the style of pictures — no models.
   for (const write of rowWrites) {

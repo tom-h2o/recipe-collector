@@ -19,8 +19,8 @@ vi.mock('./_lib/supabase.js', () => ({
     from: () => ({ insert: (row: Record<string, unknown>) => { h.inserted.push(row); return Promise.resolve({ error: null }); } }),
   }),
   getSettings: vi.fn().mockResolvedValue({
-    gemini_model: 'claude-sonnet-5-5',
-    task_models: { extract: 'claude-sonnet-5-5', photo: 'claude-opus-5-5' },
+    gemini_model: 'claude-sonnet-5-6',
+    task_models: { extract: 'claude-sonnet-5-6', photo: 'claude-opus-5-6' },
     temperature_unit: 'C',
   }),
   // Mirrors the real modelFor.
@@ -75,22 +75,22 @@ describe('photo and screenshot extraction', () => {
   it('reads a camera photo with the photo task\'s model, and logs it as extract-photo', async () => {
     const res = await send({ images: [image], kind: 'photo' });
     expect(res.statusCode).toBe(200);
-    expect(h.generateFromParts.mock.calls[0][1]).toBe('claude-opus-5-5');
-    expect(h.inserted[0]).toMatchObject({ endpoint: 'extract-photo', model: 'claude-opus-5-5', status: 'success' });
+    expect(h.generateFromParts.mock.calls[0][1]).toBe('claude-opus-5-6');
+    expect(h.inserted[0]).toMatchObject({ endpoint: 'extract-photo', model: 'claude-opus-5-6', status: 'success' });
   });
 
   it('reads a screenshot with the extraction model, and logs it as extract-screenshot', async () => {
     const res = await send({ images: [image], kind: 'screenshot' });
     expect(res.statusCode).toBe(200);
-    expect(h.generateFromParts.mock.calls[0][1]).toBe('claude-sonnet-5-5');
-    expect(h.inserted[0]).toMatchObject({ endpoint: 'extract-screenshot', model: 'claude-sonnet-5-5' });
+    expect(h.generateFromParts.mock.calls[0][1]).toBe('claude-sonnet-5-6');
+    expect(h.inserted[0]).toMatchObject({ endpoint: 'extract-screenshot', model: 'claude-sonnet-5-6' });
   });
 
   it('treats a client that does not say as sending photos, the harder case', async () => {
     await send({ images: [image] });
-    expect(h.generateFromParts.mock.calls[0][1]).toBe('claude-opus-5-5');
+    expect(h.generateFromParts.mock.calls[0][1]).toBe('claude-opus-5-6');
     await send({ imageBase64: 'AAAA', mimeType: 'image/jpeg' });
-    expect(h.generateFromParts.mock.calls[1][1]).toBe('claude-opus-5-5');
+    expect(h.generateFromParts.mock.calls[1][1]).toBe('claude-opus-5-6');
   });
 
   it('refuses a kind it does not know', async () => {

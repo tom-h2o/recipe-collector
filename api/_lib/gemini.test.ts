@@ -455,7 +455,7 @@ describe('Claude first, Gemini as backup', () => {
     const create = vi.fn();
     for (const a of claudeAnswers) {
       if (a instanceof Error) create.mockRejectedValueOnce(a);
-      else create.mockResolvedValueOnce({ model: 'claude-sonnet-5-5', stop_reason: 'end_turn', ...a });
+      else create.mockResolvedValueOnce({ model: 'claude-sonnet-5-6', stop_reason: 'end_turn', ...a });
     }
     setClaudeClientForTests({ messages: { create } } as never);
     const generateContent = vi.fn();
@@ -472,34 +472,34 @@ describe('Claude first, Gemini as backup', () => {
       logCtx: { supabase: { from: () => ({ insert }) } as never, endpoint: 'nutrition', userId: 'user-1' },
     };
   }
-  const answer = (text: string, model = 'claude-sonnet-5-5') => ({ model, content: [{ type: 'text', text }] });
+  const answer = (text: string, model = 'claude-sonnet-5-6') => ({ model, content: [{ type: 'text', text }] });
 
   it('sends a Claude model to Claude and logs what answered', async () => {
     const { create, generateContent, insert, client, logCtx } = setup([answer('{"ok":true}')]);
-    await expect(generateJson(client, 'claude-sonnet-5-5', 'p', logCtx, { ...instant, thinking: false })).resolves.toEqual({ ok: true });
+    await expect(generateJson(client, 'claude-sonnet-5-6', 'p', logCtx, { ...instant, thinking: false })).resolves.toEqual({ ok: true });
     expect(create).toHaveBeenCalledTimes(1);
     expect(generateContent).not.toHaveBeenCalled();
-    expect(insert.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-5', model_version: 'claude-sonnet-5-5', attempts: 1, status: 'success', thinking: 'low' });
+    expect(insert.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-6', model_version: 'claude-sonnet-5-6', attempts: 1, status: 'success', thinking: 'low' });
   });
 
   it('records reasoning as on when the task keeps it', async () => {
     const { insert, client, logCtx } = setup([answer('{"ok":true}')]);
-    await generateJson(client, 'claude-sonnet-5-5', 'p', logCtx, instant);
+    await generateJson(client, 'claude-sonnet-5-6', 'p', logCtx, instant);
     expect(insert.mock.calls[0][0]).toMatchObject({ thinking: 'on' });
   });
 
   it('runs on Gemini when no Claude key is set, so deploying before the key exists is safe', async () => {
     const { generateContent, insert, client, logCtx } = setup([], [{ text: '{"ok":true}', modelVersion: 'hydrogen-001' }]);
     setClaudeClientForTests(null);
-    await expect(generateJson(client, 'claude-sonnet-5-5', 'p', logCtx, instant)).resolves.toEqual({ ok: true });
+    await expect(generateJson(client, 'claude-sonnet-5-6', 'p', logCtx, instant)).resolves.toEqual({ ok: true });
     expect((generateContent.mock.calls[0][0] as { model: string }).model).toBe('gemini-4-hydrogen');
     expect(insert.mock.calls[0][0]).toMatchObject({ model: 'gemini-4-hydrogen', model_version: 'hydrogen-001', status: 'success' });
   });
 
   it('pairs Haiku with Gemini Lite and the larger models with Standard', () => {
     expect(fallbackModelFor('claude-haiku-5-5')).toBe('gemini-3.5-flash-lite');
-    expect(fallbackModelFor('claude-sonnet-5-5')).toBe('gemini-4-hydrogen');
-    expect(fallbackModelFor('claude-opus-5-5')).toBe('gemini-4-hydrogen');
+    expect(fallbackModelFor('claude-sonnet-5-6')).toBe('gemini-4-hydrogen');
+    expect(fallbackModelFor('claude-opus-5-6')).toBe('gemini-4-hydrogen');
   });
 
   it('retries an overloaded Claude, then hands over to Gemini', async () => {
@@ -514,7 +514,7 @@ describe('Claude first, Gemini as backup', () => {
   it('hands over at once on a failure retrying cannot fix: out of credit, a bad key, a rejected request', async () => {
     for (const err of [providerError(402, 'billing_error'), providerError(401, 'authentication_error'), providerError(400, 'invalid_request_error')]) {
       const { create, generateContent, client } = setup([err], [{ text: '{"ok":true}' }]);
-      await expect(generateJson(client, 'claude-sonnet-5-5', 'p', undefined, instant)).resolves.toEqual({ ok: true });
+      await expect(generateJson(client, 'claude-sonnet-5-6', 'p', undefined, instant)).resolves.toEqual({ ok: true });
       expect(create).toHaveBeenCalledTimes(1);
       expect(generateContent).toHaveBeenCalledTimes(1);
     }
@@ -522,13 +522,27 @@ describe('Claude first, Gemini as backup', () => {
 
   it('hands over when Claude declines or is cut off', async () => {
     const { generateContent, client } = setup([{ stop_reason: 'refusal', content: [] }], [{ text: '{"ok":true}' }]);
-    await expect(generateJson(client, 'claude-sonnet-5-5', 'p', undefined, instant)).resolves.toEqual({ ok: true });
+    await expect(generateJson(client, 'claude-sonnet-5-6', 'p', undefined, instant)).resolves.toEqual({ ok: true });
     expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks Claude again when its answer never matched the schema, and Gemini only after that', async () => {
+    const failed = { stop_reason: 'schema_enforcement_failed', content: [{ type: 'text', text: '{"ok":' }] };
+    const { create, generateContent, insert, client, logCtx } = setup([failed, answer('{"ok":true}')]);
+    await expect(generateJson(client, 'claude-sonnet-5-6', 'p', logCtx, instant)).resolves.toEqual({ ok: true });
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(generateContent).not.toHaveBeenCalled();
+    expect(insert.mock.calls[0][0]).toMatchObject({ model: 'claude-sonnet-5-6', attempts: 2, status: 'success' });
+
+    const again = setup([failed, failed, failed], [{ text: '{"ok":true}' }]);
+    await expect(generateJson(again.client, 'claude-opus-5-6', 'p', undefined, instant)).resolves.toEqual({ ok: true });
+    expect(again.create).toHaveBeenCalledTimes(3);
+    expect((again.generateContent.mock.calls[0][0] as { model: string }).model).toBe('gemini-4-hydrogen');
   });
 
   it('sends the repair to Claude when Claude answered first', async () => {
     const { create, generateContent, client } = setup([answer('{"ok":'), answer('{"ok":true}')]);
-    await expect(generateJson(client, 'claude-sonnet-5-5', 'p', undefined, instant)).resolves.toEqual({ ok: true });
+    await expect(generateJson(client, 'claude-sonnet-5-6', 'p', undefined, instant)).resolves.toEqual({ ok: true });
     expect(create).toHaveBeenCalledTimes(2);
     expect(generateContent).not.toHaveBeenCalled();
   });
@@ -536,18 +550,18 @@ describe('Claude first, Gemini as backup', () => {
   it('reads photos and PDFs with Claude, and falls back to Gemini for them too', async () => {
     const { create, client } = setup([answer('{"title":"x"}')]);
     const progress = { attempts: 0, model: '' };
-    await expect(generateFromParts(client, 'claude-sonnet-5-5', [{ inlineData: { mimeType: 'image/png', data: 'AAA' } }, { text: 'read' }], instant, progress))
-      .resolves.toEqual({ text: '{"title":"x"}', modelVersion: 'claude-sonnet-5-5' });
+    await expect(generateFromParts(client, 'claude-sonnet-5-6', [{ inlineData: { mimeType: 'image/png', data: 'AAA' } }, { text: 'read' }], instant, progress))
+      .resolves.toEqual({ text: '{"title":"x"}', modelVersion: 'claude-sonnet-5-6' });
     const body = (create.mock.calls[0] as unknown as [{ messages: { content: unknown[] }[] }])[0];
     expect(body.messages[0].content).toEqual([
       { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA' } },
       { type: 'text', text: 'read' },
     ]);
-    expect(progress).toEqual({ attempts: 1, model: 'claude-sonnet-5-5' });
+    expect(progress).toEqual({ attempts: 1, model: 'claude-sonnet-5-6' });
 
     const second = setup([providerError(529, 'overloaded_error'), providerError(529, 'overloaded_error'), providerError(529, 'overloaded_error')], [{ text: '{"title":"y"}' }]);
     const p2 = { attempts: 0, model: '' };
-    await expect(generateFromParts(second.client, 'claude-sonnet-5-5', [{ text: 'read' }], instant, p2)).resolves.toMatchObject({ text: '{"title":"y"}' });
+    await expect(generateFromParts(second.client, 'claude-sonnet-5-6', [{ text: 'read' }], instant, p2)).resolves.toMatchObject({ text: '{"title":"y"}' });
     expect(p2).toEqual({ attempts: 4, model: 'gemini-4-hydrogen' });
   });
 

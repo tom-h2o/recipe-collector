@@ -8,8 +8,8 @@ vi.mock('./gemini.js', async (importOriginal) => ({
 vi.mock('./supabase.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('./supabase.js')>(),
   getSettings: vi.fn(async () => ({
-    gemini_model: 'claude-sonnet-5-5',
-    task_models: { scene: 'claude-sonnet-5-5', surprise: 'claude-opus-5-5' },
+    gemini_model: 'claude-sonnet-5-6',
+    task_models: { scene: 'claude-sonnet-5-6', surprise: 'claude-opus-5-6' },
     temperature_unit: 'C',
   })),
 }));
@@ -137,7 +137,7 @@ describe('writeScene', () => {
       recipeId: 'r1', title: 'Sourdough', dishLook: 'a round loaf with a dark crust', ingredients: ['a bag of flour'], tags: ['Baking'], userId: 'u1',
     });
     const [, model, prompt, log, options] = generate.mock.calls[0];
-    expect(model).toBe('claude-sonnet-5-5');
+    expect(model).toBe('claude-sonnet-5-6');
     expect(prompt).toContain('Sourdough');
     expect(prompt).toContain('a round loaf with a dark crust');
     expect(prompt).toContain('a bag of flour');
@@ -209,7 +209,7 @@ describe('writeSurprise', () => {
     generate.mockResolvedValue({ picture: 'A tiny bread town under a stormy sky.' });
     const text = await writeSurprise(supabase, { recipeId: 'r1', title: 'Sourdough', dishLook: 'a round loaf', direction: 'from below; at dawn; in a lighthouse', userId: null });
     const [, model, prompt, log, options] = generate.mock.calls[0];
-    expect(model).toBe('claude-opus-5-5');
+    expect(model).toBe('claude-opus-5-6');
     expect(prompt).toContain('from below; at dawn; in a lighthouse');
     expect(prompt).toContain('Sourdough');
     expect(prompt).toContain('Do not name or imitate a named artist');
@@ -227,7 +227,7 @@ describe('writeSurprise', () => {
 
 describe('the prompt list', () => {
   it('shows both prompts, labelled, without an artist name', () => {
-    const catalog = promptCatalog({ gemini_model: 'claude-sonnet-5-5', task_models: {}, temperature_unit: 'C' });
+    const catalog = promptCatalog({ gemini_model: 'claude-sonnet-5-6', task_models: {}, temperature_unit: 'C' });
     for (const id of ['scene', 'surprise']) {
       const entry = catalog.find((p) => p.id === id);
       expect(entry, id).toBeDefined();

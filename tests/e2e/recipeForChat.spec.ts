@@ -115,7 +115,7 @@ test('copies temperatures in the unit chosen in Settings', async ({ page, contex
   await page.route('**/rest/v1/settings*', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify(route.request().url().includes('id=eq.1') ? { gemini_model: 'claude-sonnet-5-5', task_models: {} } : { temperature_unit: 'F' }),
+    body: JSON.stringify(route.request().url().includes('id=eq.1') ? { gemini_model: 'claude-sonnet-5-6', task_models: {} } : { temperature_unit: 'F' }),
   }));
   const pizza = { ...MOCK_RECIPES[0], instructions: 'Prepare dough.\nBake at 200 °C for 12 minutes.' };
   await page.route('**/rest/v1/recipes?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([pizza]) }));

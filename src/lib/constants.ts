@@ -3,8 +3,8 @@ import type { AiTask } from '../types';
 import { msg } from '../i18n';
 
 /**
- * Claude Sonnet 5.5: the main model since migration 0069, and what any task
- * without a model of its own runs on.
+ * Claude Sonnet 5.6 (Sonnet 5.5 until migration 0098): the main model since
+ * migration 0069, and what any task without a model of its own runs on.
  *
  * Claude became the main provider because the app's credit comes with the
  * admin's Claude plan, and because so much of api/_lib/gemini.ts exists to work
@@ -15,7 +15,7 @@ import { msg } from '../i18n';
  * Must stay equal to DEFAULT_MODEL in api/_lib/supabase.ts; modelDefaults.test.ts
  * asserts that.
  */
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-6';
 
 /**
  * The models offered in Settings.
@@ -49,14 +49,14 @@ export const MODEL_OPTIONS: ModelOption[] = [
     price: msg('~$0.10 / $0.50 per 1M tokens, paid from the Claude plan\'s monthly API credit'),
   },
   {
-    id: 'claude-sonnet-5-5',
+    id: 'claude-sonnet-5-6',
     name: 'Claude Sonnet',
     badge: msg('Recommended'),
     description: msg('Anthropic\'s everyday model and the main one here. Reads photos, PDFs and messy web pages reliably and translates well. If it fails, the task runs on Gemini Standard instead.'),
     price: msg('~$2 / $10 per 1M tokens, paid from the Claude plan\'s monthly API credit'),
   },
   {
-    id: 'claude-opus-5-5',
+    id: 'claude-opus-5-6',
     name: 'Claude Opus',
     badge: msg('Strongest'),
     description: msg('Anthropic\'s most capable model of the three, for handwriting and awkward scans. Slower and twice the price of Sonnet. If it fails, the task runs on Gemini Standard instead.'),
@@ -117,19 +117,19 @@ export const AI_TASKS: AiTaskInfo[] = [
     task: 'extract',
     label: msg('Recipe extraction'),
     description: msg('Reading a recipe off a web page, a PDF, a screenshot or pasted text. The text is already digital and clean, so Sonnet reads it reliably and quickly.'),
-    recommended: 'claude-sonnet-5-5',
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'photo',
     label: msg('Photographed pages'),
     description: msg('Reading photos taken with a camera: cookbook pages, handwritten cards, a recipe on the fridge. The hardest reading job here (curved pages, bad light, handwriting), so it runs on Opus. A screenshot is not a photo and counts as recipe extraction.'),
-    recommended: 'claude-opus-5-5',
+    recommended: 'claude-opus-5-6',
   },
   {
     task: 'translate',
     label: msg('Translation'),
     description: msg('Rewriting a recipe in another language. Wrong quantities or mistranslated techniques are hard to notice, so this is worth a stronger model.'),
-    recommended: 'claude-sonnet-5-5',
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'suggest',
@@ -147,7 +147,7 @@ export const AI_TASKS: AiTaskInfo[] = [
     task: 'nutrition',
     label: msg('Nutrition estimates'),
     description: msg('Estimating calories and macros from the ingredient list. An approximation either way, but quantities and portion sizes need some judgement, so it runs on Sonnet.'),
-    recommended: 'claude-sonnet-5-5',
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'scale',
@@ -159,7 +159,7 @@ export const AI_TASKS: AiTaskInfo[] = [
     task: 'ask',
     label: msg('Questions about a recipe'),
     description: msg('Answering a question about the open recipe: a substitute, frozen instead of fresh, a step that went wrong. A judgement about food, sometimes about food safety, so it runs on Sonnet.'),
-    recommended: 'claude-sonnet-5-5',
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'shopping',
@@ -171,13 +171,13 @@ export const AI_TASKS: AiTaskInfo[] = [
     task: 'scene',
     label: msg('Picture scenes'),
     description: msg('Writing where and how a dish is seen in a new picture: the viewpoint, the moment, the place. Short writing from a given direction, so it runs on Sonnet.'),
-    recommended: 'claude-sonnet-5-5',
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'surprise',
     label: msg('Creative pictures'),
     description: msg('Inventing a free, imaginative picture of a dish for the Creative style. The one task that needs imagination, so it runs on Opus.'),
-    recommended: 'claude-opus-5-5',
+    recommended: 'claude-opus-5-6',
   },
 ];
 

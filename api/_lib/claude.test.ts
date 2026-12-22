@@ -86,7 +86,7 @@ describe('files sent to Claude', () => {
 
 describe('askClaude', () => {
   function fakeClient(message: Record<string, unknown>) {
-    const create = vi.fn(async () => ({ model: 'claude-sonnet-5-5', stop_reason: 'end_turn', content: [], ...message }));
+    const create = vi.fn(async () => ({ model: 'claude-sonnet-5-6', stop_reason: 'end_turn', content: [], ...message }));
     setClaudeClientForTests({ messages: { create } } as never);
     return create;
   }
@@ -99,7 +99,7 @@ describe('askClaude', () => {
 
   it('fails at once, before any request, when no key is set', async () => {
     setClaudeClientForTests(null);
-    await expect(askClaude({ model: 'claude-sonnet-5-5', content: 'p', reasoning: true })).rejects.toBeInstanceOf(ClaudeNotConfiguredError);
+    await expect(askClaude({ model: 'claude-sonnet-5-6', content: 'p', reasoning: true })).rejects.toBeInstanceOf(ClaudeNotConfiguredError);
   });
 
   it('sends the format, never a temperature, and asks for low effort when reasoning is off', async () => {
@@ -114,13 +114,13 @@ describe('askClaude', () => {
 
   it('leaves effort to the model when reasoning is on', async () => {
     const create = fakeClient(textAnswer('{}'));
-    await askClaude({ model: 'claude-sonnet-5-5', content: 'p', reasoning: true });
+    await askClaude({ model: 'claude-sonnet-5-6', content: 'p', reasoning: true });
     expect(create.mock.calls[0] as unknown[]).not.toContainEqual(expect.objectContaining({ output_config: expect.anything() }));
   });
 
   it('reads the answer from the text blocks, past any thinking block', async () => {
     fakeClient(textAnswer('{"ok":true}'));
-    await expect(askClaude({ model: 'claude-sonnet-5-5', content: 'p', reasoning: true })).resolves.toEqual({ text: '{"ok":true}', modelVersion: 'claude-sonnet-5-5' });
+    await expect(askClaude({ model: 'claude-sonnet-5-6', content: 'p', reasoning: true })).resolves.toEqual({ text: '{"ok":true}', modelVersion: 'claude-sonnet-5-6' });
   });
 
   it('unwraps a bare list, so callers see the shape Gemini would return', async () => {
@@ -131,8 +131,24 @@ describe('askClaude', () => {
 
   it('treats a refusal or a cut-off answer as a failure, not as an answer', async () => {
     fakeClient({ stop_reason: 'refusal', ...textAnswer('{}') });
-    await expect(askClaude({ model: 'claude-sonnet-5-5', content: 'p', reasoning: true })).rejects.toBeInstanceOf(ClaudeAnswerError);
+    await expect(askClaude({ model: 'claude-sonnet-5-6', content: 'p', reasoning: true })).rejects.toBeInstanceOf(ClaudeAnswerError);
     fakeClient({ stop_reason: 'max_tokens', ...textAnswer('{"title":"Pa') });
-    await expect(askClaude({ model: 'claude-sonnet-5-5', content: 'p', reasoning: true })).rejects.toThrow('ran out of room');
+    await expect(askClaude({ model: 'claude-sonnet-5-6', content: 'p', reasoning: true })).rejects.toThrow('ran out of room');
+  });
+
+  it('treats an answer that never matched the schema as a failure worth asking again', async () => {
+    // Opus 5.6 and Sonnet 5.6 end such an answer with stop_reason
+    // "schema_enforcement_failed" (HTTP 200); sending it again can succeed.
+    fakeClient({ stop_reason: 'schema_enforcement_failed', ...textAnswer('{"title":') });
+    const err = await askClaude({ model: 'claude-sonnet-5-6', content: 'p', schema: responseSchemas.nutritionResponseSchema, reasoning: true })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ClaudeAnswerError);
+    expect((err as ClaudeAnswerError).retryable).toBe(true);
+  });
+
+  it('never asks again after a refusal or a cut-off answer', async () => {
+    fakeClient({ stop_reason: 'refusal', ...textAnswer('{}') });
+    const err = await askClaude({ model: 'claude-sonnet-5-6', content: 'p', reasoning: true }).catch((e: unknown) => e);
+    expect((err as ClaudeAnswerError).retryable).toBe(false);
   });
 });

@@ -294,14 +294,14 @@ describe('Claude in the System check', () => {
   it('warns when the answer is not in the recipe format', async () => {
     claudeAnswering(ok('{"ok": true}'));
     const { supabase } = logTable();
-    const probe = await probeModel(null, 'claude-sonnet-5-5', { supabase, userId: 'admin' });
+    const probe = await probeModel(null, 'claude-sonnet-5-6', { supabase, userId: 'admin' });
     expect(probe).toMatchObject({ status: 'warn', detail: expect.stringContaining('recipe format') });
   });
 
   it('shows a Claude model as skipped, and logs nothing, when no key is set', async () => {
     setClaudeClientForTests(null);
     const { supabase, insert } = logTable();
-    const probe = await probeModel(null, 'claude-sonnet-5-5', { supabase, userId: 'admin' });
+    const probe = await probeModel(null, 'claude-sonnet-5-6', { supabase, userId: 'admin' });
     expect(probe).toMatchObject({ status: 'skipped', detail: expect.stringContaining('ANTHROPIC_API_KEY') });
     expect(insert).not.toHaveBeenCalled();
   });
@@ -309,7 +309,7 @@ describe('Claude in the System check', () => {
   it('says when the Claude account is out of credit, and that Gemini takes over', async () => {
     claudeAnswering(vi.fn(async () => { throw Object.assign(new Error('402 {"type":"error","error":{"type":"billing_error","message":"Your credit balance is too low"}}'), { status: 402 }); }));
     const { supabase } = logTable();
-    const probe = await probeModel(null, 'claude-sonnet-5-5', { supabase, userId: 'admin' });
+    const probe = await probeModel(null, 'claude-sonnet-5-6', { supabase, userId: 'admin' });
     expect(probe.status).toBe('fail');
     expect(probe.detail).toContain('out of credit');
     expect(probe.detail).toContain('run on Gemini');
