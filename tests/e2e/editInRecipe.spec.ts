@@ -123,7 +123,7 @@ test.describe('the cover among the photos', () => {
     await page.getByRole('button', { name: /add recipe/i }).click();
     await page.getByRole('button', { name: /^Enter it manually/ }).click();
     await page.getByLabel('Title').fill('Plum cake');
-    await page.locator('#instructions').fill('Bake.');
+    await page.getByLabel('Step 1', { exact: true }).fill('Bake.');
     await page.locator('#image').fill(TYPED);
     await page.getByRole('button', { name: 'Save Recipe' }).click();
     await expect(page.getByLabel('Title')).toBeHidden();

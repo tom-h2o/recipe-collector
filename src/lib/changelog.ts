@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-08',
+    date: '2026-12-23',
+    title: msg('Editing a recipe, made for the phone'),
+    items: [
+      msg('Every step has its own field: tap step 5, change it, save. Basics, Ingredients and Instructions are one tap away at the top.'),
+      msg('Move steps and ingredients by dragging their handle, and add a new step exactly where it belongs.'),
+    ],
+  },
+  {
     id: '2027-02-07',
     date: '2026-12-23',
     title: msg('One amount in every language'),

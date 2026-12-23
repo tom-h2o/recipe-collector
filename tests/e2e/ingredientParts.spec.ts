@@ -93,7 +93,7 @@ test('the editor shows each ingredient\'s part, keeps it when saving, and a new 
   expect(box!.x + box!.width).toBeLessThanOrEqual(form);
 
   await part(3).fill('Zum Bepinseln');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add ingredient' }).click();
   await expect(part(7)).toHaveValue('Füllung');
 
   await page.getByRole('button', { name: 'Update Recipe' }).click();

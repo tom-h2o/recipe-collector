@@ -222,6 +222,11 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Editing a recipe, made for the phone': 'Rezepte bearbeiten, fürs Handy gemacht',
+  'Every step has its own field: tap step 5, change it, save. Basics, Ingredients and Instructions are one tap away at the top.':
+    'Jeder Schritt hat sein eigenes Feld: Schritt 5 antippen, ändern, speichern. Grunddaten, Zutaten und Zubereitung erreichst du oben mit einem Tipp.',
+  'Move steps and ingredients by dragging their handle, and add a new step exactly where it belongs.':
+    'Schritte und Zutaten verschiebst du am Griff, und einen neuen Schritt fügst du genau da ein, wo er hingehört.',
   'One amount in every language': 'Eine Menge in jeder Sprache',
   'An amount is now the same in every language a recipe is shown in. Change it in a translation and the recipe itself changes, with the shopping list and every other language.':
     'Eine Menge ist jetzt in jeder Sprache gleich, in der ein Rezept angezeigt wird. Änderst du sie in einer Übersetzung, ändert sich das Rezept selbst, mit der Einkaufsliste und allen anderen Sprachen.',

@@ -63,7 +63,11 @@ test.describe('pasting a recipe as text', () => {
     await extract.click();
 
     await expect(page.getByLabel('Title')).toHaveValue('Omas Pfannkuchen');
-    await expect(page.getByLabel('Instructions')).toHaveValue(EXTRACTED.instructions);
+    // A field per step.
+    for (const [i, line] of EXTRACTED.instructions.split('\n').entries()) {
+      await expect(page.getByLabel(`Step ${i + 1}`, { exact: true })).toHaveValue(line);
+    }
+    await expect(page.getByLabel('Step 4', { exact: true })).toHaveCount(0);
     // Exact, or "ingredient" also matches the vault's search box behind the dialog.
     await expect(page.getByPlaceholder('ingredient', { exact: true }).first()).toHaveValue('Mehl');
     await expect(page.getByPlaceholder('qty', { exact: true }).first()).toHaveValue('250g');

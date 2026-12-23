@@ -23,7 +23,6 @@ const recipe: Record<string, string> = {
   'You are editing the {language} translation.': 'Du bearbeitest die Übersetzung auf {language}.',
   'Photos, tags, servings and times belong to the recipe itself.': 'Fotos, Tags, Portionen und Zeiten gehören zum Rezept selbst.',
   'Edit the original': 'Original bearbeiten',
-  'One step per line.': 'Ein Schritt pro Zeile.',
   'Save translation': 'Übersetzung speichern',
   'Translation saved.': 'Übersetzung gespeichert.',
   'Amount for ingredient {n}': 'Menge für Zutat {n}',

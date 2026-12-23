@@ -104,7 +104,7 @@ test('an amount changed in the translation changes the recipe itself', async ({ 
   await expect(editor.getByLabel('Amount for ingredient 2')).toHaveValue('200g');
   await expect(editor.getByText("Amounts are the recipe's own: a change here applies in every language.")).toBeVisible();
   // Row n is row n of the recipe: no moving, removing or adding rows here.
-  await expect(editor.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Add ingredient' })).toHaveCount(0);
 
   await editor.getByLabel('Amount for ingredient 1').fill('1 Tasse');
   await editor.getByRole('button', { name: 'Save translation' }).click();
@@ -115,4 +115,29 @@ test('an amount changed in the translation changes the recipe itself', async ({ 
   expect(written.ingredients.map((i) => i.amount)).toEqual(['1 cup', '200g', '1 can']);
   await expect(firstAmount(page)).toContainText('≈ 125 g');
   await expect(firstAmount(page).locator('[data-as-written]')).toHaveText('1 Tasse');
+});
+
+test('a row emptied in the translation is not saved, and no amount moves to another ingredient', async ({ page }) => {
+  const { recipePatches } = await pizza(page, { german: GERMAN });
+  await page.getByRole('dialog').getByTitle('More options').click();
+  await page.getByRole('button', { name: 'Edit translation' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit translation' });
+  const name = editor.getByLabel('Ingredient 1', { exact: true });
+  const before = await name.inputValue();
+
+  await name.fill('');
+  await editor.getByRole('button', { name: 'Save translation' }).click();
+  await expect(editor.getByRole('alert')).toHaveText('Ingredients and steps cannot be left empty in a translation. To remove one, edit the original.');
+  expect(recipePatches).toHaveLength(0);
+
+  await name.fill(before);
+  const step = editor.getByLabel('Step 1', { exact: true });
+  const text = await step.inputValue();
+  await step.fill(' ');
+  await editor.getByRole('button', { name: 'Save translation' }).click();
+  await expect(editor.getByRole('alert')).toBeVisible();
+  await step.fill(text);
+  await editor.getByRole('button', { name: 'Save translation' }).click();
+  await expect(editor).toHaveCount(0);
+  expect(recipePatches).toHaveLength(0);
 });
