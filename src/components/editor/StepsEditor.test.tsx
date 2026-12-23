@@ -44,6 +44,24 @@ describe('StepsEditor', () => {
     expect(field(2).selectionStart).toBe(0);
   });
 
+  it('joins a step with the one above at Backspace, taking an Enter back', async () => {
+    const { steps, user } = setup(['Mix well.', 'Bake.']);
+    await user.type(field(1), '{Enter}', { initialSelectionStart: 4, initialSelectionEnd: 4 });
+    expect(steps()).toEqual(['Mix ', 'well.', 'Bake.']);
+    await user.keyboard('{Backspace}');
+    expect(steps()).toEqual(['Mix well.', 'Bake.']);
+    expect(document.activeElement).toBe(field(1));
+    expect(field(1).selectionStart).toBe(4);
+  });
+
+  it('leaves Backspace alone inside a step and at the very first', async () => {
+    const { steps, user } = setup(['A.', 'B.']);
+    await user.type(field(2), '{Backspace}');
+    expect(steps()).toEqual(['A.', 'B']);
+    await user.type(field(1), '{Backspace}', { initialSelectionStart: 0, initialSelectionEnd: 0 });
+    expect(steps()).toEqual(['A.', 'B']);
+  });
+
   it('makes a step of each pasted line', async () => {
     const { steps, user } = setup(['A.', 'B.']);
     await user.click(field(2));
@@ -86,6 +104,8 @@ describe('StepsEditor', () => {
     const { steps, user } = setup(['A.', 'B.'], { fixed: true });
     expect(screen.queryByRole('button')).toBeNull();
     await user.type(field(1), '{Enter}!');
+    expect(steps()).toEqual(['A.!', 'B.']);
+    await user.type(field(2), '{Backspace}', { initialSelectionStart: 0, initialSelectionEnd: 0 });
     expect(steps()).toEqual(['A.!', 'B.']);
     fireEvent.change(field(2), { target: { value: 'B.\nC.' } });
     expect(steps()).toEqual(['A.!', 'B. C.']);

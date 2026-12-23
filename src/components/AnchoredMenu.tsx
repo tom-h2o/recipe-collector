@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 interface Props {
@@ -30,6 +30,10 @@ interface Props {
  */
 export function AnchoredMenu({ open, onClose, anchorRef, children, margin = 8, className = '', align = 'end' }: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
+  // Most callers pass a new function each time they draw. Were it a reason to
+  // set the menu up again, the focus would jump back to the first choice.
+  const latestOnClose = useRef(onClose);
+  useEffect(() => { latestOnClose.current = onClose; });
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -82,7 +86,7 @@ export function AnchoredMenu({ open, onClose, anchorRef, children, margin = 8, c
         // The menu's Escape only: the dialog it sits in would close as well,
         // and an editor would take what was typed with it.
         e.stopPropagation();
-        onClose();
+        latestOnClose.current();
         return;
       }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -96,7 +100,7 @@ export function AnchoredMenu({ open, onClose, anchorRef, children, margin = 8, c
     const onPointer = (e: MouseEvent) => {
       const target = e.target as Node;
       if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
+      latestOnClose.current();
     };
     // On the window and capturing, so it comes before any dialog's own Escape.
     window.addEventListener('keydown', onKey, true);
@@ -112,7 +116,7 @@ export function AnchoredMenu({ open, onClose, anchorRef, children, margin = 8, c
       const active = document.activeElement;
       if (anchor?.isConnected && (active === document.body || menu?.contains(active))) anchor.focus({ preventScroll: true });
     };
-  }, [open, onClose, anchorRef, margin, align]);
+  }, [open, anchorRef, margin, align]);
 
   if (!open) return null;
 

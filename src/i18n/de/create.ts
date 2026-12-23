@@ -84,6 +84,8 @@ const create: Record<string, string> = {
   'Options for step {n}': 'Optionen für Schritt {n}',
   'Ingredient {n}': 'Zutat {n}',
   'Options for ingredient {n}': 'Optionen für Zutat {n}',
+  'Ingredients and steps cannot be left empty in a translation. To remove one, edit the original.':
+    'Zutaten und Schritte dürfen in einer Übersetzung nicht leer sein. Um etwas zu entfernen, bearbeite das Original.',
   'Add at least one step.': 'Füge mindestens einen Schritt hinzu.',
   'Original Language': 'Originalsprache',
   'Auto-detected language...': 'Automatisch erkannte Sprache…',

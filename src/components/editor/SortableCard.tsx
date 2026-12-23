@@ -37,13 +37,21 @@ export function SortableCard({ index, count, menuLabel, fixed = false, drag, onM
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const grip = drag.gripProps(index);
 
+  /** A place up or down; the focus goes along, so doing it again goes on with the same card. */
+  function moveTo(to: number) {
+    closeMenu();
+    onMove(to);
+    const cards = menuButton.current?.closest('[data-sortable]')?.parentElement?.children;
+    requestAnimationFrame(() => cards?.[to]?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus());
+  }
+
   return (
     <li data-sortable style={drag.style(index)}>
       <div
-        className={`rounded-xl border bg-white dark:bg-zinc-800/60 transition-shadow ${
+        className={`rounded-xl border bg-white transition-shadow ${
           drag.dragging === index
             ? 'border-sk-primary/50 shadow-lg dark:bg-zinc-800'
-            : 'border-sk-outline-variant/50 dark:border-zinc-700'
+            : 'border-sk-outline-variant/50 dark:border-zinc-700 dark:bg-zinc-800/60'
         }`}
       >
         <div className="flex items-center">
@@ -76,10 +84,10 @@ export function SortableCard({ index, count, menuLabel, fixed = false, drag, onM
                 <MoreHorizontal className="size-5" aria-hidden="true" />
               </button>
               <AnchoredMenu open={menuOpen} onClose={closeMenu} anchorRef={menuButton} className="w-52 glass glass-menu rounded-2xl p-2 flex flex-col gap-0.5">
-                <button type="button" role="menuitem" disabled={index === 0} onClick={() => { closeMenu(); onMove(index - 1); }} className={`${MENU_ITEM} enabled:hover:bg-sk-surface-low enabled:hover:text-sk-primary dark:enabled:hover:bg-muted dark:enabled:hover:text-primary`}>
+                <button type="button" role="menuitem" disabled={index === 0} onClick={() => moveTo(index - 1)} className={`${MENU_ITEM} enabled:hover:bg-sk-surface-low enabled:hover:text-sk-primary dark:enabled:hover:bg-muted dark:enabled:hover:text-primary`}>
                   <ChevronUp className="size-4 shrink-0" aria-hidden="true" /> {t('Move up')}
                 </button>
-                <button type="button" role="menuitem" disabled={index === count - 1} onClick={() => { closeMenu(); onMove(index + 1); }} className={`${MENU_ITEM} enabled:hover:bg-sk-surface-low enabled:hover:text-sk-primary dark:enabled:hover:bg-muted dark:enabled:hover:text-primary`}>
+                <button type="button" role="menuitem" disabled={index === count - 1} onClick={() => moveTo(index + 1)} className={`${MENU_ITEM} enabled:hover:bg-sk-surface-low enabled:hover:text-sk-primary dark:enabled:hover:bg-muted dark:enabled:hover:text-primary`}>
                   <ChevronDown className="size-4 shrink-0" aria-hidden="true" /> {t('Move down')}
                 </button>
                 <div className="my-1 h-px bg-sk-outline-variant/40 dark:bg-border" role="separator" />

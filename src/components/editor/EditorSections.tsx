@@ -3,6 +3,9 @@ import { jumpToSection } from '@/lib/jumpToSection';
 import { chipClass } from '@/lib/tags';
 import { useT } from '@/i18n';
 
+/** What a person scrolls with: a wheel, a finger, the scrollbar or the keyboard. */
+const BY_HAND = ['wheel', 'touchmove', 'pointerdown', 'keydown'];
+
 /** A part of the editor, under a heading the jump bar leads to. */
 export function EditorSection({ id, title, hint, children }: { id: string; title: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -40,12 +43,11 @@ export function EditorJumpBar({ sections, scrollRef }: { sections: { id: string;
     }
     const byHand = () => { tapped.current = null; };
     scroller.addEventListener('scroll', mark, { passive: true });
-    scroller.addEventListener('wheel', byHand, { passive: true });
-    scroller.addEventListener('touchmove', byHand, { passive: true });
+    // A press on a chip comes through here too; its click marks it afterwards.
+    for (const kind of BY_HAND) scroller.addEventListener(kind, byHand, { passive: true });
     return () => {
       scroller.removeEventListener('scroll', mark);
-      scroller.removeEventListener('wheel', byHand);
-      scroller.removeEventListener('touchmove', byHand);
+      for (const kind of BY_HAND) scroller.removeEventListener(kind, byHand);
     };
   }, [scrollRef]);
 

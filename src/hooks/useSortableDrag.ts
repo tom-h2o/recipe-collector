@@ -8,9 +8,17 @@ const MAX_SCROLL = 12;
 interface Span { top: number; height: number }
 interface Drag { from: number; over: number; offsetY: number; size: number }
 
-/** The place a dragged card would take: how many of the others have their middle above the pointer. */
-export function dropIndex(pointerY: number, rects: Span[], from: number): number {
-  return rects.filter((r, i) => i !== from && r.top + r.height / 2 < pointerY).length;
+/**
+ * The place a card dragged by `offsetY` would take: past every card it covers
+ * half of. Judged by the card's leading edge, not by the finger, which holds
+ * it at the top: a long step had to travel its whole height before a short one
+ * made room.
+ */
+export function dropIndex(offsetY: number, rects: Span[], from: number): number {
+  const { top, height } = rects[from];
+  const middle = (r: Span) => r.top + r.height / 2;
+  if (offsetY > 0) return from + rects.filter((r, i) => i > from && middle(r) < top + height + offsetY).length;
+  return from - rects.filter((r, i) => i < from && middle(r) > top + offsetY).length;
 }
 
 /** How far card `i` stands from its own place while a card is dragged. */
@@ -19,6 +27,13 @@ export function shiftOf(i: number, { from, over, offsetY, size }: Drag): number 
   if (i > from && i <= over) return -size;
   if (i < from && i >= over) return size;
   return 0;
+}
+
+/** The place card `i` has while a card is dragged, for the number on it. */
+export function placeOf(i: number, drag: Drag | null): number {
+  if (!drag) return i;
+  if (i === drag.from) return drag.over;
+  return i + Math.sign(shiftOf(i, drag));
 }
 
 /** The nearest ancestor that scrolls. */
@@ -60,6 +75,17 @@ export function useSortableDrag(onMove: (from: number, to: number) => void) {
     const size = rects[from].height + gap;
     const scroller = scrollerOf(card);
     const startScroll = scroller?.scrollTop ?? 0;
+    // How far the form may scroll by itself: to the ends of this list. Without
+    // a limit there is none, since the card pushed out of the bottom makes the
+    // scroll area longer as it goes.
+    let highest = startScroll;
+    let lowest = startScroll;
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      const end = scroller.scrollHeight - scroller.clientHeight;
+      highest = Math.min(startScroll, Math.max(0, startScroll + rects[0].top - box.top - 2 * EDGE));
+      lowest = Math.max(startScroll, Math.min(end, startScroll + rects[rects.length - 1].bottom - box.bottom + 2 * EDGE));
+    }
     const pointer = event.pointerId;
     const startY = event.clientY;
     let y = startY;
@@ -70,8 +96,9 @@ export function useSortableDrag(onMove: (from: number, to: number) => void) {
     // has scrolled since is added to the pointer instead.
     function update() {
       const scrolled = (scroller?.scrollTop ?? 0) - startScroll;
-      over = dropIndex(y + scrolled, rects, from);
-      setDrag({ from, over, offsetY: y - startY + scrolled, size });
+      const offsetY = y - startY + scrolled;
+      over = dropIndex(offsetY, rects, from);
+      setDrag({ from, over, offsetY, size });
     }
 
     function autoScroll() {
@@ -83,7 +110,8 @@ export function useSortableDrag(onMove: (from: number, to: number) => void) {
       const pull = above > 0 ? -above : below > 0 ? below : 0;
       if (pull === 0) return;
       const before = scroller.scrollTop;
-      scroller.scrollTop += Math.sign(pull) * Math.ceil(Math.min(1, Math.abs(pull) / EDGE) * MAX_SCROLL);
+      const by = Math.sign(pull) * Math.ceil(Math.min(1, Math.abs(pull) / EDGE) * MAX_SCROLL);
+      scroller.scrollTop = Math.min(lowest, Math.max(highest, before + by));
       if (scroller.scrollTop !== before) update();
     }
 
@@ -124,6 +152,8 @@ export function useSortableDrag(onMove: (from: number, to: number) => void) {
   return {
     /** Which card is being dragged, or null. */
     dragging: drag?.from ?? null,
+    /** The place card i has right now, the drag under way included. */
+    placeOf: (i: number) => placeOf(i, drag),
     gripProps: (i: number) => ({
       onPointerDown: (event: ReactPointerEvent<HTMLElement>) => begin(i, event),
       style: { touchAction: 'none' } as CSSProperties,

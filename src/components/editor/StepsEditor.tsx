@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ChangeEvent, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ChangeEvent, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react';
 import { Plus } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { SortableCard } from '@/components/editor/SortableCard';
@@ -15,6 +15,17 @@ interface Props {
   error?: string | null;
 }
 
+/** Gives each field the height of its text, without moving the form while they are measured. */
+function growToText(fields: NodeListOf<HTMLTextAreaElement>) {
+  const scroller = fields[0]?.closest<HTMLElement>('.overflow-y-auto');
+  const scrolled = scroller?.scrollTop ?? 0;
+  fields.forEach((el) => {
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  });
+  if (scroller) scroller.scrollTop = scrolled;
+}
+
 /** Whether the browser grows a field with its text by itself; Safari learnt it late. */
 const growsByItself = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
 
@@ -22,7 +33,8 @@ const growsByItself = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizi
  * A recipe's steps, a field each, so that changing one word in step 5 is one
  * tap and not a search through a block of text. Enter ends a step and starts
  * the next, as it did when all steps were one text; pasting several lines
- * makes a step of each. The list is never empty: there is always a field.
+ * makes a step of each, and Backspace at the start joins a step to the one
+ * above. The list is never empty: there is always a field.
  */
 export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
   const t = useT();
@@ -34,18 +46,35 @@ export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
   useLayoutEffect(() => {
     const fields = list.current?.querySelectorAll('textarea');
     if (!fields) return;
-    if (!growsByItself) {
-      fields.forEach((el) => {
-        el.style.height = 'auto';
-        el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
-      });
-    }
+    if (!growsByItself) growToText(fields);
     const target = goTo.current;
     if (!target) return;
     goTo.current = null;
     fields[target.step]?.focus();
     fields[target.step]?.setSelectionRange(target.caret, target.caret);
   }, [steps]);
+
+  // A phone turned sideways breaks the lines elsewhere.
+  useEffect(() => {
+    if (growsByItself) return;
+    const again = () => { if (list.current) growToText(list.current.querySelectorAll('textarea')); };
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  }, []);
+
+  /** Backspace at the start of a step joins it with the one above: how an Enter is taken back. */
+  function handleKeyDown(index: number, event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (fixed) {
+      if (event.key === 'Enter') event.preventDefault();
+      return;
+    }
+    const { selectionStart, selectionEnd } = event.currentTarget;
+    if (event.key !== 'Backspace' || index === 0 || selectionStart !== 0 || selectionEnd !== 0) return;
+    event.preventDefault();
+    goTo.current = { step: index - 1, caret: steps[index - 1].length };
+    onChange((prev) => [...prev.slice(0, index - 1), prev[index - 1] + prev[index], ...prev.slice(index + 1)]);
+  }
 
   function insertAt(index: number) {
     goTo.current = { step: index, caret: 0 };
@@ -80,7 +109,7 @@ export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
             drag={drag}
             onMove={(to) => onChange((prev) => moveItem(prev, i, to))}
             onDelete={() => onChange((prev) => (prev.length > 1 ? prev.filter((_, j) => j !== i) : ['']))}
-            head={<span aria-hidden="true" className="text-sm font-semibold text-sk-primary dark:text-primary">{t('Step {n}', { n: i + 1 })}</span>}
+            head={<span aria-hidden="true" className="text-sm font-semibold text-sk-primary dark:text-primary">{t('Step {n}', { n: drag.placeOf(i) + 1 })}</span>}
             after={!fixed && (
               <button
                 type="button"
@@ -95,7 +124,7 @@ export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
               aria-label={t('Step {n}', { n: i + 1 })}
               value={step}
               onChange={(event) => handleInput(i, event)}
-              onKeyDown={(event) => { if (fixed && event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault(); }}
+              onKeyDown={(event) => handleKeyDown(i, event)}
               placeholder={t('What happens in this step?')}
               rows={1}
               className="[field-sizing:content] min-h-11 resize-none rounded-xl border-transparent px-3 pt-0.5 pb-3 leading-relaxed dark:border-transparent dark:bg-transparent"

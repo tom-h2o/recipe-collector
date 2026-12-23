@@ -110,6 +110,12 @@ test('scrolling by hand marks the section in view', async ({ page }) => {
   await expect(bar.getByRole('button', { name: 'Basics' })).toHaveAttribute('aria-current', 'true');
   await editor.getByLabel('Amount for ingredient 1').evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await expect(bar.getByRole('button', { name: 'Ingredients' })).toHaveAttribute('aria-current', 'true');
+
+  // Also after a chip was tapped, when the keyboard scrolls and no finger does.
+  await jumpToSteps(editor);
+  await page.keyboard.press('Shift+Tab');
+  await editor.getByLabel('Title').focus();
+  await expect(bar.getByRole('button', { name: 'Basics' })).toHaveAttribute('aria-current', 'true');
 });
 
 test('a step is added exactly where it belongs', async ({ page }) => {
@@ -126,7 +132,7 @@ test('a step is dragged by its grip; the page and the recipe behind it stay put'
   await jumpToSteps(editor);
   const before = await settled(editor);
   const target = (await card(editor, 2).boundingBox())!;
-  await dragTo(page, card(editor, 1).getByRole('button', { name: 'Drag to move' }), target.y + target.height * 0.7);
+  await dragTo(page, card(editor, 1).getByRole('button', { name: 'Drag to move' }), target.y + 22);
 
   await expect(step(editor, 2)).toHaveValue(STEPS[0]);
   await expect(step(editor, 1)).toHaveValue(STEPS[1]);
@@ -135,11 +141,36 @@ test('a step is dragged by its grip; the page and the recipe behind it stay put'
   await expect(page.locator('[data-slot="dialog-content"]').filter({ hasText: 'The AI knows this recipe.' })).toBeVisible();
 });
 
+test('a long step goes past a short one as soon as it covers it, and the numbers follow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { editor } = await openEditor(page);
+  await step(editor, 1).fill(`${LONG} ${LONG}`);
+  await jumpToSteps(editor);
+  const next = (await card(editor, 2).boundingBox())!;
+  const grip = card(editor, 1).getByRole('button', { name: 'Drag to move' });
+  const box = (await grip.boundingBox())!;
+  const x = box.x + 22;
+  const y = box.y + 22;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (next.height * 0.8 * i) / 10 }] });
+  // Shown while the finger is still down.
+  await expect(card(editor, 1).getByText('Step 2', { exact: true })).toBeVisible();
+  await expect(card(editor, 2).getByText('Step 1', { exact: true })).toBeVisible();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(step(editor, 1)).toHaveValue(STEPS[1]);
+});
+
 test('held at the edge, the form scrolls and the step goes further than the screen', async ({ page }) => {
   const { editor, saved } = await openEditor(page);
   await jumpToSteps(editor);
-  const area = (await editor.locator('form > div').first().boundingBox())!;
-  await dragTo(page, card(editor, 1).getByRole('button', { name: 'Drag to move' }), area.y + area.height - 4, 2500);
+  const form = editor.locator('form > div').first();
+  const area = (await form.boundingBox())!;
+  const end = await form.evaluate((el) => el.scrollHeight - el.clientHeight);
+  // The furthest the form scrolls while the card is held: never past its end.
+  await form.evaluate((el) => el.addEventListener('scroll', () => { el.dataset.furthest = String(Math.max(Number(el.dataset.furthest ?? 0), el.scrollTop)); }));
+  await dragTo(page, card(editor, 1).getByRole('button', { name: 'Drag to move' }), area.y + area.height - 4, 4500);
+  expect(Number(await form.getAttribute('data-furthest'))).toBeLessThanOrEqual(end + 1);
   const order = (await saved()).instructions.split('\n');
   expect(order.indexOf(STEPS[0])).toBeGreaterThan(6);
   expect([...order].sort()).toEqual([...STEPS].sort());
@@ -152,7 +183,7 @@ test('an ingredient is dragged with all that belongs to it', async ({ page }) =>
   const names = (MOCK_RECIPES[0].ingredients as { name: string }[]).map((i) => i.name);
   const rows = editor.locator('ul > li[data-sortable]');
   const target = (await rows.nth(1).boundingBox())!;
-  await dragTo(page, rows.nth(0).getByRole('button', { name: 'Drag to move' }), target.y + target.height * 0.8);
+  await dragTo(page, rows.nth(0).getByRole('button', { name: 'Drag to move' }), target.y + 22);
   expect((await saved()).ingredients.map((i) => i.name)).toEqual([names[1], names[0], ...names.slice(2)]);
 });
 
@@ -179,10 +210,14 @@ test('a step is moved with the keyboard alone, through its menu', async ({ page 
   await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(options).toBeFocused();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
-  await expect(step(editor, 1)).toHaveValue(STEPS[1]);
-  await expect(options).toBeFocused();
+  // Moved twice, it goes two places down: the focus goes with the step.
+  for (const n of [2, 3]) {
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: 'Move down' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(step(editor, n)).toHaveValue(STEPS[0]);
+    await expect(editor.getByRole('button', { name: `Options for step ${n}`, exact: true })).toBeFocused();
+  }
 });
 
 test('grip, menu and add are big enough to hit, at 320 px too, and nothing sticks out', async ({ page }) => {

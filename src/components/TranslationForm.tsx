@@ -39,17 +39,20 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
   const [description, setDescription] = useState(initial.description ?? '');
   const [ingredients, setIngredients] = useState<Ingredient[]>(initial.ingredients);
   const [steps, setSteps] = useState(() => toSteps(initial.instructions));
-  const [stepsMissing, setStepsMissing] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
-    const instructions = fromSteps(steps);
-    if (!instructions) {
-      setStepsMissing(true);
-      jumpToSection(scroll.current, 'instructions');
+    // Row n here is row n of the original, and an amount is written back to it
+    // by its place: a row left out would move every later one up. So none is.
+    const emptyRow = ingredients.some((ing, i) => !ing.name.trim() && initial.ingredients[i]?.name.trim());
+    const openedSteps = toSteps(initial.instructions);
+    const emptyStep = steps.some((step, i) => !step.trim() && openedSteps[i]);
+    if (emptyRow || emptyStep) {
+      setError(t('Ingredients and steps cannot be left empty in a translation. To remove one, edit the original.'));
+      jumpToSection(scroll.current, emptyRow ? 'ingredients' : 'instructions');
       return;
     }
     setSaving(true);
@@ -58,11 +61,10 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
       await onSave({
         title: title.trim(),
         description: description.trim() || null,
-        // As the recipe editor saves them: empty rows left out, a part only when there is one.
+        // Every row, in its place; a part only when there is one.
         ingredients: ingredients
-          .filter((i) => i.name.trim())
           .map(({ group, ...rest }) => (group?.trim() ? { ...rest, group: group.trim() } : rest)),
-        instructions,
+        instructions: fromSteps(steps),
       });
       onClose();
     } catch (err) {
@@ -130,7 +132,7 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
               <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} fixedRows />
             </EditorSection>
             <EditorSection id="instructions" title={t('Instructions')}>
-              <StepsEditor steps={steps} onChange={setSteps} fixed error={stepsMissing && !fromSteps(steps) ? t('Add at least one step.') : null} />
+              <StepsEditor steps={steps} onChange={setSteps} fixed />
             </EditorSection>
           </div>
           <div className="shrink-0 space-y-3 border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 sm:px-6 sm:py-4">

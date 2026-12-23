@@ -116,3 +116,28 @@ test('an amount changed in the translation changes the recipe itself', async ({ 
   await expect(firstAmount(page)).toContainText('≈ 125 g');
   await expect(firstAmount(page).locator('[data-as-written]')).toHaveText('1 Tasse');
 });
+
+test('a row emptied in the translation is not saved, and no amount moves to another ingredient', async ({ page }) => {
+  const { recipePatches } = await pizza(page, { german: GERMAN });
+  await page.getByRole('dialog').getByTitle('More options').click();
+  await page.getByRole('button', { name: 'Edit translation' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit translation' });
+  const name = editor.getByLabel('Ingredient 1', { exact: true });
+  const before = await name.inputValue();
+
+  await name.fill('');
+  await editor.getByRole('button', { name: 'Save translation' }).click();
+  await expect(editor.getByRole('alert')).toHaveText('Ingredients and steps cannot be left empty in a translation. To remove one, edit the original.');
+  expect(recipePatches).toHaveLength(0);
+
+  await name.fill(before);
+  const step = editor.getByLabel('Step 1', { exact: true });
+  const text = await step.inputValue();
+  await step.fill(' ');
+  await editor.getByRole('button', { name: 'Save translation' }).click();
+  await expect(editor.getByRole('alert')).toBeVisible();
+  await step.fill(text);
+  await editor.getByRole('button', { name: 'Save translation' }).click();
+  await expect(editor).toHaveCount(0);
+  expect(recipePatches).toHaveLength(0);
+});
