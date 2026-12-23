@@ -205,6 +205,35 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, onS
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('All temperatures in recipes will be displayed in your preferred unit.')}</p>
                 </div>
 
+                <div className="space-y-2">
+                  <Label id="settings-units-label" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Amounts')}</Label>
+                  <div role="group" aria-labelledby="settings-units-label" className="flex gap-2">
+                    {([['metric', t('Metric')], ['original', t('As in the recipe')]] as const).map(([system, label]) => {
+                      const chosen = (local.unit_system === 'original' ? 'original' : 'metric') === system;
+                      return (
+                        <button
+                          key={system}
+                          type="button"
+                          aria-pressed={chosen}
+                          onClick={() => setLocal((p) => ({ ...p, unit_system: system === 'original' ? 'original' : null }))}
+                          className={`flex-1 py-2.5 rounded-xl text-sm font-bold border transition-colors ${
+                            chosen
+                              ? 'bg-sk-primary border-sk-primary text-white dark:text-primary-foreground'
+                              : 'bg-zinc-50 dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:border-sk-primary/40'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {local.unit_system === 'original'
+                      ? t('Cups, ounces and pounds are shown as the recipe writes them.')
+                      : t('Cups, ounces and pounds are shown in grams or millilitres, marked with ≈. Spoons stay spoons.')}
+                  </p>
+                </div>
+
                 <SettingsPicturesStyle
                   value={local.sketch_style ?? null}
                   onChange={(style) => setLocal((p) => ({ ...p, sketch_style: style }))}

@@ -106,9 +106,18 @@ export interface RecipeTranslation {
  * person's unit. Cook mode used to read the stored recipe instead, so in the
  * app it fell back to the original servings, °C and the original title.
  */
+/**
+ * An ingredient as a screen shows it: `asWritten` is the amount as the recipe
+ * writes it ("2 cups") when `amount` was converted ("≈ 250 g",
+ * src/lib/amounts.ts). Never stored.
+ */
+export interface ShownIngredient extends Ingredient {
+  asWritten?: string;
+}
+
 export interface CookShown {
   title: string;
-  ingredients: Ingredient[];
+  ingredients: ShownIngredient[];
   instructions: string;
 }
 
@@ -287,6 +296,12 @@ export interface AppSettings {
    */
   task_models: Partial<Record<AiTask, string>>;
   temperature_unit: 'C' | 'F';
+  /**
+   * Metric (default, null): cups, ounces and pounds are shown as grams or
+   * millilitres with "≈". Original: amounts as the recipe writes them.
+   * The person's own row (migration 0100).
+   */
+  unit_system?: 'metric' | 'original' | null;
   /**
    * The person's own style of pictures (migration 0092, their own row); null
    * until they choose one. Never `marker`: that one is no longer offered.

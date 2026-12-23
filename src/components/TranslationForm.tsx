@@ -98,7 +98,12 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
                 <Label htmlFor="translation-description" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Description (optional)')}</Label>
                 <Textarea id="translation-description" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[70px]" />
               </div>
-              <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} />
+              <div className="space-y-2">
+                <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} fixedRows />
+                <p data-amounts-note className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {t('Amounts are the recipe\'s own: a change here applies in every language.')}
+                </p>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="translation-instructions" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Instructions')}</Label>
                 <Textarea id="translation-instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} required className="min-h-[120px]" />

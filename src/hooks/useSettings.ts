@@ -31,8 +31,9 @@ function ownSetting(value: unknown): StyleSetting | null {
 }
 
 /** Whether a write failed only because `settings.sketch_seed` is not there yet (the minutes before migration 0095's job). */
-function missingSeedColumn(error: { code?: string; message?: string }): boolean {
-  return (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes('sketch_seed');
+/** The database does not have this column yet (the minutes before the migration job). */
+function missingColumn(error: { code?: string; message?: string }, column: string): boolean {
+  return (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes(column);
 }
 
 function sameModels(a: AppSettings, b: AppSettings): boolean {
@@ -45,6 +46,7 @@ export function useSettings(userId?: string | null) {
     gemini_model: DEFAULT_MODEL,
     task_models: {},
     temperature_unit: 'C',
+    unit_system: null,
     sketch_style: null,
     default_sketch_style: DEFAULT_SKETCH_STYLE,
   });
@@ -56,10 +58,15 @@ export function useSettings(userId?: string | null) {
   const fetchSettings = useCallback(async () => {
     if (!userId) return; // No user — keep code defaults, API uses server-side settings
 
-    const [own, global] = await Promise.all([
-      supabase.from('settings').select('temperature_unit, sketch_style').eq('user_id', userId).single(),
+    const readOwn = (columns: string) => supabase.from('settings').select(columns).eq('user_id', userId).single();
+    const [first, global] = await Promise.all([
+      readOwn('temperature_unit, sketch_style, unit_system'),
       supabase.from('settings').select('gemini_model, task_models, sketch_style').eq('id', GLOBAL_SETTINGS_ID).single(),
     ]);
+    // Before migration 0100 the row has no unit_system: read the rest without it.
+    const own = (first.error && missingColumn(first.error, 'unit_system')
+      ? await readOwn('temperature_unit, sketch_style')
+      : first) as { data: { temperature_unit?: unknown; sketch_style?: unknown; unit_system?: unknown } | null };
     const unit = own.data?.temperature_unit;
     const models = global.data;
 
@@ -74,6 +81,7 @@ export function useSettings(userId?: string | null) {
           ? models.task_models
           : {},
       temperature_unit: unit === 'C' || unit === 'F' ? unit : 'C',
+      unit_system: own.data?.unit_system === 'original' ? 'original' : null,
       sketch_style: ownSetting(own.data?.sketch_style),
       default_sketch_style: offeredStyle(models?.sketch_style) ?? DEFAULT_SKETCH_STYLE,
     });
@@ -100,11 +108,23 @@ export function useSettings(userId?: string | null) {
           return false;
         }
 
-        const row = { user_id: userId, temperature_unit: updated.temperature_unit, sketch_style: updated.sketch_style ?? null };
+        const row: Record<string, unknown> = {
+          user_id: userId,
+          temperature_unit: updated.temperature_unit,
+          sketch_style: updated.sketch_style ?? null,
+          unit_system: updated.unit_system === 'original' ? 'original' : null,
+        };
         const dealsAnew = updated.sketch_style === RANDOM_STYLE && current.current.sketch_style !== RANDOM_STYLE;
-        const write = (values: Record<string, unknown>) => supabase.from('settings').upsert(values, { onConflict: 'user_id' });
-        let { error } = await write(dealsAnew ? { ...row, sketch_seed: newStyleSeed() } : row);
-        if (error && dealsAnew && missingSeedColumn(error)) ({ error } = await write(row));
+        if (dealsAnew) row.sketch_seed = newStyleSeed();
+        const write = (values: Record<string, unknown>) => supabase.from('settings').upsert({ ...values }, { onConflict: 'user_id' });
+        let { error } = await write(row);
+        // A column a migration has not added yet is left out and the rest saved.
+        for (const column of ['unit_system', 'sketch_seed']) {
+          if (error && column in row && missingColumn(error, column)) {
+            delete row[column];
+            ({ error } = await write(row));
+          }
+        }
         if (error) {
           toast.error(t('Failed to save settings: {message}', { message: translateMessage(error.message) }));
           return false;
@@ -128,7 +148,7 @@ export function useSettings(userId?: string | null) {
           }
           if (message) {
             // The unit was saved; the models were not, so keep showing the old ones.
-            setSettings({ ...before, temperature_unit: updated.temperature_unit, sketch_style: updated.sketch_style ?? null });
+            setSettings({ ...before, temperature_unit: updated.temperature_unit, unit_system: updated.unit_system ?? null, sketch_style: updated.sketch_style ?? null });
             toast.error(t('Failed to save the AI models: {message}', { message: translateMessage(message) }));
             return true;
           }

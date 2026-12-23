@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-07',
+    date: '2026-12-23',
+    title: msg('One amount in every language'),
+    items: [
+      msg('An amount is now the same in every language a recipe is shown in. Change it in a translation and the recipe itself changes, with the shopping list and every other language.'),
+      msg('Cups, ounces and pounds are shown in grams or millilitres, marked with ≈, with the amount as the recipe writes it underneath. Spoons stay spoons. Settings → General → Amounts shows them as written instead.'),
+    ],
+  },
+  {
     id: '2027-02-06',
     date: '2026-12-22',
     title: msg('Translations you can correct'),

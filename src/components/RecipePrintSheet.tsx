@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom';
 import { parseIngredients } from '@/lib/recipeUtils';
 import { ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
-import type { Ingredient, Recipe } from '@/types';
+import type { Recipe, ShownIngredient } from '@/types';
+import { withAsWritten } from '@/lib/amounts';
 import { useT } from '@/i18n';
 import { nutritionPerYieldText, yieldText } from '@/lib/yieldUnits';
 import { cookTimePrintLabel } from '@/lib/cookLabel';
@@ -9,7 +10,7 @@ import { cookTimePrintLabel } from '@/lib/cookLabel';
 interface Props {
   recipe: Recipe;
   /** Ingredients as currently shown — scaled, translated, or AI-adjusted. */
-  ingredients: Ingredient[];
+  ingredients: ShownIngredient[];
   /** Servings the ingredients above correspond to, not the stored value. */
   servings: number;
   title?: string;
@@ -66,7 +67,7 @@ export function RecipePrintSheet({ recipe, ingredients, servings, title, descrip
             <ul className="print-sheet-ingredients">
               {section.items.map(({ ingredient: ing, index }) => (
                 <li key={index}>
-                  {ing.amount ? <strong>{ing.amount} </strong> : null}
+                  {ing.amount ? <strong>{withAsWritten(ing)} </strong> : null}
                   {ing.name}
                   {ing.details ? `, ${ing.details}` : ''}
                 </li>

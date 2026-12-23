@@ -222,6 +222,11 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'One amount in every language': 'Eine Menge in jeder Sprache',
+  'An amount is now the same in every language a recipe is shown in. Change it in a translation and the recipe itself changes, with the shopping list and every other language.':
+    'Eine Menge ist jetzt in jeder Sprache gleich, in der ein Rezept angezeigt wird. Änderst du sie in einer Übersetzung, ändert sich das Rezept selbst, mit der Einkaufsliste und allen anderen Sprachen.',
+  'Cups, ounces and pounds are shown in grams or millilitres, marked with ≈, with the amount as the recipe writes it underneath. Spoons stay spoons. Settings → General → Amounts shows them as written instead.':
+    'Cups, Unzen und Pfund werden in Gramm oder Millilitern angezeigt, mit ≈ markiert, und darunter steht die Menge, wie sie im Rezept steht. Löffel bleiben Löffel. Unter Einstellungen → Allgemein → Mengen siehst du sie stattdessen wie geschrieben.',
   'Translations you can correct': 'Übersetzungen, die du korrigieren kannst',
   'While a recipe is shown in a translation, Edit translation in the ⋯ menu changes its title, description, ingredients and steps in that language. The original stays as it is.':
     'Wird ein Rezept in einer Übersetzung angezeigt, änderst du über „Übersetzung bearbeiten“ im ⋯-Menü Titel, Beschreibung, Zutaten und Schritte in dieser Sprache. Das Original bleibt, wie es ist.',
