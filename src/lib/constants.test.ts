@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MODEL_OPTIONS, MODELS, DEFAULT_MODEL } from './constants';
+import { MODEL_OPTIONS, MODELS, DEFAULT_MODEL, RECOMMENDED_TASK_MODELS } from './constants';
 
 describe('AI model list', () => {
   it('offers the default model, so the dropdown always has a valid selection', () => {
@@ -84,5 +84,25 @@ describe('AI model list', () => {
         `${m.id} needs a paid plan but nothing says so`,
       ).toMatch(/paid plan|billing/);
     }
+  });
+});
+
+describe('recommended models per task', () => {
+  it('is the assignment the admin chose on 2026-12-22, so "Use recommended" keeps it', () => {
+    // The admin moved every task but scaling up a tier and asked for that to be
+    // the recommendation shown in Settings. Row 1 holds the same assignment.
+    expect(RECOMMENDED_TASK_MODELS).toEqual({
+      extract: 'claude-opus-5-6',
+      photo: 'claude-opus-5-6',
+      translate: 'claude-opus-5-6',
+      suggest: 'claude-sonnet-5-6',
+      tag: 'claude-sonnet-5-6',
+      nutrition: 'claude-sonnet-5-6',
+      scale: 'claude-haiku-5-5',
+      ask: 'claude-sonnet-5-6',
+      shopping: 'claude-sonnet-5-6',
+      scene: 'claude-sonnet-5-6',
+      surprise: 'claude-opus-5-6',
+    });
   });
 });

@@ -116,8 +116,8 @@ export const AI_TASKS: AiTaskInfo[] = [
   {
     task: 'extract',
     label: msg('Recipe extraction'),
-    description: msg('Reading a recipe off a web page, a PDF, a screenshot or pasted text. The text is already digital and clean, so Sonnet reads it reliably and quickly.'),
-    recommended: 'claude-sonnet-5-6',
+    description: msg('Reading a recipe off a web page, a PDF, a screenshot or pasted text. A mistake shows up in the recipe at once, and it happens rarely, so it runs on Opus.'),
+    recommended: 'claude-opus-5-6',
   },
   {
     task: 'photo',
@@ -128,20 +128,20 @@ export const AI_TASKS: AiTaskInfo[] = [
   {
     task: 'translate',
     label: msg('Translation'),
-    description: msg('Rewriting a recipe in another language. Wrong quantities or mistranslated techniques are hard to notice, so this is worth a stronger model.'),
-    recommended: 'claude-sonnet-5-6',
+    description: msg('Rewriting a recipe in another language. Wrong quantities or mistranslated techniques are hard to notice, so it runs on Opus.'),
+    recommended: 'claude-opus-5-6',
   },
   {
     task: 'suggest',
     label: msg('Recipe suggestions'),
-    description: msg('Picking recipes that match the ingredients you have. Most of the work is done by the embedding search; the model only ranks the shortlist.'),
-    recommended: 'claude-haiku-5-5',
+    description: msg('Picking recipes that match the ingredients you have. The embedding search finds a shortlist; judging what fits needs some sense of cooking, so it runs on Sonnet.'),
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'tag',
     label: msg('Tagging'),
-    description: msg('Assigning tags to a recipe whose text is already available. Short, structured, and forgiving of a cheaper model.'),
-    recommended: 'claude-haiku-5-5',
+    description: msg('Assigning tags to a recipe, and writing how the dish looks, what lies beside it in a picture, search words and questions. The pictures are painted from that description, so it runs on Sonnet.'),
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'nutrition',
@@ -164,8 +164,8 @@ export const AI_TASKS: AiTaskInfo[] = [
   {
     task: 'shopping',
     label: msg('Shopping list'),
-    description: msg('Merging the meal plan into one list and grouping it by aisle. Repetitive and well within a cheap model.'),
-    recommended: 'claude-haiku-5-5',
+    description: msg('Merging the meal plan into one list, grouping it by aisle and leaving out what the pantry covers. Merging the same food written differently needs some judgement, so it runs on Sonnet.'),
+    recommended: 'claude-sonnet-5-6',
   },
   {
     task: 'scene',
