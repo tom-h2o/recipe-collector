@@ -61,7 +61,8 @@ test('the translation on screen is edited, and the recipe shows the correction',
 
   await expect(editor.getByText('You are editing the German translation.')).toBeVisible();
   await expect(editor.getByLabel('Title')).toHaveValue('Klassische Pizza Margherita');
-  await expect(editor.getByLabel('Instructions')).toHaveValue('Teig vorbereiten.\nBacken.');
+  await expect(editor.getByLabel('Step 1', { exact: true })).toHaveValue('Teig vorbereiten.');
+  await expect(editor.getByLabel('Step 2', { exact: true })).toHaveValue('Backen.');
   // Nothing that belongs to the recipe itself.
   await expect(editor.getByText('Recipe Image')).toHaveCount(0);
   await expect(editor.getByText('Original Language')).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from 'react';
-import { Link, Camera, ImagePlus, X, Plus, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, FileText, ClipboardPaste, Globe, PenLine, CircleCheck } from 'lucide-react';
+import { Camera, ImagePlus, X, Plus, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, FileText, ClipboardPaste, Globe, PenLine, CircleCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,10 @@ import { imageKind } from '@/lib/imageKind';
 import { uploadRecipeImage, attachRecipeImages, addCoverToGallery } from '@/hooks/useRecipeImages';
 import { VaultAnimation } from '@/components/VaultAnimation';
 import { IngredientRowsEditor } from '@/components/IngredientRowsEditor';
+import { StepsEditor } from '@/components/editor/StepsEditor';
+import { EditorJumpBar, EditorSection } from '@/components/editor/EditorSections';
+import { jumpToSection } from '@/lib/jumpToSection';
+import { fromSteps, toSteps } from '@/lib/editorSteps';
 import { useT, msg, translateMessage } from '@/i18n';
 import { cookTimeFieldLabel } from '@/lib/cookLabel';
 import { rich } from '@/i18n/rich';
@@ -135,7 +139,10 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
-  const [instructions, setInstructions] = useState('');
+  const [steps, setSteps] = useState<string[]>(['']);
+  // Saving was tried without a step; said until there is one.
+  const [stepsMissing, setStepsMissing] = useState(false);
+  const editorScroll = useRef<HTMLDivElement>(null);
   const [imageUrl, setImageUrl] = useState('');
   const [servings, setServings] = useState('');
   // What the number counts. Null until chosen or read: a recipe whose unit
@@ -152,13 +159,13 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
     // A read still running belongs to the dialog as it was: stop it.
     abortRef.current?.abort();
     abortRef.current = null;
-    setReading(null); setReadDone(false); setImportError(null); setFilledFrom(null);
+    setReading(null); setReadDone(false); setImportError(null); setFilledFrom(null); setStepsMissing(false);
     setStep(editingRecipe ? 'edit' : 'choose');
     if (editingRecipe) {
       setTitle(editingRecipe.title);
       setDescription(editingRecipe.description || '');
       setIngredients(parseIngredients(editingRecipe.ingredients));
-      setInstructions(editingRecipe.instructions || '');
+      setSteps(toSteps(editingRecipe.instructions));
       setImageUrl(editingRecipe.image_url || '');
       setServings(editingRecipe.servings ? String(editingRecipe.servings) : '');
       setYieldUnit(isYieldUnit(editingRecipe.yield_unit) ? editingRecipe.yield_unit : null);
@@ -169,7 +176,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
       setOriginalLanguage(editingRecipe.original_language || null);
     } else {
       setTitle(''); setDescription(''); setIngredients([]);
-      setInstructions(''); setImageUrl(''); setServings(''); setYieldUnit(null);
+      setSteps(['']); setImageUrl(''); setServings(''); setYieldUnit(null);
       setPrepTime(''); setCookTime('');
       setExtractUrl(''); setSourceUrl(''); setSourceName(''); setUrlProblem(null);
       setOriginalLanguage(null);
@@ -238,7 +245,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
     setYieldUnit(isYieldUnit(data.yield_unit) ? data.yield_unit : null);
     setPrepTime(data.prep_time_mins ? String(data.prep_time_mins) : '');
     setCookTime(data.cook_time_mins ? String(data.cook_time_mins) : '');
-    setInstructions(data.instructions || '');
+    setSteps(toSteps(data.instructions));
     setOriginalLanguage(data.original_language && data.original_language.length === 2 ? data.original_language : null);
     if (Array.isArray(data.ingredients)) setIngredients(parseIngredients(data.ingredients));
   }
@@ -359,6 +366,12 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
 
   async function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
+    const instructions = fromSteps(steps);
+    if (!instructions) {
+      setStepsMissing(true);
+      jumpToSection(editorScroll.current, 'instructions');
+      return;
+    }
     setIsSaving(true);
     try {
       // Every photo the user gave us is kept, not just the one used as the cover.
@@ -461,6 +474,8 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
 
   const primary = 'w-full h-11 rounded-full font-semibold text-base bg-sk-primary hover:bg-sk-primary-container text-white dark:text-primary-foreground border-0';
 
+  const fieldLabel = 'font-semibold text-zinc-700 dark:text-zinc-300';
+
   const importError_ = importError && (
     <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{importError}</p>
   );
@@ -534,126 +549,149 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
   } else if (step === 'edit') {
     content = (
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-        <div className="overflow-y-auto flex-1 p-6 pb-2">
+        <div ref={editorScroll} className="overflow-y-auto flex-1 px-4 pt-5 pb-6 sm:px-6">
           {!editingRecipe && back('choose')}
           {heading(
             editingRecipe ? t('Edit recipe') : t('New recipe'),
-            editingRecipe ? t('Update the details of your recipe.') : filledFrom ? undefined : t('Fill in the details by hand.'),
+            editingRecipe || filledFrom ? undefined : t('Fill in the details by hand.'),
           )}
-          <div className="space-y-4 py-2">
           {filledFrom && (
-            <p className="flex items-start gap-2 rounded-xl bg-sk-primary-fixed/40 dark:bg-primary/15 px-3 py-2.5 text-sm text-sk-on-surface dark:text-foreground">
+            <p className="mt-3 flex items-start gap-2 rounded-xl bg-sk-primary-fixed/40 dark:bg-primary/15 px-3 py-2.5 text-sm text-sk-on-surface dark:text-foreground">
               <CircleCheck className="w-4 h-4 mt-0.5 shrink-0 text-sk-primary dark:text-primary" aria-hidden="true" />
               <span>{rich(t, 'Read from <b>{source}</b>. Check it over, then save.', { b: (text) => <b>{text}</b> }, { source: filledFrom })}</span>
             </p>
           )}
+          <EditorJumpBar
+            scrollRef={editorScroll}
+            sections={[
+              { id: 'basics', label: t('Basics') },
+              { id: 'ingredients', label: t('Ingredients') },
+              { id: 'instructions', label: t('Instructions') },
+            ]}
+          />
 
-          <div className="space-y-2">
-            <Label htmlFor="title" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Title')}</Label>
-            <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('e.g. Spaghetti Bolognese')} required />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
-            {/* The number and what it counts: 4 servings, 50 pieces, 1 loaf. */}
-            <div className="space-y-2">
-              <Label htmlFor="servings" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Makes')}</Label>
-              <div className="flex gap-2">
-                <Input id="servings" type="number" min="1" value={servings} onChange={(e) => setServings(e.target.value)} placeholder={t('e.g. 4')} className="w-20 shrink-0" />
-                <select
-                  aria-label={t('What the number counts')}
-                  value={yieldUnit ?? 'servings'}
-                  onChange={(e) => setYieldUnit(e.target.value as YieldUnit)}
-                  className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100"
-                >
-                  {YIELD_UNIT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-                </select>
+          <EditorSection id="basics" title={t('Basics')}>
+            <div className="space-y-1.5">
+              <Label htmlFor="title" className={fieldLabel}>{t('Title')}</Label>
+              <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('e.g. Spaghetti Bolognese')} required className="h-10" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="description" className={fieldLabel}>{t('Description (optional)')}</Label>
+              <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('A quick summary of the dish...')} className="min-h-[70px]" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              {/* The number and what it counts: 4 servings, 50 pieces, 1 loaf. */}
+              <div className="col-span-2 space-y-1.5 sm:col-span-1">
+                <Label htmlFor="servings" className={fieldLabel}>{t('Makes')}</Label>
+                <div className="flex gap-2">
+                  <Input id="servings" type="number" min="1" value={servings} onChange={(e) => setServings(e.target.value)} placeholder={t('e.g. 4')} className="h-10 w-20 shrink-0" />
+                  <select
+                    aria-label={t('What the number counts')}
+                    value={yieldUnit ?? 'servings'}
+                    onChange={(e) => setYieldUnit(e.target.value as YieldUnit)}
+                    className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-2 text-base md:text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100"
+                  >
+                    {YIELD_UNIT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="prep-time" className={fieldLabel}>{t('Prep')} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>
+                <Input id="prep-time" type="number" min="0" value={prepTime} onChange={(e) => setPrepTime(e.target.value)} placeholder="15" className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="cook-time" className={fieldLabel}>{t(cookTimeFieldLabel(editingRecipe, !editingRecipe))} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>
+                <Input id="cook-time" type="number" min="0" value={cookTime} onChange={(e) => setCookTime(e.target.value)} placeholder="30" className="h-10" />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="prep-time" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Prep')} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>
-              <Input id="prep-time" type="number" min="0" value={prepTime} onChange={(e) => setPrepTime(e.target.value)} placeholder="15" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="cook-time" className="font-semibold text-zinc-700 dark:text-zinc-300">{t(cookTimeFieldLabel(editingRecipe, !editingRecipe))} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('mins')}</span></Label>
-              <Input id="cook-time" type="number" min="0" value={cookTime} onChange={(e) => setCookTime(e.target.value)} placeholder="30" />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Recipe Image')}</Label>
-            <div className="flex gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={imagePreview ? undefined : 'image'} className={fieldLabel}>{t('Recipe Image')}</Label>
+              <div className="flex items-center gap-2">
                 {imagePreview ? (
-                  <div className="relative flex-1">
-                    <img src={imagePreview} alt={t('Preview')} className="h-8 w-full object-cover rounded-lg border border-zinc-200 dark:border-zinc-700" />
+                  <div className="relative">
+                    <img src={imagePreview} alt={t('Preview')} className="h-20 w-28 rounded-lg border border-zinc-200 object-cover dark:border-zinc-700" />
                     <button
                       type="button"
+                      aria-label={t('Remove')}
                       onClick={() => { setImageFile(null); setImagePreview(null); }}
-                      className="absolute -top-1.5 -right-1.5 p-0.5 rounded-full bg-zinc-500 text-white hover:bg-zinc-700"
+                      className="absolute right-0 top-0 flex size-11 items-start justify-end p-1.5"
                     >
-                      <X className="w-3 h-3" />
+                      <span className="rounded-full bg-black/60 p-1 text-white"><X className="size-3.5" aria-hidden="true" /></span>
                     </button>
                   </div>
                 ) : (
-                  <Input id="image" type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." className="flex-1" />
+                  <Input id="image" type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://..." className="h-10 min-w-0 flex-1" />
                 )}
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
-                  className="shrink-0 p-2 rounded-lg border border-sk-outline-variant/40 dark:border-border text-sk-outline hover:text-sk-primary hover:border-sk-primary transition-colors"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-sk-outline-variant/40 dark:border-border text-sk-outline hover:text-sk-primary hover:border-sk-primary transition-colors"
                   title={t('Upload image')}
                 >
-                  <ImagePlus className="w-4 h-4" />
+                  <ImagePlus className="size-5" />
                 </button>
                 <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImageSelect} />
               </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="description" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Description (optional)')}</Label>
-            <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('A quick summary of the dish...')} className="min-h-[70px]" />
-          </div>
-          <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} />
-          <div className="space-y-2">
-            <Label htmlFor="instructions" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Instructions')}</Label>
-            <Textarea id="instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder={t('Step by step instructions...')} required className="min-h-[120px]" />
-          </div>
+            </div>
+          </EditorSection>
 
-          {/* Original Language */}
-          <div className="space-y-2">
-            <Label htmlFor="original-language" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Original Language')} {originalLanguage && `(${originalLanguage})`}</Label>
-            <Select value={originalLanguage ?? ''} onValueChange={(v) => setOriginalLanguage(v && v.length > 0 ? v : null)}>
-              <SelectTrigger id="original-language" className="w-full">
-                <SelectValue placeholder={t('Auto-detected language...')} />
-              </SelectTrigger>
-              <SelectContent>
-                {LANGUAGES.map((lang) => (
-                  <SelectItem key={lang.code} value={lang.code}>
-                    {lang.flag} {lang.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Language the recipe is written in. Auto-detected during extraction, but can be corrected here.')}</p>
-          </div>
+          <EditorSection id="ingredients" title={t('Ingredients')}>
+            <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} />
+          </EditorSection>
 
-          {/* Source */}
-          <div className="border-t border-zinc-100 dark:border-zinc-800 pt-4 space-y-3">
-            <Label className="font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-2">
-              <Link className="w-4 h-4 text-zinc-400" /> {t('Source')} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('optional')}</span>
-            </Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <EditorSection id="instructions" title={t('Instructions')}>
+            <StepsEditor
+              steps={steps}
+              onChange={setSteps}
+              error={stepsMissing && !fromSteps(steps) ? t('Add at least one step.') : null}
+            />
+          </EditorSection>
+
+          {/* What is rarely touched. Open after reading a recipe in, when it is
+              there to be checked. An address the browser refuses has to be
+              seen, or saving would do nothing and not say why. */}
+          <details
+            key={filledFrom ?? ''}
+            open={!!filledFrom}
+            onInvalidCapture={(e) => { e.currentTarget.open = true; }}
+            className="group mt-5 border-t border-sk-outline-variant/40 dark:border-zinc-800"
+          >
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="font-serif text-xl text-sk-on-surface dark:text-foreground">{t('More')}</span>
+              <span className="text-sm text-zinc-500 dark:text-zinc-400">{t('Language and source')}</span>
+              <ChevronDown className="ml-auto size-5 text-sk-outline transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="source-name" className="text-xs text-zinc-500 dark:text-zinc-400">{t('Display name')}</Label>
-                <Input id="source-name" value={sourceName} onChange={(e) => setSourceName(e.target.value)} placeholder={t("e.g. NYT Cooking, Grandma's book")} />
+                <Label htmlFor="original-language" className={fieldLabel}>{t('Original Language')} {originalLanguage && `(${originalLanguage})`}</Label>
+                <Select value={originalLanguage ?? ''} onValueChange={(v) => setOriginalLanguage(v && v.length > 0 ? v : null)}>
+                  <SelectTrigger id="original-language" className="w-full">
+                    <SelectValue placeholder={t('Auto-detected language...')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LANGUAGES.map((lang) => (
+                      <SelectItem key={lang.code} value={lang.code}>
+                        {lang.flag} {lang.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Language the recipe is written in. Auto-detected during extraction, but can be corrected here.')}</p>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="source-url" className="text-xs text-zinc-500 dark:text-zinc-400">{t('URL (optional)')}</Label>
-                <Input id="source-url" type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://..." />
+                <Label htmlFor="source-name" className={fieldLabel}>{t('Source')} <span className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{t('optional')}</span></Label>
+                <Input id="source-name" value={sourceName} onChange={(e) => setSourceName(e.target.value)} placeholder={t("e.g. NYT Cooking, Grandma's book")} className="h-10" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="source-url" className={fieldLabel}>{t('URL (optional)')}</Label>
+                <Input id="source-url" type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://..." className="h-10" />
               </div>
             </div>
-          </div>
-          </div>
+          </details>
         </div>
 
         {/* Sticky save footer */}
-        <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 px-6 py-4">
+        <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 sm:px-6 sm:py-4">
           <Button type="submit" disabled={isSaving || isUploadingImage} className={primary}>
             {savingLabel}
           </Button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Languages, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { IngredientRowsEditor } from '@/components/IngredientRowsEditor';
+import { StepsEditor } from '@/components/editor/StepsEditor';
+import { EditorJumpBar, EditorSection } from '@/components/editor/EditorSections';
+import { jumpToSection } from '@/lib/jumpToSection';
+import { fromSteps, toSteps } from '@/lib/editorSteps';
 import { useT, translateMessage } from '@/i18n';
 import type { TranslationText } from '@/hooks/useRecipeTranslations';
 import type { Ingredient } from '@/types';
@@ -34,12 +38,20 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
   const [title, setTitle] = useState(initial.title);
   const [description, setDescription] = useState(initial.description ?? '');
   const [ingredients, setIngredients] = useState<Ingredient[]>(initial.ingredients);
-  const [instructions, setInstructions] = useState(initial.instructions);
+  const [steps, setSteps] = useState(() => toSteps(initial.instructions));
+  const [stepsMissing, setStepsMissing] = useState(false);
+  const scroll = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.SyntheticEvent) {
     e.preventDefault();
+    const instructions = fromSteps(steps);
+    if (!instructions) {
+      setStepsMissing(true);
+      jumpToSection(scroll.current, 'instructions');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -50,7 +62,7 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
         ingredients: ingredients
           .filter((i) => i.name.trim())
           .map(({ group, ...rest }) => (group?.trim() ? { ...rest, group: group.trim() } : rest)),
-        instructions: instructions.trim(),
+        instructions,
       });
       onClose();
     } catch (err) {
@@ -72,47 +84,57 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
         ><X className="w-4 h-4" /></button>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="overflow-y-auto flex-1 p-6 pb-2">
+          <div ref={scroll} className="overflow-y-auto flex-1 px-4 pt-5 pb-6 sm:px-6">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold pr-10">{t('Edit translation')}</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="flex items-start gap-2 rounded-xl bg-sk-primary-fixed/40 dark:bg-primary/15 px-3 py-2.5 text-sm text-sk-on-surface dark:text-foreground">
-                <Languages className="w-4 h-4 mt-0.5 shrink-0 text-sk-primary dark:text-primary" aria-hidden="true" />
-                <div className="space-y-1">
-                  <DialogDescription className="text-sm text-sk-on-surface dark:text-foreground">{t('You are editing the {language} translation.', { language: languageName })}</DialogDescription>
-                  <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">
-                    {t('Photos, tags, servings and times belong to the recipe itself.')}{' '}
-                    <button type="button" onClick={onEditOriginal} className="font-semibold text-sk-primary dark:text-primary underline underline-offset-2">
-                      {t('Edit the original')}
-                    </button>
-                  </p>
-                </div>
+            <div className="mt-3 flex items-start gap-2 rounded-xl bg-sk-primary-fixed/40 dark:bg-primary/15 px-3 py-2.5 text-sm text-sk-on-surface dark:text-foreground">
+              <Languages className="w-4 h-4 mt-0.5 shrink-0 text-sk-primary dark:text-primary" aria-hidden="true" />
+              <div className="space-y-1">
+                <DialogDescription className="text-sm text-sk-on-surface dark:text-foreground">{t('You are editing the {language} translation.', { language: languageName })}</DialogDescription>
+                <p className="text-xs text-sk-on-surface-variant dark:text-muted-foreground">
+                  {t('Photos, tags, servings and times belong to the recipe itself.')}{' '}
+                  <button type="button" onClick={onEditOriginal} className="font-semibold text-sk-primary dark:text-primary underline underline-offset-2">
+                    {t('Edit the original')}
+                  </button>
+                </p>
               </div>
-
-              <div className="space-y-2">
+            </div>
+            <EditorJumpBar
+              scrollRef={scroll}
+              sections={[
+                { id: 'basics', label: t('Basics') },
+                { id: 'ingredients', label: t('Ingredients') },
+                { id: 'instructions', label: t('Instructions') },
+              ]}
+            />
+            <EditorSection id="basics" title={t('Basics')}>
+              <div className="space-y-1.5">
                 <Label htmlFor="translation-title" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Title')}</Label>
-                <Input id="translation-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+                <Input id="translation-title" value={title} onChange={(e) => setTitle(e.target.value)} required className="h-10" />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="translation-description" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Description (optional)')}</Label>
                 <Textarea id="translation-description" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[70px]" />
               </div>
-              <div className="space-y-2">
-                <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} fixedRows />
+            </EditorSection>
+            <EditorSection
+              id="ingredients"
+              title={t('Ingredients')}
+              hint={
                 <p data-amounts-note className="text-xs text-zinc-500 dark:text-zinc-400">
                   {t('Amounts are the recipe\'s own: a change here applies in every language.')}
                 </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="translation-instructions" className="font-semibold text-zinc-700 dark:text-zinc-300">{t('Instructions')}</Label>
-                <Textarea id="translation-instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} required className="min-h-[120px]" />
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('One step per line.')}</p>
-              </div>
-              {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</p>}
-            </div>
+              }
+            >
+              <IngredientRowsEditor ingredients={ingredients} onChange={setIngredients} fixedRows />
+            </EditorSection>
+            <EditorSection id="instructions" title={t('Instructions')}>
+              <StepsEditor steps={steps} onChange={setSteps} fixed error={stepsMissing && !fromSteps(steps) ? t('Add at least one step.') : null} />
+            </EditorSection>
           </div>
-          <div className="shrink-0 border-t border-zinc-200 dark:border-zinc-800 px-6 py-4">
+          <div className="shrink-0 space-y-3 border-t border-zinc-200 dark:border-zinc-800 px-4 py-3 sm:px-6 sm:py-4">
+            {error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2.5 text-sm text-destructive">{error}</p>}
             <Button type="submit" disabled={saving} className="w-full h-11 rounded-full font-semibold text-base bg-sk-primary hover:bg-sk-primary-container text-white dark:text-primary-foreground border-0">
               {saving ? t('Saving...') : t('Save translation')}
             </Button>
