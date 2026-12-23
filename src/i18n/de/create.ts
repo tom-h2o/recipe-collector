@@ -65,7 +65,7 @@ const create: Record<string, string> = {
   'A quick summary of the dish...': 'Kurz, worum es bei dem Gericht geht…',
   'qty': 'Menge',
   'ingredient': 'Zutat',
-  'prep notes (optional)': 'Hinweise zur Vorbereitung (optional)',
+  'prep notes (optional)': 'Hinweis (optional)',
   part: 'Teil',
   'Part of the dish for ingredient {n}': 'Teil des Gerichts für Zutat {n}',
   'A recipe in parts (dough, filling): give each ingredient its part, and the list is shown under a heading per part.': 'Rezept in Teilen (Teig, Füllung)? Gib jeder Zutat ihren Teil, dann steht die Liste unter einer Überschrift pro Teil.',

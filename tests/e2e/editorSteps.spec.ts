@@ -77,12 +77,32 @@ test('the bar jumps to the steps, below itself, and one step is changed alone', 
   await expect(bar.getByRole('button', { name: 'Instructions' })).toHaveAttribute('aria-current', 'true');
   await expect(step(editor, 1)).toBeInViewport();
   const barBox = (await bar.boundingBox())!;
+  // At the very top of the form: no text shows above it.
+  expect(barBox.y - (await editor.locator('form > div').first().boundingBox())!.y).toBeLessThanOrEqual(1);
   const heading = (await editor.getByRole('heading', { name: 'Instructions' }).boundingBox())!;
   expect(heading.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
 
   await step(editor, 5).fill('Bake it longer.');
   expect((await saved()).instructions).toBe(STEPS.with(4, 'Bake it longer.').join('\n'));
 });
+
+const LONG = 'Knead the flour, the milk and a pinch of salt into a smooth dough, cover it and let it rise in a warm place for an hour.';
+for (const grows of [true, false]) {
+  test(`a step's whole text is on screen${grows ? '' : ', in a browser that does not grow fields by itself'}`, async ({ page }) => {
+    if (!grows) {
+      await page.addInitScript(() => {
+        CSS.supports = () => false;
+        document.addEventListener('DOMContentLoaded', () => {
+          document.head.insertAdjacentHTML('beforeend', '<style>textarea { field-sizing: fixed !important }</style>');
+        });
+      });
+    }
+    const { editor } = await openEditor(page);
+    await step(editor, 2).fill(LONG);
+    for (const n of [1, 2]) expect(await step(editor, n).evaluate((el) => el.scrollHeight - el.clientHeight), `step ${n}`).toBeLessThanOrEqual(0);
+    expect((await step(editor, 2).boundingBox())!.height).toBeGreaterThan(80);
+  });
+}
 
 test('scrolling by hand marks the section in view', async ({ page }) => {
   const { editor } = await openEditor(page);

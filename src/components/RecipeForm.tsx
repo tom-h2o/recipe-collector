@@ -549,12 +549,16 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
   } else if (step === 'edit') {
     content = (
       <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-        <div ref={editorScroll} className="overflow-y-auto flex-1 px-4 pt-5 pb-6 sm:px-6">
-          {!editingRecipe && back('choose')}
-          {heading(
-            editingRecipe ? t('Edit recipe') : t('New recipe'),
-            editingRecipe || filledFrom ? undefined : t('Fill in the details by hand.'),
-          )}
+        <div ref={editorScroll} className="overflow-y-auto flex-1 px-4 pb-6 sm:px-6">
+          {/* Room above the title is its own padding: the scroll area's would
+              hold the jump bar that far from the top, with text showing over it. */}
+          <div className="pt-5">
+            {!editingRecipe && back('choose')}
+            {heading(
+              editingRecipe ? t('Edit recipe') : t('New recipe'),
+              editingRecipe || filledFrom ? undefined : t('Fill in the details by hand.'),
+            )}
+          </div>
           {filledFrom && (
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-sk-primary-fixed/40 dark:bg-primary/15 px-3 py-2.5 text-sm text-sk-on-surface dark:text-foreground">
               <CircleCheck className="w-4 h-4 mt-0.5 shrink-0 text-sk-primary dark:text-primary" aria-hidden="true" />

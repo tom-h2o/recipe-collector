@@ -84,7 +84,7 @@ export function IngredientRowsEditor({ ingredients, onChange, fixedRows = false 
                 onChange={(e) => edit(i, { details: e.target.value })}
                 placeholder={t('prep notes (optional)')}
                 aria-label={t('Prep notes for ingredient {n}', { n: i + 1 })}
-                className="h-9 min-w-0 flex-1 text-zinc-600 dark:text-zinc-400"
+                className="h-9 min-w-0 flex-1"
               />
               {/* The part of the dish ("Teig", "Füllung"); the parts
                   already used are offered as suggestions. */}
@@ -94,7 +94,7 @@ export function IngredientRowsEditor({ ingredients, onChange, fixedRows = false 
                 placeholder={t('part')}
                 list={partsListId}
                 aria-label={t('Part of the dish for ingredient {n}', { n: i + 1 })}
-                className="h-9 w-24 shrink-0 text-zinc-600 sm:w-32 dark:text-zinc-400"
+                className="h-9 w-24 shrink-0 sm:w-32"
               />
             </div>
           </SortableCard>

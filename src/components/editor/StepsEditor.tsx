@@ -37,7 +37,7 @@ export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
     if (!growsByItself) {
       fields.forEach((el) => {
         el.style.height = 'auto';
-        el.style.height = `${el.scrollHeight}px`;
+        el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
       });
     }
     const target = goTo.current;
@@ -85,7 +85,7 @@ export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
               <button
                 type="button"
                 onClick={() => insertAt(i + 1)}
-                className="flex h-11 w-full items-center justify-center gap-1.5 text-xs font-medium text-sk-outline transition-colors hover:text-sk-primary dark:text-zinc-400 dark:hover:text-primary"
+                className="relative -my-1 flex h-11 w-full items-center justify-center gap-1.5 text-xs font-medium text-sk-outline transition-colors hover:text-sk-primary dark:text-zinc-400 dark:hover:text-primary"
               >
                 <Plus className="size-3.5" aria-hidden="true" /> {t('Add a step here')}
               </button>
@@ -98,7 +98,7 @@ export function StepsEditor({ steps, onChange, fixed = false, error }: Props) {
               onKeyDown={(event) => { if (fixed && event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault(); }}
               placeholder={t('What happens in this step?')}
               rows={1}
-              className="min-h-11 resize-none rounded-xl border-transparent px-3 pt-1 pb-3 leading-relaxed dark:border-transparent dark:bg-transparent"
+              className="[field-sizing:content] min-h-11 resize-none rounded-xl border-transparent px-3 pt-0.5 pb-3 leading-relaxed dark:border-transparent dark:bg-transparent"
             />
           </SortableCard>
         ))}

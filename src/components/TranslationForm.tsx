@@ -84,8 +84,8 @@ export function TranslationForm({ initial, languageName, onClose, onSave, onEdit
         ><X className="w-4 h-4" /></button>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div ref={scroll} className="overflow-y-auto flex-1 px-4 pt-5 pb-6 sm:px-6">
-            <DialogHeader>
+          <div ref={scroll} className="overflow-y-auto flex-1 px-4 pb-6 sm:px-6">
+            <DialogHeader className="pt-5">
               <DialogTitle className="text-2xl font-bold pr-10">{t('Edit translation')}</DialogTitle>
             </DialogHeader>
             <div className="mt-3 flex items-start gap-2 rounded-xl bg-sk-primary-fixed/40 dark:bg-primary/15 px-3 py-2.5 text-sm text-sk-on-surface dark:text-foreground">
