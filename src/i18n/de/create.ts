@@ -83,6 +83,7 @@ const create: Record<string, string> = {
   'Move up': 'Nach oben',
   'Move down': 'Nach unten',
   'Options for step {n}': 'Optionen für Schritt {n}',
+  'Ingredient {n}': 'Zutat {n}',
   'Options for ingredient {n}': 'Optionen für Zutat {n}',
   'Add at least one step.': 'Füge mindestens einen Schritt hinzu.',
   'Step by step instructions...': 'Die Zubereitung, Schritt für Schritt…',

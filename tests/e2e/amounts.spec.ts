@@ -104,7 +104,7 @@ test('an amount changed in the translation changes the recipe itself', async ({ 
   await expect(editor.getByLabel('Amount for ingredient 2')).toHaveValue('200g');
   await expect(editor.getByText("Amounts are the recipe's own: a change here applies in every language.")).toBeVisible();
   // Row n is row n of the recipe: no moving, removing or adding rows here.
-  await expect(editor.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Add ingredient' })).toHaveCount(0);
 
   await editor.getByLabel('Amount for ingredient 1').fill('1 Tasse');
   await editor.getByRole('button', { name: 'Save translation' }).click();
