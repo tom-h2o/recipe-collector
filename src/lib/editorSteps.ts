@@ -28,14 +28,15 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 }
 
 /**
- * The steps that take a step's place when text is pasted into it: a step per
- * pasted line, with what stood before the cursor (or selection) in front of
- * the first and what stood after it behind the last.
+ * What a step's field holds after typing, as steps: a line break ends a step.
+ * Read from the field's whole value, not from the key that was pressed, since
+ * a phone's keyboard may report no Enter key at all. Pressing Enter at the end
+ * therefore gives an empty step to go on in; blank lines in pasted text give
+ * none.
  */
-export function pasteIntoStep(step: string, selStart: number, selEnd: number, pasted: string): string[] {
-  const lines = pasted.split(/[\r\n]+/).filter((line) => line.trim());
-  if (lines.length === 0) lines.push('');
-  lines[0] = step.slice(0, selStart) + lines[0];
-  lines[lines.length - 1] += step.slice(selEnd);
-  return lines;
+export function splitStep(value: string, pasted: boolean): string[] {
+  const lines = value.split(/\r?\n/);
+  if (!pasted) return lines;
+  const written = lines.filter((line) => line.trim());
+  return written.length > 0 ? written : [''];
 }

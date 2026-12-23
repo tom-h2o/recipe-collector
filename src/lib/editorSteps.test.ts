@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromSteps, moveItem, pasteIntoStep, toSteps } from './editorSteps';
+import { fromSteps, moveItem, splitStep, toSteps } from './editorSteps';
 
 describe('toSteps', () => {
   it('takes one step per line, without blank lines and stray spaces', () => {
@@ -40,21 +40,18 @@ describe('moveItem', () => {
   });
 });
 
-describe('pasteIntoStep', () => {
-  it('puts the lines where the cursor is and loses nothing around it', () => {
-    expect(pasteIntoStep('Mix well.', 4, 4, 'A\nB ')).toEqual(['Mix A', 'B well.']);
+describe('splitStep', () => {
+  it('is the step itself while it has no line break', () => {
+    expect(splitStep('Mix. ', false)).toEqual(['Mix. ']);
   });
 
-  it('replaces what was selected and skips blank lines', () => {
-    expect(pasteIntoStep('Mix.', 0, 4, 'One\r\n\r\nTwo')).toEqual(['One', 'Two']);
+  it('ends the step at Enter, with an empty one to go on in', () => {
+    expect(splitStep('Mix.\n', false)).toEqual(['Mix.', '']);
+    expect(splitStep('Mix.\nBake.', false)).toEqual(['Mix.', 'Bake.']);
   });
 
-  it('stays one step for a single line', () => {
-    expect(pasteIntoStep('Mix.', 3, 3, 'x')).toEqual(['Mixx.']);
-    expect(pasteIntoStep('Mix.', 4, 4, ' Rest.\n')).toEqual(['Mix. Rest.']);
-  });
-
-  it('keeps the step when only blank lines are pasted', () => {
-    expect(pasteIntoStep('Mix.', 4, 4, '\n\n')).toEqual(['Mix.']);
+  it('makes a step per pasted line and skips blank ones', () => {
+    expect(splitStep('Mix A\r\n\r\nB well.\n', true)).toEqual(['Mix A', 'B well.']);
+    expect(splitStep('\n\n', true)).toEqual(['']);
   });
 });
