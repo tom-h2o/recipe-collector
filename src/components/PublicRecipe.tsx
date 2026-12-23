@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Flame, Printer, Minus, Plus, RotateCcw, ArrowRight, Languages, Thermometer } from 'lucide-react';
 import { RecipeColumns, RecipeHero, SectionLabel, IngredientTable, NutritionTiles, StepList, RecipeTimes, SourceLink } from '@/components/recipe/RecipeParts';
-import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
+import { parseIngredients } from '@/lib/recipeUtils';
+import { shownAmount } from '@/lib/amounts';
 import { withGroupFrom } from '@/lib/ingredientGroups';
 import { convertTemperaturesInText } from '@/lib/temperatureUtils';
 import { CookMode } from '@/components/CookMode';
@@ -10,7 +11,7 @@ import { usePrintTitle } from '@/hooks/usePrintTitle';
 import { supabase } from '@/lib/supabase';
 import { LANGUAGES } from '@/lib/constants';
 import { APP_NAME, AUTHOR_NAME, AUTHOR_URL, CAPABILITY_GROUPS, capabilityText } from '@/lib/appInfo';
-import { useT } from '@/i18n';
+import { getLanguage, useT } from '@/i18n';
 import { yieldText } from '@/lib/yieldUnits';
 import { YieldIcon } from '@/components/recipe/YieldIcon';
 import { cookButtonLabel } from '@/lib/cookLabel';
@@ -98,16 +99,30 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
   const title = active?.title ?? recipe.title;
   const description = active?.description ?? recipe.description;
 
+  // The number is the original's in every language (src/lib/amounts.ts), and
+  // a guest sees cups, ounces and pounds in metric, marked with ≈.
   const displayIngredients = useMemo(() => {
     const original = parseIngredients(recipe.ingredients);
     const base = parseIngredients(active?.ingredients ?? recipe.ingredients);
-    return base.map((i, index) => ({
-      ...i,
-      group: original[index] ? withGroupFrom(i, original[index]) : (i.group ?? ''),
-      amount: isScaled ? (scaleAmount(i.amount, scale) || i.amount) : i.amount,
-      details: i.details ? convertTemperaturesInText(i.details, unit) : i.details,
-    }));
-  }, [active, recipe.ingredients, isScaled, scale, unit]);
+    return base.map((i, index) => {
+      const own = original[index];
+      const shown = shownAmount({
+        original: own?.amount ?? i.amount ?? '',
+        translated: active ? i.amount : undefined,
+        name: `${own?.name ?? ''} ${i.name}`,
+        scale,
+        to: active?.language_code ?? getLanguage(),
+        system: 'metric',
+      });
+      return {
+        ...i,
+        group: own ? withGroupFrom(i, own) : (i.group ?? ''),
+        amount: shown.amount,
+        ...(shown.asWritten ? { asWritten: shown.asWritten } : {}),
+        details: i.details ? convertTemperaturesInText(i.details, unit) : i.details,
+      };
+    });
+  }, [active, recipe.ingredients, scale, unit]);
 
   const instructions = convertTemperaturesInText(active?.instructions ?? recipe.instructions, unit) ?? '';
   const steps = instructions.split(/\n+/).map((s) => s.trim()).filter(Boolean);

@@ -100,6 +100,6 @@ test('the admin changes a task\'s model for everyone through the admin endpoint'
   });
   // The admin's own row gets the unit and the style of pictures — no models.
   for (const write of rowWrites) {
-    expect(Object.keys(write).sort()).toEqual(['sketch_style', 'temperature_unit', 'user_id']);
+    expect(Object.keys(write).sort()).toEqual(['sketch_style', 'temperature_unit', 'unit_system', 'user_id']);
   }
 });

@@ -151,6 +151,12 @@ const account: Record<string, string> = {
   '{n} recipes show another style': '{n} Rezepte zeigen einen anderen Stil',
   'Use my style everywhere': 'Überall meinen Stil',
   'Other style': 'Anderer Stil',
+  Amounts: 'Mengen',
+  Metric: 'Metrisch',
+  'As in the recipe': 'Wie im Rezept',
+  'Cups, ounces and pounds are shown as the recipe writes them.': 'Cups, Unzen und Pfund werden so angezeigt, wie sie im Rezept stehen.',
+  'Cups, ounces and pounds are shown in grams or millilitres, marked with ≈. Spoons stay spoons.':
+    'Cups, Unzen und Pfund werden in Gramm oder Millilitern angezeigt, mit ≈ markiert. Löffel bleiben Löffel.',
   'All temperatures in recipes will be displayed in your preferred unit.':
     'Alle Temperaturen in Rezepten werden in deiner bevorzugten Einheit angezeigt.',
   'You are the admin: the AI models below apply to everyone using the app. Nobody else can change them.':

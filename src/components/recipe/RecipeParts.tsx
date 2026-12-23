@@ -88,7 +88,7 @@ function wrappableAmount(amount: string): string {
   return amount.replace(/^(\S+) (\S+)/, '$1\u00A0$2');
 }
 
-type IngredientRow = { amount?: string | null; name: string; details?: string | null; group?: string | null };
+type IngredientRow = { amount?: string | null; asWritten?: string | null; name: string; details?: string | null; group?: string | null };
 
 /**
  * Ingredients as tonal rows, amount first; no dividers. The amount column is
@@ -105,6 +105,11 @@ function IngredientRows({ rows }: { rows: IngredientRow[] }) {
             <tr key={i} className={i % 2 === 0 ? 'bg-sk-surface-low dark:bg-muted' : 'bg-white dark:bg-card/50'}>
               <td className="py-2.5 pl-4 pr-2 align-top font-semibold font-sans text-sk-primary dark:text-primary break-words w-[36%]">
                 {ing.amount ? wrappableAmount(ing.amount) : '—'}
+                {ing.asWritten && (
+                  <span data-as-written className="block text-xs font-normal text-sk-on-surface-variant dark:text-muted-foreground">
+                    {ing.asWritten}
+                  </span>
+                )}
               </td>
               <td className="py-2.5 pl-2 pr-4 align-top font-sans text-sk-on-surface dark:text-foreground break-words">
                 {ing.name}

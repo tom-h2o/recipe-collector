@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('useSettings defaults', () => {
   it('starts from code defaults, not a stored snapshot', () => {
     const { result } = renderHook(() => useSettings('u1'));
-    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C', sketch_style: null, default_sketch_style: 'cezanne' });
+    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C', unit_system: null, sketch_style: null, default_sketch_style: 'cezanne' });
   });
 
   it('only carries models and temperature unit', () => {
@@ -52,7 +52,7 @@ describe('useSettings defaults', () => {
     // had lost its language instructions. The list is pinned so anything else
     // added here has to be a deliberate decision.
     const { result } = renderHook(() => useSettings('u1'));
-    expect(Object.keys(result.current.settings).sort()).toEqual(['default_sketch_style', 'gemini_model', 'sketch_style', 'task_models', 'temperature_unit']);
+    expect(Object.keys(result.current.settings).sort()).toEqual(['default_sketch_style', 'gemini_model', 'sketch_style', 'task_models', 'temperature_unit', 'unit_system']);
   });
 });
 
@@ -66,9 +66,31 @@ describe('fetchSettings', () => {
       gemini_model: 'gemini-4-hydrogen',
       task_models: { tag: 'gemini-3.5-flash-lite' },
       temperature_unit: 'F',
+      unit_system: null,
       sketch_style: null,
       default_sketch_style: 'cezanne',
     });
+  });
+
+  it('reads the person\'s units, metric unless they chose the recipe\'s own (0100)', async () => {
+    ownRow.mockResolvedValue({ data: { temperature_unit: 'C', unit_system: 'original' } });
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(result.current.settings.unit_system).toBe('original');
+
+    ownRow.mockResolvedValue({ data: { temperature_unit: 'C', unit_system: 'imperial' } });
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(result.current.settings.unit_system).toBeNull();
+  });
+
+  it('reads the rest of the row when the unit column is not there yet', async () => {
+    ownRow
+      .mockResolvedValueOnce({ data: null, error: { code: '42703', message: 'column settings.unit_system does not exist' } })
+      .mockResolvedValueOnce({ data: { temperature_unit: 'F', sketch_style: 'cubism' } });
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(result.current.settings.temperature_unit).toBe('F');
+    expect(result.current.settings.sketch_style).toBe('cubism');
   });
 
   it('does not read models from the user\'s own row', async () => {
@@ -86,7 +108,7 @@ describe('fetchSettings', () => {
     ownRow.mockResolvedValue({ data: { temperature_unit: '' } });
     const { result } = renderHook(() => useSettings('u1'));
     await act(async () => { await result.current.fetchSettings(); });
-    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C', sketch_style: null, default_sketch_style: 'cezanne' });
+    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'C', unit_system: null, sketch_style: null, default_sketch_style: 'cezanne' });
   });
 
   it('does not query at all when signed out', async () => {
@@ -105,7 +127,7 @@ describe('saveSettings', () => {
     });
     expect(upsert).toHaveBeenCalledTimes(1);
     const [payload, options] = upsert.mock.calls[0];
-    expect(payload).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: null });
+    expect(payload).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: null, unit_system: null });
     expect(options).toEqual({ onConflict: 'user_id' });
   });
 
@@ -138,7 +160,7 @@ describe('saveSettings', () => {
     await act(async () => {
       await result.current.saveSettings({ gemini_model: 'gemini-4-carbon', task_models: {}, temperature_unit: 'F' });
     });
-    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F', sketch_style: null, default_sketch_style: 'cezanne' });
+    expect(result.current.settings).toEqual({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F', unit_system: null, sketch_style: null, default_sketch_style: 'cezanne' });
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Forbidden'));
     expect(toastSuccess).not.toHaveBeenCalled();
   });
@@ -196,7 +218,7 @@ describe('the style of pictures (migration 0092)', () => {
       saved = await result.current.saveSettings({ gemini_model: DEFAULT_MODEL, task_models: {}, temperature_unit: 'F', sketch_style: 'cubism', default_sketch_style: 'cezanne' });
     });
     expect(saved).toBe(true);
-    expect(upsert.mock.calls[0][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism' });
+    expect(upsert.mock.calls[0][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism', unit_system: null });
     expect(result.current.settings.sketch_style).toBe('cubism');
 
     upsert.mockResolvedValue({ error: { message: 'nope' } });
@@ -225,19 +247,38 @@ describe('Random (migration 0095)', () => {
     const { result } = renderHook(() => useSettings('u1'));
     await act(async () => { await result.current.saveSettings(settingsWith('random')); });
     const first = upsert.mock.calls[0][0];
-    expect(first).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'random', sketch_seed: expect.any(Number) });
+    expect(first).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'random', unit_system: null, sketch_seed: expect.any(Number) });
     expect(isSeed(first.sketch_seed)).toBe(true);
     expect(result.current.settings.sketch_style).toBe('random');
 
     // Saved again while Random stands (the unit changed): the deal stays.
     await act(async () => { await result.current.saveSettings(settingsWith('random', 'F')); });
-    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'random' });
+    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'random', unit_system: null });
 
     // Another style, then Random again: a new deal.
     await act(async () => { await result.current.saveSettings(settingsWith('cubism', 'F')); });
-    expect(upsert.mock.calls[2][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism' });
+    expect(upsert.mock.calls[2][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism', unit_system: null });
     await act(async () => { await result.current.saveSettings(settingsWith('random', 'F')); });
     expect(isSeed(upsert.mock.calls[3][0].sketch_seed)).toBe(true);
+  });
+
+  it('saves the person\'s units on their own row (0100)', async () => {
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.saveSettings({ ...settingsWith('cubism'), unit_system: 'original' }); });
+    expect(upsert.mock.calls[0][0]).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'cubism', unit_system: 'original' });
+    expect(result.current.settings.unit_system).toBe('original');
+  });
+
+  it('a save before the unit column exists saves the rest without it', async () => {
+    upsert
+      .mockResolvedValueOnce({ error: { code: 'PGRST204', message: "Could not find the 'unit_system' column of 'settings' in the schema cache" } })
+      .mockResolvedValueOnce({ error: null });
+    const { result } = renderHook(() => useSettings('u1'));
+    let saved: boolean | undefined;
+    await act(async () => { saved = await result.current.saveSettings({ ...settingsWith('cubism', 'F'), unit_system: 'original' }); });
+    expect(saved).toBe(true);
+    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'F', sketch_style: 'cubism' });
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('a save before the seed column exists retries without it', async () => {
@@ -249,7 +290,7 @@ describe('Random (migration 0095)', () => {
     await act(async () => { saved = await result.current.saveSettings(settingsWith('random')); });
     expect(saved).toBe(true);
     expect(upsert).toHaveBeenCalledTimes(2);
-    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'random' });
+    expect(upsert.mock.calls[1][0]).toEqual({ user_id: 'u1', temperature_unit: 'C', sketch_style: 'random', unit_system: null });
     expect(toastError).not.toHaveBeenCalled();
     expect(result.current.settings.sketch_style).toBe('random');
 

@@ -4,7 +4,8 @@ import { cookButtonLabel } from '@/lib/cookLabel';
 import { PenLine, Minus, Plus, Star, Share2, Printer, Flame, Pencil, Trash2, CalendarPlus, Globe, ImageIcon, X, Sparkles, Loader2, Languages, Send, MoreHorizontal, Tag, Salad, FolderOpen, Link2Off, Check, MessageCircleQuestion, ChevronRight, ClipboardCopy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { parseIngredients, scaleAmount } from '@/lib/recipeUtils';
+import { parseIngredients } from '@/lib/recipeUtils';
+import { carryAmount, localAmount, shownAmount, type UnitSystem } from '@/lib/amounts';
 import { withGroupFrom } from '@/lib/ingredientGroups';
 import { apiFetch } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
@@ -51,6 +52,8 @@ interface Props {
   recipe: Recipe | null;
   preferredLanguage: string | null;
   temperatureUnit?: 'C' | 'F';
+  /** Metric: cups, ounces and pounds as grams or millilitres with "≈" (src/lib/amounts.ts). */
+  unitSystem?: UnitSystem;
   translationsCache?: Record<string, RecipeTranslation>;
   onLanguageChange: (lang: string | null) => void;
   onTranslationCached: (recipeId: string, langCode: string, t: RecipeTranslation) => void;
@@ -107,7 +110,7 @@ function isLinkedRecipe(recipe: Recipe | null, userId?: string | null): boolean 
 /** The add-to-plan form's choice for a dish without a day yet. */
 const NO_DAY = 'no-day';
 
-export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection, collectionInfo, onShowRecipe }: Props) {
+export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C', unitSystem = 'metric', translationsCache, onLanguageChange, onTranslationCached, onTranslationRemoved, onClose, onEdit, onDelete, onSend, nestedDialogs, onUpdateRecipe, userId, ownerLabel, linkedPeople = [], onAddMealPlan, collections, recipeCollectionIds, onAddToCollection, onRemoveFromCollection, onCreateCollection, collectionInfo, onShowRecipe }: Props) {
   const t = useT();
   // On a phone the recipe is a full page that closes when pulled down from its
   // top, like the app's sheets. handleClose is defined further down, after the
@@ -609,14 +612,28 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
    * Derived once so the printed sheet cannot drift from the screen: printing a
    * recipe scaled to 6 servings must not hand back the original quantities.
    */
+  // The number is always the original's (amounts belong to the recipe, not
+  // to a language): a translation supplies only the words around it.
+  const shownLanguage = translation?.language_code ?? recipe.original_language ?? null;
   const displayIngredients = parsed.map((ing, i) => {
     const aiIng = aiIngredients?.[i];
     const translatedIng = translation?.ingredients?.[i];
-    const baseAmount = typeof translatedIng?.amount === 'string' ? translatedIng.amount : ing.amount;
     const rawDetails = typeof translatedIng?.details === 'string' ? translatedIng.details : ing.details;
+    const name = typeof translatedIng?.name === 'string' ? translatedIng.name : ing.name;
+    const shown = aiIng
+      ? { amount: aiIng.amount }
+      : shownAmount({
+        original: ing.amount ?? '',
+        translated: translation ? (typeof translatedIng?.amount === 'string' ? translatedIng.amount : null) : undefined,
+        name: `${ing.name} ${name}`,
+        scale,
+        to: shownLanguage,
+        system: unitSystem,
+      });
     return {
-      amount: aiIng ? aiIng.amount : (scaleAmount(baseAmount, scale) || ''),
-      name: typeof translatedIng?.name === 'string' ? translatedIng.name : ing.name,
+      amount: shown.amount || '',
+      ...('asWritten' in shown && shown.asWritten ? { asWritten: shown.asWritten } : {}),
+      name,
       details: rawDetails ? convertTemperaturesInText(rawDetails, temperatureUnit) : (rawDetails ?? ''),
       group: withGroupFrom(translatedIng, ing),
     };
@@ -1374,13 +1391,31 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         <CookedHistorySheet open={cookedSheetOpen} onClose={() => setCookedSheetOpen(false)} history={cooked} />
         {editingTranslation && translation && !isLinked && (() => {
           const known = LANGUAGES.find((l) => l.code === translation.language_code)?.name;
+          // The editor shows each amount as the recipe shows it in this
+          // language (the original's number), and an amount changed there is
+          // written into the original too: it is the recipe's, not the language's.
+          const opened = translationText(translation, parsed);
+          opened.ingredients = opened.ingredients.map((ing, i) => ({
+            ...ing,
+            amount: localAmount(parsed[i]?.amount ?? '', ing.amount, 1, translation.language_code),
+          }));
           return (
             <TranslationForm
-              initial={translationText(translation, parsed)}
+              initial={opened}
               languageName={known ? t(known) : translation.language_code.toUpperCase()}
               onClose={() => setEditingTranslation(false)}
               onEditOriginal={() => { setEditingTranslation(false); onEdit(recipe); }}
               onSave={async (text) => {
+                const carried = parsed.map((ing, i) => {
+                  const edited = text.ingredients[i];
+                  if (!edited) return ing;
+                  const amount = carryAmount(ing.amount ?? '', opened.ingredients[i]?.amount ?? '', edited.amount ?? '', recipe.original_language);
+                  return amount === ing.amount ? ing : { ...ing, amount };
+                });
+                if (carried.some((ing, i) => ing !== parsed[i])) {
+                  const saved = await onUpdateRecipe(recipe.id, { ingredients: carried });
+                  if (!saved) throw new Error(t('The translation could not be saved.'));
+                }
                 const stored = await updateTranslation(translation.language_code, text);
                 // All three places at once: the row (above), the copy App
                 // keeps for the next open, and what is on screen now.

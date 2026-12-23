@@ -8,6 +8,7 @@ import { useWakeLock } from '@/hooks/useWakeLock';
 import { isPhoneWidth, useSwipeToClose } from '@/hooks/useSwipeToClose';
 import { parseDurations } from '@/lib/parseDurations';
 import { parseIngredients } from '@/lib/recipeUtils';
+import { withAsWritten } from '@/lib/amounts';
 import { ingredientsInStep } from '@/lib/stepIngredients';
 import { groupOf, ingredientSections, sectionHeading } from '@/lib/ingredientGroups';
 import { exitCookModeLabel } from '@/lib/cookLabel';
@@ -223,7 +224,7 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
                             aria-pressed={done}
                             className={`inline-flex items-baseline gap-1.5 px-3.5 py-2 rounded-xl text-base ring-1 ring-inset transition-colors ${done ? 'ring-white/10 text-white/30 line-through' : 'ring-white/15 bg-white/[0.06] text-white/90 hover:bg-white/10'}`}
                           >
-                            {ing.amount && <span className={`font-semibold ${done ? '' : 'text-sk-primary-fixed'}`}>{ing.amount}</span>}
+                            {ing.amount && <span className={`font-semibold ${done ? '' : 'text-sk-primary-fixed'}`}>{withAsWritten(ing)}</span>}
                             <span>{ing.name}</span>
                             {partOnChip(i) && <span className={`text-sm ${done ? '' : 'text-white/45'}`}>· {partOnChip(i)}</span>}
                           </button>

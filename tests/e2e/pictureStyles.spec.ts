@@ -954,7 +954,7 @@ test.describe('your style in Settings', () => {
     await settings.getByRole('button', { name: 'Save Settings' }).click();
     await expect(settings).toHaveCount(0);
     await expect(card.locator('img').first()).toHaveAttribute('src', 'https://pictures.test/p-cubism.svg');
-    expect(pictures.settingsWrites).toEqual([{ user_id: MOCK_USER.id, temperature_unit: 'C', sketch_style: 'cubism' }]);
+    expect(pictures.settingsWrites).toEqual([{ user_id: MOCK_USER.id, temperature_unit: 'C', sketch_style: 'cubism', unit_system: null }]);
     // Settings' own Shortcut key read aside, nothing went to the server.
     expect(api.filter((url) => !url.includes('tab=shortcut-key'))).toEqual([]);
   });
@@ -1060,7 +1060,7 @@ test.describe('your style in Settings', () => {
     await expect(settings.getByRole('button', { name: 'Shuffle again' })).toHaveCount(0);
     await settings.getByRole('button', { name: 'Save Settings' }).click();
     await expect(settings).toHaveCount(0);
-    expect(pictures.settingsWrites).toEqual([{ user_id: MOCK_USER.id, temperature_unit: 'C', sketch_style: 'random', sketch_seed: expect.any(Number) }]);
+    expect(pictures.settingsWrites).toEqual([{ user_id: MOCK_USER.id, temperature_unit: 'C', sketch_style: 'random', unit_system: null, sketch_seed: expect.any(Number) }]);
     const firstSeed = pictures.settingsWrites[0].sketch_seed as number;
     expect(Number.isInteger(firstSeed) && firstSeed > 0 && firstSeed < 2 ** 31).toBe(true);
 

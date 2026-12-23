@@ -1,5 +1,6 @@
 import { msg, t } from '@/i18n';
-import type { Ingredient } from '@/types';
+import type { ShownIngredient } from '@/types';
+import { withAsWritten } from './amounts';
 import { yieldText } from './yieldUnits';
 import { cookTimePrintLabel } from './cookLabel';
 import { ingredientSections, sectionHeading } from './ingredientGroups';
@@ -19,7 +20,7 @@ export interface ChatRecipe {
   cookMins?: number | null;
   /** Only to say Bake or Cook beside the time. */
   tags?: readonly string[] | null;
-  ingredients: readonly Ingredient[];
+  ingredients: readonly ShownIngredient[];
   instructions: string;
   notes?: string | null;
   sourceName?: string | null;
@@ -35,8 +36,8 @@ const NOTE = msg(
 const STEP_PREFIX = /^step\s*\d+[.:)]\s*/i;
 
 /** "- 450g flour, type 00", or null for a row with nothing in it. */
-function ingredientLine(ing: Ingredient): string | null {
-  const head = [ing.amount?.trim(), ing.name?.trim()].filter(Boolean).join(' ');
+function ingredientLine(ing: ShownIngredient): string | null {
+  const head = [withAsWritten(ing).trim(), ing.name?.trim()].filter(Boolean).join(' ');
   const text = [head, ing.details?.trim()].filter(Boolean).join(', ');
   return text ? `- ${text}` : null;
 }

@@ -563,6 +563,7 @@ export default function App() {
             linkedPeople={connectedPeople}
             preferredLanguage={selectedRecipe.preferred_language ?? null}
             temperatureUnit={settings.temperature_unit}
+            unitSystem={settings.unit_system === 'original' ? 'original' : 'metric'}
             translationsCache={translationsCache}
             onLanguageChange={(lang) => { handleUpdateRecipe(selectedRecipe.id, { preferred_language: lang }); }}
             onTranslationCached={cacheTranslation}

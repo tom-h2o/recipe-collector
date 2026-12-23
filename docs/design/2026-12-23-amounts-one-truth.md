@@ -18,8 +18,9 @@ Since 0099 a translation can be edited, amounts included. A person who writes "l
 
 - **The number in every language is the original's,** scaled as now. A translation supplies only the words around it.
 - **Editing an amount in the translation editor changes the recipe.** Writing "150 g" where the German translation said "200 g" saves 150 g in the original too. The shopping list, nutrition and every other language then show 150 g. The editor says so under the amounts: "Amounts are the recipe's own: a change here applies in every language."
-- **Units nobody uses here are converted for display:** cups, fl oz → ml; oz, lb → g (°F already has its own setting).
+- **Units nobody uses here are converted for display:** cups → g for known dry ingredients, else ml; fl oz → ml; oz, lb → g (°F already has its own setting).
   - EL and TL, tbsp and tsp, pinch/Prise, can/Dose, clove/Zehe and the like are translated, never converted.
+- **A converted amount is marked:** "≈ 250 g", with the amount as the recipe writes it ("2 cups") on a small line under it; on paper and in the AI-chat copy as "≈ 250 g (2 cups)". Asked for on 2026-12-23.
 - **Settings → General gets a choice beside °C/°F:** "Units: Metric / As in the recipe". "As in the recipe" shows cups as cups everywhere, the original included. Metric is the default.
 
 ## How
@@ -34,7 +35,8 @@ Since 0099 a translation can be edited, amounts included. A person who writes "l
    - Only the numbers changed → the original keeps its own words with the new numbers ("2 tbsp", German edited to "1 EL" → "1 tbsp").
    - The unit changed too → the dictionary maps it.
    - The dictionary does not know the unit → the text is stored as typed.
-   - The original is saved through the normal recipe update (owner only, asks for the row back), then the translation row. Nutrition is estimated again after an amount change, as after an edit of the original.
+   - The translation editor keeps the original's rows (no moving, removing or adding), because amounts are carried by position. Added while building.
+   - The original is saved through the normal recipe update (owner only, asks for the row back), then the translation row. Nutrition is not estimated again, as after an edit of the original (the app does not re-estimate on edits; ⋯ → Regenerate nutrition does). Corrected while building: the first draft said it was.
 3. **What else reads the shown amount:** cook mode, print, "Copy for an AI chat", the public page and the recipe table all go through `displayIngredients`. Scaling, the shopping list and nutrition read the original and are unchanged.
 4. **The translate prompt is unchanged.** Its amount is still asked for, because it is what supplies the translated unit words in rule 1.
 5. **Data:**
@@ -49,5 +51,5 @@ Since 0099 a translation can be edited, amounts included. A person who writes "l
 
 ## Left open (my calls unless corrected)
 
-- **Cups become ml, also for flour or sugar** ("250 ml Mehl"). Grams would need a density per ingredient, across languages; possible later.
+- ~~Cups become ml, also for flour or sugar.~~ **Decided 2026-12-23: grams where the ingredient is known.** A short table of what a cup of a dry ingredient weighs (flour, sugar, powdered and brown sugar, butter, oats, rice, cocoa, ground nuts, chopped nuts, cornstarch, grated cheese, breadcrumbs, coconut, chocolate chips), recognised by its name in en/de/fr/es/pl. Anything else, liquids included, becomes ml.
 - **The setting is per person, not per recipe.** "As in the recipe" is the way to see tablespoons and cups as written.

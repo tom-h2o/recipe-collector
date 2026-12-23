@@ -26,6 +26,9 @@ const recipe: Record<string, string> = {
   'One step per line.': 'Ein Schritt pro Zeile.',
   'Save translation': 'Übersetzung speichern',
   'Translation saved.': 'Übersetzung gespeichert.',
+  'Amount for ingredient {n}': 'Menge für Zutat {n}',
+  "Amounts are the recipe's own: a change here applies in every language.":
+    'Mengen gehören zum Rezept: Eine Änderung hier gilt in jeder Sprache.',
   'The translation could not be saved.': 'Die Übersetzung konnte nicht gespeichert werden.',
   'Delete recipe': 'Rezept löschen',
 
