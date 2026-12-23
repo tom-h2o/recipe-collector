@@ -1037,7 +1037,9 @@ test.describe('your style in Settings', () => {
     await expect(page.locator(`[id="${await creative.getAttribute('aria-describedby')}"]`)).not.toContainText('Best-known');
     for (const row of await group.getByRole('button').all()) {
       const box = (await row.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      // The laid-out height: a tapped row springs back from its press, and on a
+      // slow machine the box on screen was still a fraction smaller.
+      expect(await row.evaluate((n: HTMLElement) => n.offsetHeight)).toBeGreaterThanOrEqual(44);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(360);
     }
