@@ -67,7 +67,11 @@ test('the translation on screen is edited, and the recipe shows the correction',
   await expect(editor.getByText('Recipe Image')).toHaveCount(0);
   await expect(editor.getByText('Original Language')).toHaveCount(0);
 
+  // Step n stays step n of the original: nothing here moves, adds or deletes.
+  await expect(editor.getByRole('button', { name: /Drag to move|Add a step here|Options for/ })).toHaveCount(0);
+
   await editor.getByLabel('Title').fill('Pizza Margherita');
+  await editor.getByLabel('Step 2', { exact: true }).fill('Knusprig backen.');
   await editor.getByRole('button', { name: 'Save translation' }).click();
 
   await expect(editor).toHaveCount(0);
@@ -75,7 +79,7 @@ test('the translation on screen is edited, and the recipe shows the correction',
   const url = new URL(patches[0].url());
   expect(url.searchParams.get('recipe_id')).toBe('eq.recipe-a');
   expect(url.searchParams.get('language_code')).toBe('eq.de');
-  expect(patches[0].postDataJSON()).toMatchObject({ title: 'Pizza Margherita', instructions: 'Teig vorbereiten.\nBacken.' });
+  expect(patches[0].postDataJSON()).toMatchObject({ title: 'Pizza Margherita', instructions: 'Teig vorbereiten.\nKnusprig backen.' });
   // Still in the recipe, which now shows the corrected title.
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Pizza Margherita', exact: true })).toBeVisible();
 

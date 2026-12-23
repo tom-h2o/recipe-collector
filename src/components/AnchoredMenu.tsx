@@ -33,6 +33,7 @@ export function AnchoredMenu({ open, onClose, anchorRef, children, margin = 8, c
 
   useLayoutEffect(() => {
     if (!open) return;
+    const menu = menuRef.current;
 
     // Written straight to the node rather than held in state: this runs on
     // every scroll frame, and a re-render per frame would be wasteful as well
@@ -70,20 +71,46 @@ export function AnchoredMenu({ open, onClose, anchorRef, children, margin = 8, c
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
 
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const choices = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]') ?? []);
+    const anchor = anchorRef.current;
+    // Opened from the keyboard, the first choice has the focus: the menu hangs
+    // off <body>, so Tab inside a dialog would never reach it.
+    if (anchor?.matches(':focus-visible') && document.activeElement === anchor) choices()[0]?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        // The menu's Escape only: the dialog it sits in would close as well,
+        // and an editor would take what was typed with it.
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      if (document.activeElement !== anchor && !menuRef.current?.contains(document.activeElement)) return;
+      e.preventDefault();
+      const all = choices();
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === 'ArrowDown' ? at + 1 : at < 0 ? all.length - 1 : at - 1;
+      all[(next + all.length) % all.length]?.focus();
+    };
     const onPointer = (e: MouseEvent) => {
       const target = e.target as Node;
       if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
       onClose();
     };
-    document.addEventListener('keydown', onKey);
+    // On the window and capturing, so it comes before any dialog's own Escape.
+    window.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', onPointer);
 
     return () => {
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
-      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       document.removeEventListener('mousedown', onPointer);
+      // A choice that had the focus is gone with the menu: back to the button,
+      // unless the choice has put it somewhere itself.
+      const active = document.activeElement;
+      if (anchor?.isConnected && (active === document.body || menu?.contains(active))) anchor.focus({ preventScroll: true });
     };
   }, [open, onClose, anchorRef, margin, align]);
 
