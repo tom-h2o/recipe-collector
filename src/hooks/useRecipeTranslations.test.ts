@@ -5,6 +5,8 @@ const state = {
   rows: [] as { language_code: string }[],
   deleteResult: { data: [] as { id: string }[], error: null as unknown },
   deleteFilters: [] as Record<string, unknown>[],
+  updateResult: { data: [] as Record<string, unknown>[], error: null as unknown },
+  updates: [] as { values: unknown; filters: Record<string, unknown> }[],
 };
 
 vi.mock('@/lib/supabase', () => ({
@@ -15,8 +17,13 @@ vi.mock('@/lib/supabase', () => ({
       builder.select = () => builder;
       builder.eq = (col: string, val: unknown) => { filters[col] = val; return builder; };
       builder.delete = () => { builder.__isDelete = true; return builder; };
+      builder.update = (values: unknown) => { builder.__update = values; return builder; };
       // A select() after delete() resolves to the affected rows.
       builder.then = (resolve: (v: unknown) => unknown) => {
+        if (builder.__update) {
+          state.updates.push({ values: builder.__update, filters: { ...filters } });
+          return Promise.resolve(state.updateResult).then(resolve);
+        }
         if (builder.__isDelete) {
           state.deleteFilters.push({ ...filters });
           return Promise.resolve(state.deleteResult).then(resolve);
@@ -34,6 +41,8 @@ beforeEach(() => {
   state.rows = [];
   state.deleteResult = { data: [], error: null };
   state.deleteFilters = [];
+  state.updateResult = { data: [], error: null };
+  state.updates = [];
 });
 
 describe('useRecipeTranslations', () => {
@@ -89,5 +98,45 @@ describe('useRecipeTranslations', () => {
 
     expect(ok).toBe(false);
     expect(state.deleteFilters).toHaveLength(0);
+  });
+
+  describe('update', () => {
+    const fields = {
+      title: 'No Butter, No Chicken',
+      description: 'Ohne Butter.',
+      instructions: 'Braten.',
+      ingredients: [{ amount: '200 g', name: 'Tofu', details: '', group: 'Pfanne' }],
+    };
+
+    it('writes the text of one language of one recipe and returns the stored row', async () => {
+      const stored = { id: 't1', recipe_id: 'r1', language_code: 'de', ...fields };
+      state.updateResult = { data: [stored], error: null };
+      const { result } = renderHook(() => useRecipeTranslations('r1', true));
+
+      let saved: unknown;
+      await act(async () => { saved = await result.current.update('de', fields); });
+
+      expect(saved).toEqual(stored);
+      expect(state.updates).toEqual([{ values: fields, filters: { recipe_id: 'r1', language_code: 'de' } }]);
+    });
+
+    it('throws when the policy refused the update', async () => {
+      // Silent like a refused delete: no error, no row.
+      state.updateResult = { data: [], error: null };
+      const { result } = renderHook(() => useRecipeTranslations('r1', true));
+      await expect(result.current.update('de', fields)).rejects.toThrow('The translation could not be saved.');
+    });
+
+    it('throws on a database error', async () => {
+      state.updateResult = { data: [], error: { message: 'boom' } };
+      const { result } = renderHook(() => useRecipeTranslations('r1', true));
+      await expect(result.current.update('de', fields)).rejects.toThrow('The translation could not be saved.');
+    });
+
+    it('does not even try when the viewer may not edit', async () => {
+      const { result } = renderHook(() => useRecipeTranslations('r1', false));
+      await expect(result.current.update('de', fields)).rejects.toThrow('The translation could not be saved.');
+      expect(state.updates).toHaveLength(0);
+    });
   });
 });

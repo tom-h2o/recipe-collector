@@ -44,6 +44,8 @@ import { useCookedHistory } from '@/hooks/useCookedHistory';
 import { UNDO_MS } from '@/hooks/usePendingDelete';
 import { CookedLine, CookedTodayButton } from '@/components/CookedLine';
 import { CookedHistorySheet } from '@/components/CookedHistorySheet';
+import { TranslationForm } from '@/components/TranslationForm';
+import { translationText } from '@/lib/translationText';
 
 interface Props {
   recipe: Recipe | null;
@@ -122,6 +124,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   // Cooked history (migration 0097): the reader's own days, never the owner's.
   const cooked = useCookedHistory(recipe?.id ?? '', { last: recipe?.last_cooked ?? null, count: recipe?.cooked_count ?? 0 });
   const [cookedSheetOpen, setCookedSheetOpen] = useState(false);
+  // The translation editor, open over the recipe (0099).
+  const [editingTranslation, setEditingTranslation] = useState(false);
   /** "Cooked today", from the line, after the last step or after cook mode. */
   const markCooked = async () => {
     if (cooked.cookedToday) {
@@ -153,7 +157,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const { myRating, otherRatings, busy: ratingBusy, setRating } = useRecipeRatings(recipe?.id ?? null, userId ?? null);
   // Which languages already exist in the cache, so the picker can say which
   // ones are free to open and which would cost another Gemini call.
-  const { languages: cachedLanguages, removing: removingLanguage, remove: removeTranslation, refresh: refreshTranslations } =
+  const { languages: cachedLanguages, removing: removingLanguage, remove: removeTranslation, update: updateTranslation, refresh: refreshTranslations } =
     useRecipeTranslations(recipe?.id ?? null, !isLinkedRecipe(recipe, userId));
 
   useEffect(() => { fetchImages(); }, [fetchImages]);
@@ -838,10 +842,13 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
                         <button
                           // The recipe stays open under the form (App nests it
                           // here), so cancelling or saving comes back to it.
-                          onClick={() => { setShowMoreOptions(false); onEdit(recipe); }}
+                          // Editing takes the language on screen: a stored
+                          // translation is corrected in its own editor, which
+                          // offers the original from there.
+                          onClick={() => { setShowMoreOptions(false); if (translation) setEditingTranslation(true); else onEdit(recipe); }}
                           className={MENU_ITEM}
                         >
-                          <Pencil className="w-3.5 h-3.5 shrink-0" /> {t('Edit recipe')}
+                          <Pencil className="w-3.5 h-3.5 shrink-0" /> {translation ? t('Edit translation') : t('Edit recipe')}
                         </button>
                       )}
 
@@ -1365,6 +1372,25 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           names={names}
         />
         <CookedHistorySheet open={cookedSheetOpen} onClose={() => setCookedSheetOpen(false)} history={cooked} />
+        {editingTranslation && translation && !isLinked && (() => {
+          const known = LANGUAGES.find((l) => l.code === translation.language_code)?.name;
+          return (
+            <TranslationForm
+              initial={translationText(translation, parsed)}
+              languageName={known ? t(known) : translation.language_code.toUpperCase()}
+              onClose={() => setEditingTranslation(false)}
+              onEditOriginal={() => { setEditingTranslation(false); onEdit(recipe); }}
+              onSave={async (text) => {
+                const stored = await updateTranslation(translation.language_code, text);
+                // All three places at once: the row (above), the copy App
+                // keeps for the next open, and what is on screen now.
+                setTranslation(stored);
+                onTranslationCached?.(recipe.id, translation.language_code, stored);
+                toast.success(t('Translation saved.'));
+              }}
+            />
+          );
+        })()}
         {nestedDialogs}
       </DialogContent>
 
