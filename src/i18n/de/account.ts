@@ -108,6 +108,7 @@ const account: Record<string, string> = {
   'Switch to light mode': 'Zum hellen Modus wechseln',
   'Switch to dark mode': 'Zum Dunkelmodus wechseln',
   'Dark mode': 'Dunkelmodus',
+  'Christmas mood': 'Weihnachtsstimmung',
   "What's new": 'Neuigkeiten',
   'unread updates': 'ungelesene Neuigkeiten',
   'Send feedback': 'Feedback senden',

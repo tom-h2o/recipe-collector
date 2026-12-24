@@ -15,6 +15,7 @@ import { initSentry, reactRootErrorHooks } from './lib/sentry'
 import { registerServiceWorker } from './lib/registerServiceWorker'
 import { recoverFromStaleChunks } from './lib/recoverFromStaleChunks'
 import { initPressFeedback } from './lib/pressFeedback'
+import { initChristmas } from './lib/christmas'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { LoadFailure } from './components/LoadFailure'
 
@@ -31,6 +32,9 @@ registerServiceWorker()
 
 // Touch feedback for everything tappable; the styles are in index.css.
 initPressFeedback()
+
+// Hat, snow and star from the first Sunday of Advent to 6 January.
+initChristmas()
 
 // The error hooks report to Sentry what React handles itself, including what
 // the boundary below catches, which would otherwise never be reported.

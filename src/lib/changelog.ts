@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-10',
+    date: '2026-12-24',
+    title: msg('Snow in the Speisekammer'),
+    items: [
+      msg('Until 6 January the jar wears a red hat, and a little snow falls over your recipes when you open the app.'),
+      msg('Not in the mood? Switch off Christmas mood in the account list.'),
+    ],
+  },
+  {
     id: '2027-02-09',
     date: '2026-12-24',
     title: msg('Recipe cards easier to read'),

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useChristmas } from '@/hooks/useChristmas';
 
 /**
  * The Speisekammer mark: a preserving jar with an S on it.
@@ -20,6 +21,9 @@ import { useId } from 'react';
  * `plain` leaves the S out, for sizes where it would be a smudge (below about
  * 20 px). The same shapes, with fixed colours, are in `public/favicon.svg`
  * and the PNG icons; `scripts/make-icons.mjs` draws those.
+ *
+ * Over Christmas (`src/lib/christmas.ts`) the jar wears a red hat. It is part
+ * of the lid, so it goes where the lid goes; the icon files never have it.
  */
 const LID = { x: 20.5, y: 7, width: 23, height: 7.5, rx: 3.2 };
 const BODY = 'M23.5 17.5h17c1.800 0 2.300 1.100 3.300 2.500 1.900 2.600 4.200 4.400 4.200 8.600V49a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V28.600c0-4.200 2.300-6 4.200-8.600 1-1.400 1.500-2.500 3.300-2.500z';
@@ -45,6 +49,7 @@ interface Props {
 
 export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-sk-primary dark:text-primary', state = 'shut', hint = 0 }: Props) {
   const mask = useId();
+  const { on: christmas } = useChristmas();
   return (
     <svg
       width={size}
@@ -65,8 +70,58 @@ export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-s
           </mask>
         </defs>
       )}
-      <rect {...LID} className="jar-lid" />
+      <g className="jar-lid">
+        <rect {...LID} />
+        {christmas && !plain && <Hat />}
+      </g>
       <path d={BODY} className="jar-body" mask={plain ? undefined : `url(#${mask})`} />
+    </svg>
+  );
+}
+
+/** The Christmas hat, sitting on the lid and falling over to the right. */
+function Hat() {
+  return (
+    <g className="jar-hat" data-testid="jar-hat">
+      <path d="M20.5 5.5C21-4 26-12.5 34-12.5c8.5 0 14.5 5.5 16.5 14.5-3-4-6.5-5.5-10-5 2 2.5 3 5.5 3 8.5z" fill="#c62f2d" />
+      <path d="M40.5-3c-2.5-2.5-5-3.8-8-4" fill="none" stroke="#8f1d20" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="51" cy="4" r="4" className="jar-fur" />
+      <rect x="17.5" y="2.5" width="29" height="7" rx="3.5" className="jar-fur" />
+    </g>
+  );
+}
+
+/** Where a flake starts in the jar, how far it is flung up and how long it takes to settle. */
+const GLOBE_FLAKES = Array.from({ length: 42 }, (_, i) => {
+  // Fixed, evenly scattered numbers (golden ratio steps), so a render never reshuffles them.
+  const a = (i * 0.618034) % 1;
+  const b = (i * 0.754877) % 1;
+  return { x: 19 + a * 26, y: 24 + b * 27, r: 0.7 + ((i * 7) % 5) * 0.16, sway: (b - 0.5) * 14, delay: a * 0.35, time: 2 + b * 1.4 };
+});
+
+/**
+ * Snow inside the jar, laid over the logo in About Speisekammer: a snow globe
+ * at Christmas. `flakes` are whirled up and settle; give it a new `key` to
+ * whirl them again. A little snow always lies on the bottom.
+ */
+export function JarSnow({ flakes }: { flakes: number }) {
+  const clip = useId();
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" data-testid="jar-snow" data-flakes={flakes} className="jar-snow absolute inset-0 w-full h-full pointer-events-none">
+      <defs><clipPath id={clip}><path d={BODY} /></clipPath></defs>
+      <g clipPath={`url(#${clip})`} fill="#fff">
+        <path d="M14 58V53.5c5-1.8 9-1.2 14-.4 6 1 11-1.9 22-.6V58z" opacity="0.95" />
+        {GLOBE_FLAKES.slice(0, flakes).map((f, i) => (
+          <circle
+            key={i}
+            cx={f.x}
+            cy={f.y}
+            r={f.r}
+            className="globe-flake"
+            style={{ '--sway': `${f.sway}px`, '--rise': `${54 - f.y}px`, animationDelay: `${f.delay}s`, animationDuration: `${f.time}s` } as React.CSSProperties}
+          />
+        ))}
+      </g>
     </svg>
   );
 }

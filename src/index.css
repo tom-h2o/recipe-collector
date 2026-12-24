@@ -97,12 +97,15 @@
     --toast-error: 255 180 171;
     --toast-warning: 255 214 140;
     /* The edge and lift of a recipe card (.recipe-card). */
+    /* Falling snow: a grey blue on the pale page, where white would not show. */
+    --snow: 163 188 209;
     --card-edge: 191 202 186;
     --card-edge-alpha: 0.55;
     --card-lift-alpha: 0.16;
   }
 
   .dark {
+    --snow: 255 255 255;
     /* Dark mode — inverse surface tones */
     --background: 0.215 0.012 162;
     --foreground: 0.945 0.004 90;
@@ -1170,6 +1173,75 @@ button[data-released] {
     opacity: 1;
     transform: translateY(-62%) rotate(-8deg);
   }
+}
+
+/*
+ * ── Christmas (src/lib/christmas.ts) ─────────────────────────────────────────
+ *
+ * The fur of the jar's hat, the snow in the jar (AboutSheet), the snow that
+ * falls once over the recipe list (Snowfall) and the snow on the cards.
+ */
+.jar-fur {
+  fill: #fff;
+  stroke: #b4c2cb;
+  stroke-width: 0.8;
+}
+.dark .jar-fur {
+  stroke: none;
+}
+.globe-flake {
+  animation: globe-whirl 2.6s cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+@keyframes globe-whirl {
+  0% { transform: translate(0, var(--rise)); }
+  30% { transform: translate(var(--sway), -6px); }
+  60% { transform: translate(calc(var(--sway) * -0.4), 4px); }
+  100% { transform: translate(0, var(--rise)); }
+}
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snowflake {
+  position: absolute;
+  top: -24px;
+  color: rgb(var(--snow));
+  animation: snow-fall linear both;
+}
+.snowflake > * {
+  display: block;
+  animation: snow-sway 2.4s ease-in-out infinite alternate;
+}
+.snowflake-dot {
+  border-radius: 9999px;
+  background: currentColor;
+}
+@keyframes snow-fall {
+  to { transform: translateY(calc(100vh + 48px)); }
+}
+@keyframes snow-sway {
+  from { transform: translateX(-10px) rotate(-30deg); }
+  to { transform: translateX(12px) rotate(50deg); }
+}
+[data-christmas] .recipe-card {
+  position: relative;
+}
+[data-christmas] .recipe-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 13px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='13'%3E%3Cpath d='M0 0H220V6C212 6 210 9 202 9 194 9 192 5 184 5 174 5 172 12 160 12 149 12 148 6 138 6 129 6 127 9 118 9 110 9 108 5 99 5 89 5 88 11 77 11 66 11 64 5 54 5 45 5 44 8 34 8 25 8 23 5 15 5 8 5 6 6 0 6Z' fill='white'/%3E%3C/svg%3E") repeat-x;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.18));
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-flake { animation: none; }
+  .snowfall { display: none; }
 }
 
 /* The tile in a recipe's photos while a drawing of the dish is made
