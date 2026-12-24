@@ -31,6 +31,7 @@ import { NEW_FROM_IPHONE, OTHER_STYLE, useRecipeStore } from '@/store/recipeStor
 import type { ActiveView, AppSettings, Collection, Recipe } from '@/types';
 import type { RecipePayload } from '@/store/recipeStore';
 import type { SortOption } from '@/lib/constants';
+import { Snowfall } from '@/components/Snowfall';
 import { tn, useT, translateMessage } from '@/i18n';
 import { rich } from '@/i18n/rich';
 
@@ -452,6 +453,7 @@ export default function App() {
           onSignOut={signOut}
         >
           <Suspense fallback={<ViewFallback />}>
+          {activeView === 'vault' && <Snowfall />}
           {activeView === 'vault' && (
             <RecipeVault
               recipes={recipes}

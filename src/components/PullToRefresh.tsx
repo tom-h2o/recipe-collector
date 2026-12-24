@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Star } from 'lucide-react';
+import { useChristmas } from '@/hooks/useChristmas';
 import { useT } from '@/i18n';
 
 /** How far the content has to be pulled (after resistance) before letting go refreshes. */
@@ -34,6 +35,9 @@ const IGNORE = 'input, textarea, select, [contenteditable="true"]';
  */
 export function PullToRefresh({ onRefresh, className, children }: { onRefresh: () => Promise<unknown>; className?: string; children: ReactNode }) {
   const t = useT();
+  // A star turns instead of the arrow at Christmas.
+  const { on: christmas } = useChristmas();
+  const Turning = christmas ? Star : RefreshCw;
   const wrap = useRef<HTMLDivElement>(null);
   const [distance, setDistance] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -124,8 +128,8 @@ export function PullToRefresh({ onRefresh, className, children }: { onRefresh: (
           className="grid size-9 place-items-center rounded-full bg-white text-sk-primary shadow-md ring-1 ring-black/5 dark:bg-card dark:text-primary"
           style={{ opacity: refreshing ? 1 : progress }}
         >
-          <RefreshCw
-            className={`size-4.5 ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
+          <Turning
+            className={`size-4.5 ${christmas ? 'fill-amber-400 text-amber-500' : ''} ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`}
             style={refreshing ? undefined : { rotate: `${progress * 270}deg` }}
           />
         </span>

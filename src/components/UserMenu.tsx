@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   LogOut, KeyRound, Eye, EyeOff, X, Download, Trash2, Sparkles, MessageSquare,
-  Settings, Sun, Moon, ShieldCheck, UserRound, ChevronRight, Compass, Info } from 'lucide-react';
+  Settings, Sun, Moon, ShieldCheck, UserRound, ChevronRight, Compass, Info, Snowflake } from 'lucide-react';
 import { toast } from 'sonner';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { useAuth } from '@/hooks/useAuth';
+import { useChristmas } from '@/hooks/useChristmas';
 import { supabase } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,14 @@ interface Props {
 const ROW = 'w-full flex items-center gap-3 px-3 min-h-11 rounded-xl text-sm font-sans text-sk-on-surface dark:text-foreground hover:bg-sk-surface-low dark:hover:bg-muted transition-colors text-left';
 const ROW_ICON = 'w-4 h-4 shrink-0 text-sk-outline dark:text-muted-foreground';
 
+function SwitchKnob({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-sk-primary dark:bg-primary' : 'bg-sk-outline-variant dark:bg-muted'}`}>
+      <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : ''}`} />
+    </span>
+  );
+}
+
 /**
  * The account: who is signed in, and everything that is about the person or
  * the app rather than about recipes (Settings, light or dark, the admin
@@ -60,6 +69,7 @@ export function UserMenu({
 }: Props) {
   const t = useT();
   const { updatePassword } = useAuth();
+  const { season: christmasSeason, on: christmas, setOn: setChristmas } = useChristmas();
   // The word typed to confirm deleting the account, in the app's language.
   const confirmWord = t('delete##the word to type');
   const [open, setOpen] = useState(false);
@@ -233,10 +243,16 @@ export function UserMenu({
         >
           {isDark ? <Moon className={ROW_ICON} /> : <Sun className={ROW_ICON} />}
           <span className="flex-1">{t('Dark mode')}</span>
-          <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${isDark ? 'bg-sk-primary dark:bg-primary' : 'bg-sk-outline-variant dark:bg-muted'}`}>
-            <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${isDark ? 'translate-x-4' : ''}`} />
-          </span>
+          <SwitchKnob on={isDark} />
         </button>
+        {/* Only from the first Sunday of Advent to 6 January. */}
+        {christmasSeason && (
+          <button type="button" role="switch" aria-checked={christmas} onClick={() => setChristmas(!christmas)} className={ROW}>
+            <Snowflake className={ROW_ICON} />
+            <span className="flex-1">{t('Christmas mood')}</span>
+            <SwitchKnob on={christmas} />
+          </button>
+        )}
         {isAdmin && onOpenAdmin && (
           <button type="button" onClick={go(onOpenAdmin)} className={ROW}>
             <ShieldCheck className={ROW_ICON} />

@@ -106,6 +106,11 @@ interface Options {
    */
   newPerson?: boolean;
   /**
+   * Leave the Christmas mode as a person has it (on, in its season). Otherwise
+   * it is switched off, or every spec would look different in December.
+   */
+  christmas?: boolean;
+  /**
    * Pictures of dishes (migration 0093): scenes, pictures, waiting jobs and
    * the person's choices, remembered across reads, with `my_picture_view`
    * and the picture routes of /api/account (support/mockPictures.ts). The
@@ -116,7 +121,7 @@ interface Options {
 
 export async function installMockBackend(page: Page, options: Options & { pictures: PictureFixture }): Promise<MockPictures>;
 export async function installMockBackend(page: Page, options?: Options): Promise<void>;
-export async function installMockBackend(page: Page, { verbose = false, theme, email, signedIn = true, newPerson = false, pictures }: Options = {}): Promise<MockPictures | void> {
+export async function installMockBackend(page: Page, { verbose = false, theme, email, signedIn = true, newPerson = false, christmas = false, pictures }: Options = {}): Promise<MockPictures | void> {
   const log = (...args: unknown[]) => { if (verbose) console.log(...args); };
   const user = email ? { ...MOCK_USER, email } : MOCK_USER;
 
@@ -164,7 +169,8 @@ export async function installMockBackend(page: Page, { verbose = false, theme, e
   });
 
   await page.addInitScript(
-    ({ storageKey, user, themeChoice, seedSession, seen }) => {
+    ({ storageKey, user, themeChoice, seedSession, seen, christmasOff }) => {
+      if (christmasOff) window.localStorage.setItem('sk-christmas', 'off');
       if (themeChoice) window.localStorage.setItem('theme', themeChoice);
       if (seen) window.localStorage.setItem(`sk-first-steps-seen:${user.id}`, '1');
       if (!seedSession) return;
@@ -180,7 +186,7 @@ export async function installMockBackend(page: Page, { verbose = false, theme, e
         }),
       );
     },
-    { storageKey: authStorageKey, user, themeChoice: theme ?? null, seedSession: signedIn, seen: !newPerson },
+    { storageKey: authStorageKey, user, themeChoice: theme ?? null, seedSession: signedIn, seen: !newPerson, christmasOff: !christmas },
   );
 
   if (pictures) return installPictures(page, user.id, MOCK_RECIPES, pictures);

@@ -222,6 +222,11 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Snow in the Speisekammer': 'Schnee in der Speisekammer',
+  'Until 6 January the jar wears a red hat, and a little snow falls over your recipes when you open the app.':
+    'Bis zum 6. Januar trägt das Glas eine rote Mütze, und beim Öffnen der App fällt etwas Schnee über deine Rezepte.',
+  'Not in the mood? Switch off Christmas mood in the account list.':
+    'Keine Lust darauf? Schalte „Weihnachtsstimmung“ in der Kontoliste aus.',
   'Recipe cards easier to read': 'Rezeptkarten besser lesbar',
   'Portions, time and when you last cooked a recipe are no longer cut off at the foot of its card on a phone.':
     'Portionen, Zeit und wann du ein Rezept zuletzt gekocht hast, werden unten auf der Karte am Handy nicht mehr abgeschnitten.',

@@ -3,7 +3,8 @@ import { ExternalLink, Info, ShieldCheck } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { AboutPage } from '@/components/AboutPage';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { SpeisekammerLogo, type JarState } from '@/components/SpeisekammerLogo';
+import { JarSnow, SpeisekammerLogo, type JarState } from '@/components/SpeisekammerLogo';
+import { useChristmas } from '@/hooks/useChristmas';
 import { APP_NAME, APP_TAGLINE, AUTHOR_NAME, AUTHOR_URL, PITCH } from '@/lib/appInfo';
 import { greetingFor, hasSeenGreeting, markGreetingSeen } from '@/lib/jarGreetings';
 import { nextFact, SIGNATURE } from '@/lib/foodFacts';
@@ -12,6 +13,8 @@ import { useT } from '@/i18n';
 
 /** Taps on the jar that open it, each within TAP_GAP_MS of the one before. */
 export const TAPS_TO_OPEN = 5;
+/** Flakes in the jar at Christmas before it is touched; each tap in a row adds as many. */
+const FIRST_FLAKES = 8;
 const TAP_GAP_MS = 700;
 /** The sequence: the jar shakes, the lid flies off and a note rises, then the note unfolds. */
 const SHAKE_MS = 450;
@@ -83,6 +86,9 @@ function AboutContent() {
   // lifts the lid a little further, so the jar hints that it can be opened.
   const [hint, setHint] = useState(0);
   const taps = useRef({ count: 0, last: 0 });
+  // At Christmas the jar is a snow globe: each tap whirls up more flakes.
+  const { on: christmas } = useChristmas();
+  const [snow, setSnow] = useState({ whirl: 0, flakes: FIRST_FLAKES });
   const lastFact = useRef(-1);
   // /about over the sheet: which part of it, or closed.
   const [page, setPage] = useState<'top' | 'your-data' | null>(null);
@@ -119,6 +125,7 @@ function AboutContent() {
     const count = now - taps.current.last <= TAP_GAP_MS ? taps.current.count + 1 : 1;
     taps.current = { count, last: now };
     if (settle.current) clearTimeout(settle.current);
+    setSnow((s) => ({ whirl: s.whirl + 1, flakes: FIRST_FLAKES * count }));
     if (count < TAPS_TO_OPEN) {
       setHint(count);
       buzz(8 + count * 4);
@@ -149,8 +156,9 @@ function AboutContent() {
       <div className="flex flex-col items-center text-center pt-2 pb-4">
         {/* The jar, and under it, over the text, the note taken out of it. */}
         <div className="relative w-full flex justify-center">
-        {/* The stage: the jar, and behind it the note that rises out of it. */}
-        <div className="egg-stage relative w-36 h-36 mt-2" data-state={state} data-hint={hint || undefined}>
+        {/* The stage: the jar, and behind it the note that rises out of it.
+            Lower at Christmas: the sheet's scrolling body would cut the hat off. */}
+        <div className={`egg-stage relative w-36 h-36 ${christmas ? 'mt-10' : 'mt-2'}`} data-state={state} data-hint={hint || undefined}>
           <span aria-hidden="true" className="absolute inset-3 rounded-full bg-sk-primary-fixed/35 dark:bg-primary/10" />
           <span aria-hidden="true" className="egg-rising-note" />
           <button
@@ -161,6 +169,7 @@ function AboutContent() {
           >
             {/* Keyed by the tap, so each tap starts the wobble again. */}
             <SpeisekammerLogo key={hint ? `hint-${hint}` : 'jar'} size={144} state={state} hint={hint} className="w-full h-full text-sk-primary dark:text-primary" />
+            {christmas && <JarSnow key={snow.whirl} flakes={snow.flakes} />}
           </button>
         </div>
         <div aria-live="polite" className="absolute inset-x-0 top-full z-20 -mt-4 flex justify-center pointer-events-none">
