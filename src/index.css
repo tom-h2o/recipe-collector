@@ -99,6 +99,8 @@
     /* The edge and lift of a recipe card (.recipe-card). */
     /* Falling snow: a grey blue on the pale page, where white would not show. */
     --snow: 163 188 209;
+    /* The edge of snow lying on something, which is white in both themes. */
+    --snow-edge: 120 146 166;
     --card-edge: 191 202 186;
     --card-edge-alpha: 0.55;
     --card-lift-alpha: 0.16;
@@ -106,6 +108,7 @@
 
   .dark {
     --snow: 255 255 255;
+    --snow-edge: 40 60 60;
     /* Dark mode — inverse surface tones */
     --background: 0.215 0.012 162;
     --foreground: 0.945 0.004 90;
@@ -1178,8 +1181,9 @@ button[data-released] {
 /*
  * ── Christmas (src/lib/christmas.ts) ─────────────────────────────────────────
  *
- * The fur of the jar's hat, the snow in the jar (AboutSheet), the snow that
- * falls once over the recipe list (Snowfall) and the snow on the cards.
+ * The fur of the jar's hat, the snow on the jar and on the name, the snow in the
+ * jar (AboutSheet) and the snow that
+ * falls once over the recipe list (Snowfall).
  */
 .jar-fur {
   fill: #fff;
@@ -1188,6 +1192,22 @@ button[data-released] {
 }
 .dark .jar-fur {
   stroke: none;
+}
+/* Snow on the letters of the name: a drawing over the wordmark's whole box,
+   made from the letters' own edges by scripts/make-wordmark-snow.mjs. */
+[data-christmas] .wordmark {
+  position: relative;
+}
+[data-christmas] .wordmark::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 5.347em;
+  height: 1.45em;
+  pointer-events: none;
+  background: url('/wordmark-snow.svg') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(0 0 0.5px rgb(var(--snow-edge))) drop-shadow(0 0.5px 0.5px rgb(var(--snow-edge)));
 }
 .globe-flake {
   animation: globe-whirl 2.6s cubic-bezier(0.2, 0.7, 0.4, 1) both;
@@ -1213,11 +1233,7 @@ button[data-released] {
 }
 .snowflake > * {
   display: block;
-  animation: snow-sway 2.4s ease-in-out infinite alternate;
-}
-.snowflake-dot {
-  border-radius: 9999px;
-  background: currentColor;
+  animation: snow-sway 4s ease-in-out infinite alternate;
 }
 @keyframes snow-fall {
   to { transform: translateY(calc(100vh + 48px)); }
@@ -1225,19 +1241,6 @@ button[data-released] {
 @keyframes snow-sway {
   from { transform: translateX(-10px) rotate(-30deg); }
   to { transform: translateX(12px) rotate(50deg); }
-}
-[data-christmas] .recipe-card {
-  position: relative;
-}
-[data-christmas] .recipe-card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 1;
-  height: 13px;
-  pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='13'%3E%3Cpath d='M0 0H220V6C212 6 210 9 202 9 194 9 192 5 184 5 174 5 172 12 160 12 149 12 148 6 138 6 129 6 127 9 118 9 110 9 108 5 99 5 89 5 88 11 77 11 66 11 64 5 54 5 45 5 44 8 34 8 25 8 23 5 15 5 8 5 6 6 0 6Z' fill='white'/%3E%3C/svg%3E") repeat-x;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.18));
 }
 @media (prefers-reduced-motion: reduce) {
   .globe-flake { animation: none; }

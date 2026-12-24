@@ -3,7 +3,7 @@
  *
  * From the first Sunday of Advent to 6 January, by the device's local day. On
  * by default, switched off in the account list ("Christmas mood"), per device.
- * `data-christmas` on <html> is what index.css goes by (the snow on the cards);
+ * `data-christmas` on <html> is what index.css goes by (the snow on the name);
  * components ask `useChristmas()`.
  */
 import { fourthAdvent } from '@/lib/jarGreetings';

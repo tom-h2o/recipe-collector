@@ -4,13 +4,15 @@ import { openAccount } from './support/nav';
 
 /**
  * The Christmas mode (src/lib/christmas.ts): from the first Sunday of Advent
- * to 6 January the jar wears a hat, snow falls once over the recipe list and
- * lies on the cards, and the jar in About Speisekammer is a snow globe.
+ * to 6 January the jar wears a hat, a
+ * little snow lies on it and on the name, snow falls once over the recipe list, and
+ * the jar in About Speisekammer is a snow globe.
  */
 const EVE = new Date(2026, 11, 24, 12);
 const hat = (page: Page) => page.getByRole('banner').getByTestId('jar-hat');
+// By class, not role: behind an open sheet the header has no roles.
+const nameSnow = (page: Page) => page.locator('header .wordmark').evaluate((el) => getComputedStyle(el, '::after').content);
 const mood = (page: Page) => page.getByRole('switch', { name: 'Christmas mood' });
-const cardSnow = (page: Page) => page.locator('.recipe-card').first().evaluate((el) => getComputedStyle(el, '::before').content);
 
 async function open(page: Page, at: Date, options = {}) {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -20,11 +22,13 @@ async function open(page: Page, at: Date, options = {}) {
   await expect(page.locator('.recipe-card').first()).toBeVisible();
 }
 
-test('on Christmas Eve: a hat on the jar, snow over the list that takes no taps, snow on the cards', async ({ page }) => {
+test('on Christmas Eve: a hat on the jar, snow over the list that takes no taps', async ({ page }) => {
   await open(page, EVE);
   await expect(hat(page)).toBeVisible();
   await expect(page.getByTestId('snowfall')).toBeAttached();
-  expect(await cardSnow(page)).toBe('""');
+  await expect(page.getByRole('banner').getByTestId('jar-shoulders')).toBeVisible();
+  expect(await nameSnow(page)).toBe('""');
+  expect((await page.request.get('/wordmark-snow.svg')).headers()['content-type']).toContain('svg');
 
   // The hat stays on the screen, and the falling snow does not widen the page.
   const box = (await hat(page).boundingBox())!;
@@ -37,9 +41,16 @@ test('on Christmas Eve: a hat on the jar, snow over the list that takes no taps,
 });
 
 test('the snow stops by itself, and does not start again on coming back to the list', async ({ page }) => {
-  await open(page, EVE);
+  // A clock that runs, so the half minute can be skipped.
+  await page.clock.install({ time: EVE });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMockBackend(page, { christmas: true });
+  await page.goto('/');
   await expect(page.getByTestId('snowfall')).toBeAttached();
-  await expect(page.getByTestId('snowfall')).toHaveCount(0, { timeout: 15_000 });
+  await page.clock.runFor(15_000);
+  await expect(page.getByTestId('snowfall')).toBeAttached();
+  await page.clock.runFor(17_000);
+  await expect(page.getByTestId('snowfall')).toHaveCount(0);
   await page.getByRole('button', { name: 'Shopping' }).last().click();
   await expect(page.locator('.recipe-card')).toHaveCount(0);
   await page.getByRole('button', { name: 'Recipes' }).last().click();
@@ -54,12 +65,13 @@ test('switched off in the account list, everything is gone, and stays gone; swit
   await mood(page).click();
   await expect(mood(page)).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('jar-hat')).toHaveCount(0);
+  expect(await nameSnow(page)).toBe('none');
   await expect(page.getByTestId('snowfall')).toHaveCount(0);
-  expect(await cardSnow(page)).toBe('none');
 
   await page.reload();
   await expect(page.locator('.recipe-card').first()).toBeVisible();
   await expect(page.getByTestId('jar-hat')).toHaveCount(0);
+  expect(await nameSnow(page)).toBe('none');
 
   await openAccount(page);
   await mood(page).click();
@@ -70,8 +82,8 @@ test('switched off in the account list, everything is gone, and stays gone; swit
 test('in summer there is no trace of it, not even the switch', async ({ page }) => {
   await open(page, new Date(2027, 6, 14, 12));
   await expect(page.getByTestId('jar-hat')).toHaveCount(0);
+  expect(await nameSnow(page)).toBe('none');
   await expect(page.getByTestId('snowfall')).toHaveCount(0);
-  expect(await cardSnow(page)).toBe('none');
   await openAccount(page);
   await expect(page.getByRole('switch', { name: 'Dark mode' })).toBeVisible();
   await expect(mood(page)).toHaveCount(0);
@@ -95,10 +107,9 @@ test('the jar in About Speisekammer is a snow globe: more flakes with every tap,
   await expect(page.getByTestId('jar-note')).toContainText('Merry Christmas!');
 });
 
-test('under Reduce motion nothing falls; hat and snow on the cards stay', async ({ page }) => {
+test('under Reduce motion nothing falls; the hat stays', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, EVE);
   await expect(page.getByTestId('snowfall')).toBeHidden();
   await expect(hat(page)).toBeVisible();
-  expect(await cardSnow(page)).toBe('""');
 });
