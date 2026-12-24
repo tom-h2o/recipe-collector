@@ -10,7 +10,8 @@ import { openAccount } from './support/nav';
  */
 const EVE = new Date(2026, 11, 24, 12);
 const hat = (page: Page) => page.getByRole('banner').getByTestId('jar-hat');
-const nameSnow = (page: Page) => page.getByRole('banner').getByRole('heading', { name: 'Speisekammer' }).evaluate((el) => getComputedStyle(el, '::after').content);
+// By class, not role: behind an open sheet the header has no roles.
+const nameSnow = (page: Page) => page.locator('header .wordmark').evaluate((el) => getComputedStyle(el, '::after').content);
 const mood = (page: Page) => page.getByRole('switch', { name: 'Christmas mood' });
 
 async function open(page: Page, at: Date, options = {}) {
