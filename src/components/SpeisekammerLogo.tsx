@@ -22,7 +22,8 @@ import { useChristmas } from '@/hooks/useChristmas';
  * 20 px). The same shapes, with fixed colours, are in `public/favicon.svg`
  * and the PNG icons; `scripts/make-icons.mjs` draws those.
  *
- * Over Christmas (`src/lib/christmas.ts`) the jar wears a red hat. It is part
+ * Over Christmas (`src/lib/christmas.ts`) snow lies on the jar's shoulders
+ * and it wears a red hat. The hat is part
  * of the lid, so it goes where the lid goes; the icon files never have it.
  */
 const LID = { x: 20.5, y: 7, width: 23, height: 7.5, rx: 3.2 };
@@ -75,9 +76,18 @@ export function SpeisekammerLogo({ size = 48, plain = false, className = 'text-s
         {christmas && !plain && <Hat />}
       </g>
       <path d={BODY} className="jar-body" mask={plain ? undefined : `url(#${mask})`} />
+      {christmas && !plain && (
+        <g className="jar-fur" data-testid="jar-shoulders">
+          <path d={SHOULDER} />
+          <path d={SHOULDER} transform="translate(64 0) scale(-1 1)" />
+        </g>
+      )}
     </svg>
   );
 }
+
+/** Snow on the jar's left shoulder; mirrored for the right one. */
+const SHOULDER = 'M28.5 17.6C26 16.2 21.5 15.8 19.2 17.7 16.8 19.7 14.5 23.5 14.5 26.7 14.5 29.3 16.8 29.3 17.5 27.5 18.1 26 19.4 26.7 20.1 25 20.8 23.2 22 23.7 22.7 21.9 23.3 20.3 25 20.7 25.7 19.4 26.2 18.5 27.6 18.8 28.5 17.6Z';
 
 /** The Christmas hat, sitting on the lid and falling over to the right. */
 function Hat() {
