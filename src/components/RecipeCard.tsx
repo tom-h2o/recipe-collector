@@ -154,34 +154,36 @@ export function RecipeCard({ recipe, isProcessing, isNew = false, activeFilters,
         )}
       </div>
 
-      {/* Footer — tonal background, no border */}
-      <div className="px-4 py-3 bg-sk-surface-low dark:bg-muted rounded-b-xl flex justify-between items-center">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Footer — tonal background, no border. Where a phone has no room for
+          everything on one line, source and date go to a second one: with the
+          day it was last cooked, "4 Port." broke in two and the day was cut. */}
+      <div data-card-foot className="px-4 py-3 bg-sk-surface-low dark:bg-muted rounded-b-xl flex flex-wrap justify-between items-center gap-x-3 gap-y-1.5">
+        <div className="flex items-center gap-3 whitespace-nowrap">
           {recipe.servings ? (
-            <span className="flex items-center gap-1.5 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
+            <span data-foot-item className="flex items-center gap-1.5 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
               <YieldIcon unit={recipe.yield_unit} className="w-3.5 h-3.5" /> {yieldShort(recipe.servings, recipe.yield_unit)}
             </span>
           ) : null}
           {totalTime > 0 && (
-            <span className="flex items-center gap-1 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
+            <span data-foot-item className="flex items-center gap-1 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
               <Clock className="w-3.5 h-3.5" /> {t('{n}m', { n: totalTime })}
             </span>
           )}
           {/* The reader's own last day cooking it (0097); nothing when never, so the card does not nag. */}
           {recipe.last_cooked && (
-            <span data-cooked-ago className="flex items-center gap-1 min-w-0 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
-              <ChefHat className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> <span className="truncate">{cookedAgoShort(recipe.last_cooked)}</span>
+            <span data-cooked-ago data-foot-item className="flex items-center gap-1 text-xs font-sans font-semibold text-sk-on-surface-variant dark:text-muted-foreground">
+              <ChefHat className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> {cookedAgoShort(recipe.last_cooked)}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
           {recipe.source_name && (
-            <span className="flex items-center gap-1 text-[10px] font-sans font-semibold text-sk-outline dark:text-muted-foreground max-w-[100px] truncate">
+            <span data-foot-item className="flex items-center gap-1 text-[10px] font-sans font-semibold text-sk-outline dark:text-muted-foreground min-w-0">
               <ExternalLink className="w-3 h-3 shrink-0" />
-              {recipe.source_name}
+              <span className="max-w-[140px] truncate">{recipe.source_name}</span>
             </span>
           )}
-          <p className="text-xs font-sans font-semibold text-sk-outline dark:text-muted-foreground">
+          <p data-foot-item className="text-xs font-sans font-semibold text-sk-outline dark:text-muted-foreground">
             {new Date(recipe.created_at).toLocaleDateString(dateLocale())}
           </p>
         </div>

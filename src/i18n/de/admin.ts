@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Recipe cards easier to read': 'Rezeptkarten besser lesbar',
+  'Portions, time and when you last cooked a recipe are no longer cut off at the foot of its card on a phone.':
+    'Portionen, Zeit und wann du ein Rezept zuletzt gekocht hast, werden unten auf der Karte am Handy nicht mehr abgeschnitten.',
   'Editing a recipe, made for the phone': 'Rezepte bearbeiten, fürs Handy gemacht',
   'Every step has its own field: tap step 5, change it, save. Basics, Ingredients and Instructions are one tap away at the top.':
     'Jeder Schritt hat sein eigenes Feld: Schritt 5 antippen, ändern, speichern. Grunddaten, Zutaten und Zubereitung erreichst du oben mit einem Tipp.',
