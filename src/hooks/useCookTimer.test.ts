@@ -110,3 +110,57 @@ describe('useCookTimer', () => {
     expect(result.current.isDone).toBe(true);
   });
 });
+
+/** An iPhone's AudioContext: silent until resume() is called from a tap. */
+function stubAudio() {
+  const contexts: { state: string; resumed: number; started: number; closed: boolean }[] = [];
+  class FakeAudioContext {
+    state = 'suspended';
+    resumed = 0;
+    started = 0;
+    closed = false;
+    currentTime = 0;
+    destination = {};
+    constructor() { contexts.push(this); }
+    resume() { this.resumed += 1; this.state = 'running'; return Promise.resolve(); }
+    close() { this.closed = true; this.state = 'closed'; return Promise.resolve(); }
+    createOscillator() {
+      const node = { type: '', frequency: { value: 0 }, connect: (next: unknown) => next, start: () => { this.started += 1; }, stop: () => {} };
+      return node;
+    }
+    createGain() {
+      return { gain: { setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} }, connect: (next: unknown) => next };
+    }
+  }
+  vi.stubGlobal('AudioContext', FakeAudioContext);
+  return contexts;
+}
+
+describe('the alarm', () => {
+  it('unlocks the sound in the tap that starts the timer, and rings with it', () => {
+    const contexts = stubAudio();
+    const { result } = renderHook(() => useCookTimer());
+    act(() => result.current.start(5));
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].resumed).toBe(1);
+    expect(contexts[0].started).toBe(0);
+
+    act(() => { vi.advanceTimersByTime(6_000); });
+    // The same context: one made now, outside a tap, stays silent on an iPhone.
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0].started).toBeGreaterThan(0);
+    expect(contexts[0].closed).toBe(false);
+  });
+
+  it('uses the same sound for the next timer and lets go of it with cook mode', () => {
+    const contexts = stubAudio();
+    const { result, unmount } = renderHook(() => useCookTimer());
+    act(() => result.current.start(5));
+    act(() => { vi.advanceTimersByTime(6_000); });
+    act(() => result.current.dismiss());
+    act(() => result.current.start(5));
+    expect(contexts).toHaveLength(1);
+    unmount();
+    expect(contexts[0].closed).toBe(true);
+  });
+});

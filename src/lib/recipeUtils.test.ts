@@ -112,4 +112,30 @@ describe('scaleAmount', () => {
     expect(scaleAmount('1', 0.4, 'fractions')).toBe('0.4');
     expect(scaleAmount('1,5 kg', 0.5, 'fractions')).toBe('¾ kg');
   });
+
+  // A German recipe writes 1000 g as "1.000 g": read as a decimal it was
+  // shown as "1 g", a thousandth of what the recipe asks for.
+  it('reads a grouped thousand before grams and millilitres as one', () => {
+    expect(scaleAmount('1.000 g', 1)).toBe('1.000 g');
+    expect(scaleAmount('1.000 g', 2)).toBe('2.000 g');
+    expect(scaleAmount('1.500 ml', 0.5)).toBe('750 ml');
+    expect(scaleAmount('1,000 g', 2)).toBe('2,000 g');
+    expect(scaleAmount('1 000 g', 2)).toBe('2 000 g');
+    expect(scaleAmount('1.250g', 0.5)).toBe('625g');
+    expect(scaleAmount('1.250 g', 0.25)).toBe('312,5 g');
+    expect(scaleAmount('12.500 ml', 2)).toBe('25.000 ml');
+    expect(scaleAmount('1.000–1.500 g', 2)).toBe('2.000–3.000 g');
+  });
+
+  it('keeps three decimals a decimal where a thousand makes no sense', () => {
+    expect(scaleAmount('1.250 kg', 2)).toBe('2.5 kg');
+    expect(scaleAmount('1,125 l', 2)).toBe('2,25 l');
+    expect(scaleAmount('0.125 ml', 2)).toBe('0.25 ml');
+  });
+
+  it('returns a number as it was written when nothing is scaled', () => {
+    expect(scaleAmount('1.50 kg', 1)).toBe('1.50 kg');
+    expect(scaleAmount('1 000 g', 1)).toBe('1 000 g');
+    expect(scaleAmount('1/2 TL', 1)).toBe('½ TL');
+  });
 });

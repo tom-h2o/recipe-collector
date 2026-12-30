@@ -223,6 +223,9 @@ export function localAmount(original: string, translated: string | null | undefi
 
 /** What a cup of a dry ingredient weighs, found by its name in any of the app's languages. Most specific first. */
 const GRAMS_PER_CUP: [RegExp, number | null][] = [
+  // Something else with a dry ingredient in its name: butternut squash is not
+  // butter, sugar snap peas not sugar, flour tortillas not flour. null: measured.
+  [/butternut|butternuss|butter ?beans?|butter lettuce|butterkeks|sugar ?snap|snap peas|zuckerschote|zuckererbse|zuckermais|tortilla|tortell?ini|ravioli|noodle|nudel|nouille|fideo|makaron|rice (paper|cakes?|crackers?)|reis(papier|waffel)|cauliflower rice|blumenkohlreis|cottage cheese|hüttenkäse|ricotta/, null],
   [/cream cheese|frischkäse|queso crema|fromage frais|serek śmietankowy/, 230],
   // Liquids first: buttermilk is not butter, coconut milk not coconut. null: measured.
   [/milk|milch|lait|leche|mleko|maślanka|water|wasser|\beau\b|agua|woda|\boil\b|öl\b|huile|aceite|olej|cream|sahne|crème|nata|śmietan|juice|saft|\bjus\b|zumo|\bsok\b|broth|stock|brühe|fond|caldo|bulion|wine|wein|\bvin\b|vino|wino|vinegar|essig|vinaigre|vinagre|ocet|syrup|sirup|sirop|jarabe|honey|honig|\bmiel\b|miód|yog[h]?urt|joghurt|yaourt|jogurt/, null],

@@ -10,6 +10,11 @@ describe('localAmount: the number is the original\'s, the words the language sho
     expect(localAmount('2 tbsp', '2 EL', 2, 'de')).toBe('4 EL');
   });
 
+  it('shows a thousand written with a point as the recipe writes it', () => {
+    expect(localAmount('1.000 g', '1.000 g', 1, 'de')).toBe('1.000 g');
+    expect(localAmount('1.500 ml', null, 2, 'de')).toBe('3.000 ml');
+  });
+
   it('takes the original\'s number when the translation\'s differs, and translates the unit word', () => {
     // The original was edited to 150 g after the translation was stored.
     expect(localAmount('150 g', '200 g', 1, 'de')).toBe('150 g');
@@ -58,6 +63,26 @@ describe('metricAmount: units nobody uses here, as grams or millilitres', () => 
     expect(metricAmount('1/2 cup', 'olive oil', 'en')).toBe('≈ 120 ml');
     expect(metricAmount('1 cup', 'maple syrup', 'en')).toBe('≈ 240 ml');
     expect(metricAmount('1 cup', 'cream cheese', 'en')).toBe('≈ 230 g');
+  });
+
+  it('does not weigh something else for a dry ingredient in its name', () => {
+    expect(metricAmount('2 cups', 'butternut squash, cubed', 'en')).toBe('≈ 480 ml');
+    expect(metricAmount('2 Tassen', 'Butternusskürbis', 'de')).toBe('≈ 480 ml');
+    expect(metricAmount('1 cup', 'butter beans', 'en')).toBe('≈ 240 ml');
+    expect(metricAmount('2 cups', 'sugar snap peas', 'en')).toBe('≈ 480 ml');
+    expect(metricAmount('1 cup', 'Zuckerschoten', 'de')).toBe('≈ 240 ml');
+    expect(metricAmount('1 cup', 'flour tortillas', 'en')).toBe('≈ 240 ml');
+    expect(metricAmount('1 cup', 'rice noodles', 'en')).toBe('≈ 240 ml');
+    expect(metricAmount('1 cup', 'cauliflower rice', 'en')).toBe('≈ 240 ml');
+    expect(metricAmount('1 cup', 'cheese tortellini', 'en')).toBe('≈ 240 ml');
+    expect(metricAmount('1 cup', 'cottage cheese', 'en')).toBe('≈ 240 ml');
+  });
+
+  it('still weighs the ingredient itself in other words', () => {
+    expect(metricAmount('1 cup', 'unsalted butter, softened', 'en')).toBe('≈ 225 g');
+    expect(metricAmount('1 cup', 'jasmine rice', 'en')).toBe('≈ 190 g');
+    expect(metricAmount('1 cup', 'rice flour', 'en')).toBe('≈ 125 g');
+    expect(metricAmount('1 cup', 'Kristallzucker', 'de')).toBe('≈ 200 g');
   });
 
   it('measures a cup of anything else in millilitres', () => {

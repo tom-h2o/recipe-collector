@@ -47,6 +47,15 @@ const GLYPH_VALUE = new Map(FRACTION_GLYPHS);
 const GLYPH_CLASS = FRACTION_GLYPHS.map(([glyph]) => glyph).join('');
 
 /**
+ * A thousand written in groups, "1.000 g" or "1,500 ml", but only before grams
+ * or millilitres: "1.250 kg" and "1,125 l" are decimals. Read as a decimal,
+ * "1.000 g" was shown as "1 g". A space counts only in "1 000", since
+ * "1 400 g tin" is one tin of 400 g.
+ */
+const GROUPED = '([1-9]\\d{0,2}(?:(?:\\.\\d{3})+|(?:,\\d{3})+|[ \\u00a0\\u202f]000))'
+  + '(?=(?:\\s*[-–]\\s*[\\d.,]+)?\\s*(?:g|gr|gramm|grams?|grammes?|gramos?|ml|mg)\\b)';
+
+/**
  * One quantity in an amount, whole: a mixed number ("1 ½", "1½", "1 1/2"), a
  * fraction ("1/2", "½") or a number ("2", "1.5", "1,5", ".5"). Read as one,
  * because the old rule scaled every run of digits on its own: "1/2" doubled
@@ -54,6 +63,7 @@ const GLYPH_CLASS = FRACTION_GLYPHS.map(([glyph]) => glyph).join('');
  */
 const QUANTITY_RE = new RegExp(
   [
+    GROUPED,
     `(\\d+)\\s*([${GLYPH_CLASS}])`,
     '(\\d+)\\s+(\\d+)\\/(\\d+)',
     '(\\d+)\\/(\\d+)',
@@ -79,16 +89,27 @@ function asDecimal(value: number, comma: boolean): string {
   return comma ? text.replace('.', ',') : text;
 }
 
+/** A grouped thousand times `scale`, grouped the way it was written ("1.250 g" halved is "625 g"). */
+function scaleGrouped(written: string, scale: number): string {
+  const mark = written.replace(/\d/g, '')[0];
+  const [whole, rest] = asDecimal(Number(written.replace(/\D/g, '')) * scale, false).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+$)/g, mark);
+  return rest ? `${grouped}${mark === ',' ? '.' : ','}${rest}` : grouped;
+}
+
 /**
  * Multiplies every quantity in an amount ("200 g", "1-2 EL", "1½ tbsp",
  * "1,5 kg") by `scale`. A quantity keeps the way it was written: a fraction
  * stays a fraction where the result is one, a decimal comma stays a comma.
  * With `'fractions'` every result that is a common fraction is written as one,
  * so half of "1 Ei" is "½ Ei" rather than "0.5 Ei". An amount without a number
- * ("eine Prise") comes back as it was.
+ * ("eine Prise") comes back as it was, and so does a plain number that is not
+ * scaled ("1.50 kg").
  */
 export function scaleAmount(amount: string, scale: number, style: 'auto' | 'fractions' = 'auto'): string {
-  return amount.replace(QUANTITY_RE, (match, mixedWhole, mixedGlyph, longWhole, longTop, longBottom, top, bottom, glyph, decimal) => {
+  return amount.replace(QUANTITY_RE, (match, groupedNumber, mixedWhole, mixedGlyph, longWhole, longTop, longBottom, top, bottom, glyph, decimal) => {
+    if (groupedNumber) return scale === 1 ? match : scaleGrouped(groupedNumber, scale);
+    if (decimal && scale === 1 && style === 'auto') return match;
     let value: number;
     let fraction = true;
     if (mixedGlyph) value = Number(mixedWhole) + (GLYPH_VALUE.get(mixedGlyph) ?? 0);
