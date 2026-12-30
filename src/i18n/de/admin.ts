@@ -222,6 +222,9 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Shared recipes arrive in your language': 'Geteilte Rezepte kommen in deiner Sprache an',
+  'Read a recipe in German and send it to someone: once they accept, it opens in German for them too. They can switch the language at any time, and yours stays as it is.':
+    'Du liest ein Rezept auf Deutsch und schickst es jemandem: Nach dem Annehmen öffnet es sich auch dort auf Deutsch. Die Sprache lässt sich dort jederzeit umstellen, deine bleibt, wie sie ist.',
   'Snow in the Speisekammer': 'Schnee in der Speisekammer',
   'Until 6 January the jar wears a red hat, and a little snow falls over your recipes when you open the app.':
     'Bis zum 6. Januar trägt das Glas eine rote Mütze, und beim Öffnen der App fällt etwas Schnee über deine Rezepte.',

@@ -216,6 +216,20 @@ describe('acceptCollectionShare', () => {
     expect(tables.recipe_translations.filter((t) => t.title === 'Gingerbread')).toHaveLength(1);
   });
 
+  it('opens each copy in the language the sender reads it in, and leaves a recipe the recipient had as it was', async () => {
+    const { supabase, tables } = memoryDb(annasShelf());
+    const annas = (id: string) => tables.recipes.find((r) => r.id === id)!;
+    annas('r1').preferred_language = 'en';
+    annas('r3').preferred_language = 'en';
+    tables.recipes.push(recipe('had-stollen', RECIPIENT, { title: 'Stollen', source_url: 'https://example.com/stollen', preferred_language: null }));
+    await acceptCollectionShare(supabase, share, RECIPIENT, 'de');
+
+    const languageOf = (title: string) => tables.recipes.find((r) => r.user_id === RECIPIENT && r.title === title)!.preferred_language ?? null;
+    expect(languageOf('Vanillekipferl')).toBe('en');
+    expect(languageOf('Zimtsterne')).toBeNull();
+    expect(languageOf('Stollen')).toBeNull();
+  });
+
   it('uses a recipe the recipient already has instead of copying it again', async () => {
     const { supabase, tables } = memoryDb(annasShelf());
     // The same Stollen from an earlier share, and a different Zimtsterne.
