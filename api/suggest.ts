@@ -33,8 +33,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const respond = async (validIds: string[]) => {
       if (validIds.length === 0) return res.status(200).json({ suggestions: [] });
       // The painting fields answer for each recipe's owner (service key).
-      const { data: matchedRecipes } = await readWithPainting((columns) => supabase.from('recipes').select(columns).in('user_id', visibleUserIds).in('id', validIds), RECIPE_SELECT);
-      return res.status(200).json({ suggestions: matchedRecipes ?? [] });
+      const { data, error } = await readWithPainting((columns) => supabase.from('recipes').select(columns).in('user_id', visibleUserIds).in('id', validIds), RECIPE_SELECT);
+      if (error) throw error;
+      // The database answers in its own order; the AI put the best match first.
+      const place = new Map(validIds.map((id, i) => [id, i]));
+      const matched = ((data ?? []) as unknown as { id: string }[]).sort((a, b) => (place.get(a.id) ?? 0) - (place.get(b.id) ?? 0));
+      return res.status(200).json({ suggestions: matched });
     };
     const settings = await getSettings(supabase, userId);
     const apiKey = resolveApiKey(settings);
@@ -46,7 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Checked first, so a repeat costs neither the allowance nor an embedding.
     const cacheKey = makeCacheKey('suggest', { userId, ingredients: [...userIngredients].sort() });
     const cachedIds = await getCached<string[]>(supabase, cacheKey);
-    if (cachedIds) return respond(parseSuggestResult(cachedIds));
+    if (cachedIds) return await respond(parseSuggestResult(cachedIds));
 
     // Before the embedding, which is a paid call too: it used to be made
     // first, so a caller over the limit could still make one per request.
@@ -96,7 +100,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const candidateIds = new Set(topCandidates.map((c) => String(c.recipe.id)));
     const validIds = suggestedIds.filter((id) => candidateIds.has(id));
     setCached(supabase, cacheKey, 'suggest', validIds, 1);
-    return respond(validIds);
+    return await respond(validIds);
   } catch (err: unknown) {
     if (err instanceof ZodError) return res.status(400).json({ error: err.issues[0]?.message ?? 'Invalid request' });
     captureException(err);

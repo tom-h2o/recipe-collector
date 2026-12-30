@@ -1101,6 +1101,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         'title', 'description', 'ingredients', 'instructions', 'image_url',
         'servings', 'original_servings', 'yield_unit', 'prep_time_mins', 'cook_time_mins',
         'source_url', 'source_name', 'original_language',
+        // Sent with a new picture only: it shows the dish (RecipeForm).
+        'cover_shows_dish',
       ] as const;
 
       const updates: Record<string, unknown> = {};

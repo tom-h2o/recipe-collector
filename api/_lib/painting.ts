@@ -8,6 +8,8 @@ import { shrinkPicture } from './shrinkPicture.js';
 import { writeScene, writeSurprise } from './scenes.js';
 import { queueStyles } from './pictureBatch.js';
 import { coverShowsDish, keepCoverInGallery, pictureFromAnswer, readSketchModel } from './sketch.js';
+import { FIRST_SCENE_BUCKET, FIRST_SCENE_DAILY_LIMIT } from '../../shared/usage.js';
+import { checkRateLimit } from './rateLimit.js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
 import {
   DEFAULT_SKETCH_STYLE, PICTURE_STYLE_IDS, isPictureStyle, legacySetting, picturePrompt, surpriseTail, variantFor,
@@ -297,7 +299,7 @@ export async function createScene(
   return { scene, picture };
 }
 
-export type FirstSceneOutcome = 'painted' | 'off' | 'missing' | 'has-scene' | 'no-look' | 'cover-shows-dish' | 'failed';
+export type FirstSceneOutcome = 'painted' | 'off' | 'missing' | 'has-scene' | 'no-look' | 'cover-shows-dish' | 'limit' | 'failed';
 
 /** The recipe columns a first scene depends on. */
 const FIRST_SCENE_COLUMNS = 'id, user_id, title, image_url, cover_shows_dish, dish_look, sketch_ingredients, tags';
@@ -349,19 +351,31 @@ export async function firstScene(
     if ((scenes ?? []).length > 0) return { outcome: 'has-scene' };
     if (!row.dish_look?.trim()) return { outcome: 'no-look' };
 
-    if (row.image_url?.trim() && row.cover_shows_dish !== false) {
+    const unseenCover = row.image_url?.trim() && row.cover_shows_dish !== false ? row.image_url : null;
+    if (unseenCover) {
       if (row.cover_shows_dish === true) return { outcome: 'cover-shows-dish' };
       // A picture from a web page is the site's photo of the dish; only our
       // own uploads can be a page of a book or a handwritten card.
-      const shows = isOwnPhotoUrl(row.image_url, process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL)
-        ? await coverShowsDish(supabase, {
-          recipeId,
-          imageUrl: row.image_url,
-          model: modelFor(await getSettings(supabase), 'tag'),
-          userId: row.user_id,
-          client: options.client,
-        })
-        : true;
+      if (!isOwnPhotoUrl(unseenCover, process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL)) {
+        await supabase.from('recipes').update({ cover_shows_dish: true }).eq('id', recipeId);
+        return { outcome: 'cover-shows-dish' };
+      }
+    }
+
+    // From here on it costs money: looking at the photo, writing the scene, painting.
+    if (row.user_id) {
+      const { allowed } = await checkRateLimit(supabase, row.user_id, { endpoint: FIRST_SCENE_BUCKET, limit: FIRST_SCENE_DAILY_LIMIT });
+      if (!allowed) return { outcome: 'limit' };
+    }
+
+    if (unseenCover) {
+      const shows = await coverShowsDish(supabase, {
+        recipeId,
+        imageUrl: unseenCover,
+        model: modelFor(await getSettings(supabase), 'tag'),
+        userId: row.user_id,
+        client: options.client,
+      });
       await supabase.from('recipes').update({ cover_shows_dish: shows }).eq('id', recipeId);
       if (shows) return { outcome: 'cover-shows-dish' };
     }

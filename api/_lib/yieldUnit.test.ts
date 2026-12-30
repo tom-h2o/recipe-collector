@@ -121,9 +121,9 @@ describe('the nutrition estimate', () => {
     await estimateNutrition(ctx(), recipe({ servings: 50, yield_unit: 'pieces' }));
     expect(h.generateJson.mock.calls[0][2]).toContain('Servings: 50 pieces (give the values per piece, so divide the whole recipe by 50)');
     expect(h.cacheKeys).toEqual([{ kind: 'nutrition', parts: expect.objectContaining({ servings: 50, yieldUnit: 'pieces' }) }]);
-    // A person's own save is still charged, and stored for the owner only.
+    // A person's own save is still charged; who may store it was checked before.
     expect(h.checkRateLimit).toHaveBeenCalledTimes(1);
-    expect(h.updates[0].filters).toEqual([['id', 'r1'], ['user_id', 'admin']]);
+    expect(h.updates[0].filters).toEqual([['id', 'r1']]);
   });
 
   it('is unchanged for a recipe in servings, so its cached answers still count', async () => {

@@ -95,6 +95,23 @@ describe('fetchPage', () => {
     });
   });
 
+  it('stops reading a page that does not end', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull(c) { sent += 1; c.enqueue(new Uint8Array(1_000_000).fill(97)); } });
+    fetchPublicUrl.mockResolvedValue(new Response(endless, { status: 200 }));
+    expect(await fetchPage('https://huge.example/r')).toEqual({
+      refusal: { code: 'page_unavailable', site: 'huge.example', error: expect.stringContaining('too large') },
+    });
+    expect(sent).toBeLessThan(20);
+  });
+
+  it('reads a page that comes in pieces, umlauts split between two of them', async () => {
+    const bytes = new TextEncoder().encode('<p>Kürbis</p>');
+    const pieces = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(bytes.slice(0, 5)); c.enqueue(bytes.slice(5)); c.close(); } });
+    fetchPublicUrl.mockResolvedValue(new Response(pieces, { status: 200 }));
+    expect(await fetchPage('https://example.com/r')).toEqual({ page: { url: 'https://example.com/r', html: '<p>Kürbis</p>' } });
+  });
+
   it('turns a page that never comes into a reason, not an error', async () => {
     fetchPublicUrl.mockRejectedValue(Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' }));
     expect(await fetchPage('https://slow.example/r')).toEqual({

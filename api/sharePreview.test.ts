@@ -111,7 +111,7 @@ describe('buildPreviewHtml', () => {
 describe('routing: only crawlers reach the renderer', () => {
   const cfg = JSON.parse(
     readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'),
-  ) as { rewrites: { source: string; destination: string; has?: { key: string; value: string }[] }[] };
+  ) as { rewrites: { source: string; destination: string; has?: { key: string; value: string }[]; missing?: { type: string; key: string }[] }[] };
 
   it('matches the crawler rule before the SPA catch-all', () => {
     // Rewrites are evaluated in order. Behind the catch-all this rule would
@@ -133,6 +133,40 @@ describe('routing: only crawlers reach the renderer', () => {
     for (const bot of ['WhatsApp', 'Slackbot', 'Twitterbot', 'facebookexternalhit', 'TelegramBot', 'Discordbot']) {
       expect(rule.has![0].value).toContain(bot);
     }
+  });
+
+  const rule = () => cfg.rewrites.find((r) => r.destination.startsWith('/api/share-preview'))!;
+  /** The rule's own expression, read the way Vercel does: the whole header. */
+  const isRobot = (userAgent: string) => new RegExp(`^${rule().has![0].value.replace(/^\(\?i\)/, '')}$`, 'i').test(userAgent);
+
+  // Browsers inside these apps name the app too. Their readers got the card's
+  // bare page, and its link led straight back to it.
+  it.each([
+    ['LINE', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23B85 Safari Line/15.18.0'],
+    ['Snapchat', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Snapchat/13.60.0 (like Safari/8621, panda)'],
+    ['Pinterest', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23B85 [Pinterest/iOS]'],
+    ['Flipboard', 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36 Flipboard/4.3.30/5600,4.3.30.5600'],
+    ['Viber', 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36 Viber/26.1'],
+    ['Safari', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1'],
+  ])('gives a person in the %s browser the real page', (_app, userAgent) => {
+    expect(isRobot(userAgent)).toBe(false);
+  });
+
+  it.each([
+    'WhatsApp/2.25.30 A',
+    'facebookexternalhit/1.1;line-poker/1.0',
+    'Mozilla/5.0 (compatible; Pinterestbot/1.0; +http://www.pinterest.com/bot.html)',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.88 Safari/537.36 (compatible; Snap URL Preview Service; bot; snapchat; https://developers.snap.com/robots)',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:49.0) Gecko/20100101 Firefox/49.0 (FlipboardProxy/1.2; +http://flipboard.com/browserproxy)',
+    'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
+    'Viber/13.3.0.2',
+  ])('still draws a card for %s', (userAgent) => {
+    expect(isRobot(userAgent)).toBe(true);
+  });
+
+  it('lets the preview\'s own link through to the page', () => {
+    expect(rule().missing).toEqual([{ type: 'query', key: 'open' }]);
+    expect(buildPreviewHtml(base, URL_, 'Speisekammer')).toContain(`<a href="${URL_}?open=1">`);
   });
 
   it('passes the token through to the handler', () => {
@@ -207,7 +241,7 @@ describe('the handler', () => {
     await handler(req('gone') as never, res as never);
 
     expect(res.statusCode).toBe(302);
-    expect(res.headers.Location).toBe('https://example.com/r/gone');
+    expect(res.headers.Location).toBe('https://example.com/r/gone?open=1');
   });
 
   it('survives the database being unreachable', async () => {
@@ -217,7 +251,7 @@ describe('the handler', () => {
     await handler(req('tok') as never, res as never);
 
     expect(res.statusCode).toBe(302);
-    expect(res.headers.Location).toBe('https://example.com/r/tok');
+    expect(res.headers.Location).toBe('https://example.com/r/tok?open=1');
   });
 
   it('handles a missing token without throwing', async () => {

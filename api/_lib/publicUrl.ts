@@ -1,5 +1,7 @@
-import { isIP } from 'net';
+import { isIP, type LookupFunction } from 'net';
+import { lookup as lookupForSocket, type LookupAddress } from 'dns';
 import { lookup } from 'dns/promises';
+import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
 
 function ipv4ToInt(ip: string): number {
   return ip.split('.').reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0;
@@ -119,6 +121,27 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
   return url;
 }
 
+/**
+ * The lookup a connection makes for itself, with the same check. The one in
+ * assertPublicHttpUrl comes first and gives the better message, but it is a
+ * lookup of its own: a name that answered it with a public address could
+ * answer the next one, the one connected to, with one inside our network.
+ */
+const publicLookup: LookupFunction = (hostname, options, callback) => {
+  lookupForSocket(hostname, { ...options, all: true }, (err, found) => {
+    const addresses = (found ?? []) as LookupAddress[];
+    if (err) return callback(err, '', 0);
+    if (addresses.length === 0 || addresses.some((entry) => !isPublicAddress(entry.address))) {
+      return callback(new Error('Private or local network URLs cannot be imported.'), '', 0);
+    }
+    if (options.all) return callback(null, addresses);
+    return callback(null, addresses[0].address, addresses[0].family);
+  });
+};
+
+/** Every connection of fetchPublicUrl is made through this. */
+const publicOnly = new Agent({ connect: { lookup: publicLookup } });
+
 const MAX_REDIRECTS = 3;
 
 /**
@@ -129,7 +152,9 @@ export async function fetchPublicUrl(rawUrl: string, init: RequestInit = {}): Pr
   let current = await assertPublicHttpUrl(rawUrl);
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response = await fetch(current, { ...init, redirect: 'manual' });
+    // undici's own fetch: the agent and the fetch it is given to must be of one
+    // version, and the runtime's built-in one changes with Node.
+    const response = await undiciFetch(current, { ...(init as UndiciRequestInit), redirect: 'manual', dispatcher: publicOnly }) as unknown as Response;
     if (response.status < 300 || response.status > 399) return response;
 
     const location = response.headers.get('location');

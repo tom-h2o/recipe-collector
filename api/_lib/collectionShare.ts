@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { copyOfRecipe } from '../../shared/copyOfRecipe.js';
 import { isOwnPhotoUrl } from '../../shared/photoUrl.js';
 import { copyGallery, copyPictures } from './pictureCopies.js';
 import { recipePicture } from '../../shared/recipePicture.js';
@@ -146,42 +147,6 @@ export async function prepareCollectionShare(
     if (pictures.length === COVER_PICTURES) break;
   }
   return { kind: 'ok', name: collection.name as string, count: found.length, pictures };
-}
-
-/**
- * The columns a copy takes from its original, for `userId`. The newer ones
- * only when the original has them, so a copy made in the minutes before a
- * migration has run does not fail on a column that is not there yet.
- */
-export function copyOfRecipe(original: Row, userId: string, id?: string): Row {
-  return {
-    ...(id ? { id } : {}),
-    title: original.title,
-    description: original.description,
-    ingredients: original.ingredients,
-    instructions: original.instructions,
-    image_url: original.image_url,
-    servings: original.servings,
-    original_servings: original.original_servings,
-    prep_time_mins: original.prep_time_mins,
-    cook_time_mins: original.cook_time_mins,
-    tags: original.tags,
-    nutrition: original.nutrition,
-    source_url: original.source_url,
-    source_name: original.source_name,
-    original_language: original.original_language,
-    // The copy opens in the language the sender reads the recipe in: its
-    // translation is copied too. From then on it is the recipient's own choice.
-    preferred_language: original.preferred_language ?? null,
-    user_id: userId,
-    ...(typeof original.yield_unit === 'string' ? { yield_unit: original.yield_unit } : {}),
-    ...(typeof original.search_keywords === 'string' ? { search_keywords: original.search_keywords } : {}),
-    ...(Array.isArray(original.ask_questions) ? { ask_questions: original.ask_questions } : {}),
-    ...(typeof original.dish_look === 'string' ? { dish_look: original.dish_look } : {}),
-    ...(Array.isArray(original.sketch_ingredients) ? { sketch_ingredients: original.sketch_ingredients } : {}),
-    ...(typeof original.sketch_url === 'string' ? { sketch_url: original.sketch_url } : {}),
-    ...(typeof original.cover_shows_dish === 'boolean' ? { cover_shows_dish: original.cover_shows_dish } : {}),
-  };
 }
 
 /** A recipe's translations, copied onto its copy. */
