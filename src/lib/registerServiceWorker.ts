@@ -1,3 +1,5 @@
+import { isOverlayOpen, isTextField } from '@/lib/overlay';
+
 /**
  * Service worker registration, replacing vite-plugin-pwa's inline snippet.
  *
@@ -14,10 +16,31 @@
  *  3. Taking control is not the same as reloading. clientsClaim() lets the new
  *     worker serve the open page, but that page keeps the JavaScript it already
  *     parsed, so it goes on rendering the old build until something reloads it.
+ *
+ * The reload waits while something is open or being typed. It came without a
+ * question the moment an update was found, which is on coming back to the app:
+ * an edited recipe, the step in cook mode and its running timer were gone.
  */
 
 /** How often to ask the server whether a newer worker exists. */
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
+
+/** How often to look whether the person has finished, once an update waits. */
+const IDLE_CHECK_MS = 2_000;
+
+/** Reloads now, or as soon as nothing is open and no field has the focus. */
+function reloadWhenIdle(): void {
+  const busy = () => isOverlayOpen() || isTextField(document.activeElement);
+  if (!busy()) {
+    window.location.reload();
+    return;
+  }
+  const timer = setInterval(() => {
+    if (busy()) return;
+    clearInterval(timer);
+    window.location.reload();
+  }, IDLE_CHECK_MS);
+}
 
 export function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return;
@@ -40,7 +63,7 @@ export function registerServiceWorker(): void {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return;
     reloading = true;
-    window.location.reload();
+    reloadWhenIdle();
   });
 
   window.addEventListener('load', () => {

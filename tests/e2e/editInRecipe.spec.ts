@@ -132,3 +132,50 @@ test.describe('the cover among the photos', () => {
     })]);
   });
 });
+
+/** "n" opens the form for a new recipe, but not from inside another one: it emptied the editor. */
+test('the n key leaves an open editor alone', async ({ page }) => {
+  await openEdit(page);
+  await page.getByLabel('Title').fill('Half written');
+  await page.getByRole('button', { name: 'Update Recipe' }).focus();
+  await page.keyboard.press('n');
+  await expect(page.getByLabel('Title')).toHaveValue('Half written');
+  await expect(page.getByRole('heading', { name: 'Add a recipe' })).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(recipe(page)).toBeHidden();
+  await page.keyboard.press('n');
+  await expect(page.getByRole('heading', { name: 'Add a recipe' })).toBeVisible();
+});
+
+/** The plan holds a copy of each recipe: opened from there after an edit, the old text came back, and saving it again kept it. */
+test('a recipe edited in the list opens as it is now from the planner', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1000 });
+  await installMockBackend(page);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  await page.route('**/rest/v1/meal_plan*', (route) => route.request().method() === 'GET'
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+      { id: 'p1', date: today, meal_type: 'Dinner', recipe_id: 'recipe-a', recipe: MOCK_RECIPES[0], servings: null, in_shopping: true, user_id: MOCK_USER.id },
+    ]) })
+    : route.fallback());
+  await page.goto('/');
+  await page.getByText('Classic Margherita Pizza').first().click();
+  await page.getByTitle('More options').click();
+  await page.getByRole('button', { name: 'Edit recipe' }).click();
+  await page.getByLabel('Title').fill('Margherita, the Neapolitan way');
+  await page.getByRole('button', { name: 'Update Recipe' }).click();
+  await expect(recipe(page).getByRole('heading', { name: 'Margherita, the Neapolitan way' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(recipe(page)).toBeHidden();
+
+  await page.getByRole('button', { name: 'Planner' }).filter({ visible: true }).first().click();
+  const planned = page.locator('[data-plan-entry="p1"]');
+  await expect(planned).toContainText('Margherita, the Neapolitan way');
+  await planned.getByRole('button').first().click();
+  await expect(recipe(page).getByRole('heading', { name: 'Margherita, the Neapolitan way' })).toBeVisible();
+  await page.getByTitle('More options').click();
+  await page.getByRole('button', { name: 'Edit recipe' }).click();
+  await expect(page.getByLabel('Title')).toHaveValue('Margherita, the Neapolitan way');
+});

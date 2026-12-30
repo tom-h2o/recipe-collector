@@ -12,6 +12,7 @@ import { PlanDayPicker } from '@/components/PlanDayPicker';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePickerRecipes } from '@/hooks/usePickerRecipes';
 import { Button } from '@/components/ui/button';
+import { planDays } from '@/lib/planDays';
 import { MAX_PORTIONS, portionsOf, recipePortions } from '@/lib/shoppingMeals';
 import { recipePicture } from '../../shared/recipePicture';
 import { yieldUnitOf } from '../../shared/yieldUnits';
@@ -63,13 +64,12 @@ export function MealPlanner({ mealPlans, translationsCache, onAddMealPlan, onRem
   // The dish being given a day ("Choose a day"), if that sheet is open.
   const [scheduling, setScheduling] = useState<MealPlan | null>(null);
 
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + weekOffset * 7 + i);
-    const dateStr = d.toISOString().split('T')[0];
-    const today = new Date().toISOString().split('T')[0];
-    return { date: dateStr, label: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }), isToday: dateStr === today };
-  });
+  const [today] = planDays(1);
+  const days = planDays(7, weekOffset * 7).map(({ value, date }) => ({
+    date: value,
+    label: date.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }),
+    isToday: value === today.value,
+  }));
 
 
   // Removing waits for its Undo: the entry is hidden at once and deleted when

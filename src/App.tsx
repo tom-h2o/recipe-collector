@@ -25,6 +25,8 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 import { supabase } from '@/lib/supabase';
 import { useTranslationCache } from '@/hooks/useTranslationCache';
+import { useReaderLanguages } from '@/hooks/useReaderLanguages';
+import { isNewRecipeKey } from '@/lib/newRecipeKey';
 import { useRecipeImports } from '@/hooks/useRecipeImports';
 import { ImportBanner } from '@/components/ImportBanner';
 import { NEW_FROM_IPHONE, OTHER_STYLE, useRecipeStore } from '@/store/recipeStore';
@@ -59,8 +61,8 @@ export default function App() {
   const t = useT();
   const { user, signOut } = useAuth();
   const isAdmin = useIsAdmin(user?.id);
-  const { recipes, loading, processingIds, hasMore, fetchRecipes, loadMore, saveRecipe, deleteRecipe, toggleFavourite, updateRecipe } = useRecipes(user?.id);
-  const { mealPlans, fetchMealPlans, addMealPlan, removeMealPlan, updateMealPlan } = useMealPlans(user?.id);
+  const { recipes: storedRecipes, loading, processingIds, hasMore, fetchRecipes, loadMore, saveRecipe, deleteRecipe, toggleFavourite, updateRecipe } = useRecipes(user?.id);
+  const { mealPlans: storedPlans, fetchMealPlans, addMealPlan, removeMealPlan, updateMealPlan } = useMealPlans(user?.id);
   const { shoppingList, pantryItems, isGeneratingShopping, fetchShoppingList, fetchPantryItems, generateShoppingList, addItem, toggleItem, buyAfterAll, deleteItem, clearAll, moveItemToPantry, moveItemToShopping, deletePantryItem, addToPantry } = useShoppingList(user?.id);
   const { settings, isSavingSettings, fetchSettings, saveSettings } = useSettings(user?.id);
   const {
@@ -68,6 +70,11 @@ export default function App() {
     fetchLinks, accept: acceptLink, disconnect: declineLink,
   } = useAccountLinks(user?.id, user?.email);
   const { inboxShares, inboxCount, contacts, fetchInbox, fetchContacts, renameContact, hideContact, sendShare, sendCollection, acceptShare, rejectShare } = useRecipeShares(user?.id, user?.email);
+  // A connected account's recipes in the language this person reads them in,
+  // which is theirs to choose and not saved with the recipe.
+  const { asRead, setLanguage: setReaderLanguage } = useReaderLanguages(user?.id ?? null);
+  const recipes = useMemo(() => storedRecipes.map(asRead), [storedRecipes, asRead]);
+  const mealPlans = useMemo(() => storedPlans.map((m) => (m.recipe ? { ...m, recipe: asRead(m.recipe) } : m)), [storedPlans, asRead]);
   const { translationsCache, translationsLoading, cacheTranslation, forgetTranslation } = useTranslationCache(recipes);
   const { collections, memberships, knownRecipes, fetchCollections, createCollection, deleteCollection, renameCollection, addToCollection, removeFromCollection, forgetRecipe } = useCollections(user?.id);
 
@@ -189,7 +196,12 @@ export default function App() {
   // finishes being read while the app is open bumps vaultRefresh, so it
   // appears without a reload.
   const [vaultRefresh, setVaultRefresh] = useState(0);
-  const recipeImports = useRecipeImports(user?.id, () => setVaultRefresh((n) => n + 1));
+  const recipeImports = useRecipeImports(user?.id, (saved) => {
+    setVaultRefresh((n) => n + 1);
+    // Saved before its tags and nutrition: shown as still being worked on, and
+    // filled in when they arrive, like a recipe added here.
+    for (const id of saved) useRecipeStore.getState().startPolling(id);
+  });
   const newImportKey = [...recipeImports.newRecipeIds].sort().join(',');
   useEffect(() => {
     useRecipeStore.getState().setNewImportIds(newImportKey ? newImportKey.split(',') : []);
@@ -218,7 +230,10 @@ export default function App() {
     if (!otherStyleKey && activeFilters.includes(OTHER_STYLE)) setActiveFilters((f) => f.filter((k) => k !== OTHER_STYLE));
   }, [otherStyleKey, activeFilters]);
   const openRecipe = (recipe: Recipe) => {
-    setSelectedRecipe(recipe);
+    // As the list holds it now: what the planner, the shopping list or Suggest
+    // hands over is a copy from when it was read.
+    const current = useRecipeStore.getState().recipes.find((r) => r.id === recipe.id);
+    setSelectedRecipe(current ? { ...recipe, ...current } : recipe);
     void recipeImports.markSeen(recipe.id);
   };
 
@@ -319,10 +334,7 @@ export default function App() {
   // Keyboard shortcut: 'n' opens new recipe form
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (e.key !== 'n') return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      openForm();
+      if (isNewRecipeKey(e)) openForm();
     }
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
@@ -360,8 +372,9 @@ export default function App() {
   async function handleAcceptShare(share: Parameters<typeof acceptShare>[0]) {
     const accepted = await acceptShare(share);
     if (!accepted) return;
-    // Refresh vault so the new recipes appear
-    fetchRecipes('');
+    // Refresh vault so the new recipes appear, under the search and filters
+    // that are on: it used to load everything while they still looked active.
+    rereadList();
     if (accepted.kind !== 'collection') return;
     // The shelf must know the new collection before it can be opened.
     await fetchCollections();
@@ -545,7 +558,7 @@ export default function App() {
               linkInvites={linkInvites}
               onAccept={handleAcceptShare}
               onReject={rejectShare}
-              onAcceptLink={async (id) => { await acceptLink(id); fetchRecipes(''); }}
+              onAcceptLink={async (id) => { await acceptLink(id); rereadList(); }}
               onDeclineLink={declineLink}
             />
           )}
@@ -559,15 +572,20 @@ export default function App() {
           <ErrorBoundary key={selectedRecipe.id}>
           <RecipeDetail
             key={`${selectedRecipe.id}:${detailVersion}`}
-            recipe={selectedRecipe}
+            recipe={asRead(selectedRecipe)}
             userId={user?.id}
             ownerLabel={connectedPeople.find((p) => p.userId === selectedRecipe?.user_id)?.label ?? null}
             linkedPeople={connectedPeople}
-            preferredLanguage={selectedRecipe.preferred_language ?? null}
+            preferredLanguage={asRead(selectedRecipe).preferred_language ?? null}
             temperatureUnit={settings.temperature_unit}
             unitSystem={settings.unit_system === 'original' ? 'original' : 'metric'}
             translationsCache={translationsCache}
-            onLanguageChange={(lang) => { handleUpdateRecipe(selectedRecipe.id, { preferred_language: lang }); }}
+            // Saved with one's own recipe; a connected account's belongs to
+            // its owner, so there the choice is this reader's own.
+            onLanguageChange={(lang) => {
+              if (selectedRecipe.user_id && userId && selectedRecipe.user_id !== userId) setReaderLanguage(selectedRecipe.id, lang);
+              else handleUpdateRecipe(selectedRecipe.id, { preferred_language: lang });
+            }}
             onTranslationCached={cacheTranslation}
             onTranslationRemoved={forgetTranslation}
             onClose={() => { setSendTarget(null); setSelectedRecipe(null); }}

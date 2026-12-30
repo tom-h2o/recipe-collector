@@ -96,6 +96,45 @@ describe('registerServiceWorker', () => {
     expect(reload).toHaveBeenCalledTimes(1); // guarded against a reload loop
   });
 
+  describe('while the person is in the middle of something', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => { vi.useRealTimers(); document.body.innerHTML = ''; });
+
+    // A recipe being edited and a running kitchen timer are kept nowhere else:
+    // the reload used to throw them away on coming back to the app.
+    it('waits for an open dialog (the editor, cook mode) to close, then reloads once', () => {
+      const { listeners } = setupSW({ hasController: true });
+      registerServiceWorker();
+      document.body.innerHTML = '<div role="dialog"></div>';
+
+      listeners['controllerchange'][0]();
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(reload).not.toHaveBeenCalled();
+
+      document.body.innerHTML = '';
+      vi.advanceTimersByTime(5_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(60_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits while someone is typing in a field', () => {
+      const { listeners } = setupSW({ hasController: true });
+      registerServiceWorker();
+      document.body.innerHTML = '<input type="text">';
+      const field = document.querySelector('input')!;
+      field.focus();
+
+      listeners['controllerchange'][0]();
+      vi.advanceTimersByTime(60_000);
+      expect(reload).not.toHaveBeenCalled();
+
+      field.blur();
+      vi.advanceTimersByTime(5_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('does not reload on a first visit, when there was no controller yet', () => {
     // Installing for the first time also fires controllerchange. Reloading there
     // would make every new visitor bounce once for no reason.

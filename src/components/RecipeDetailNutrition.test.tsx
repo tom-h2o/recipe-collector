@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import type { Recipe } from '@/types';
 
 // RecipeDetail reaches for Supabase through two hooks and the API helper.
@@ -79,6 +79,28 @@ function renderDetail() {
  * touch it. It used to be multiplied by the scale factor, under a heading that
  * still read "Per serving".
  */
+describe('RecipeDetail: AI Scale', () => {
+  // The answer for 5 servings used to land under a recipe set to 6 meanwhile.
+  it('drops an answer for a number of servings that has changed since', async () => {
+    const { apiFetch } = await import('@/lib/api');
+    let answer: (response: unknown) => void = () => {};
+    vi.mocked(apiFetch).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve as typeof answer; }));
+    renderDetail();
+    const dialog = screen.getByRole('dialog');
+    const more = () => fireEvent.click(within(dialog).getByLabelText(/increase servings|more servings/i));
+    more();
+    fireEvent.click(within(dialog).getByRole('button', { name: /AI Scale/ }));
+    more();
+    await act(async () => {
+      answer({ ok: true, json: async () => ({ ingredients: [{ amount: '251 g', name: 'lentils', details: '' }], cached: true }) });
+    });
+    expect(within(dialog).queryByText(/251/)).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/300/)).toBeInTheDocument();
+    // and it can be asked again for the new number
+    expect(within(dialog).getByRole('button', { name: /AI Scale/ })).toBeEnabled();
+  });
+});
+
 describe('RecipeDetail: nutrition and scaling', () => {
   it('shows the stored per-serving figures at the original servings', () => {
     renderDetail();

@@ -186,6 +186,7 @@ const account: Record<string, string> = {
   'Saving...': 'Speichert…',
   'Save Settings': 'Einstellungen speichern',
   'You must be signed in to save settings.': 'Du musst angemeldet sein, um Einstellungen zu speichern.',
+  'Your settings had not been loaded, so nothing was saved. Check them and save again.': 'Deine Einstellungen waren noch nicht geladen, deshalb wurde nichts gespeichert. Sieh sie dir an und speichere noch einmal.',
   'Failed to save settings: {message}': 'Die Einstellungen konnten nicht gespeichert werden: {message}',
   'Failed to save the AI models: {message}': 'Die KI-Modelle konnten nicht gespeichert werden: {message}',
   'Settings saved!': 'Einstellungen gespeichert!',

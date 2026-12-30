@@ -30,11 +30,20 @@ function ownSetting(value: unknown): StyleSetting | null {
   return isStyleSetting(value) ? value : null;
 }
 
-/** Whether a write failed only because `settings.sketch_seed` is not there yet (the minutes before migration 0095's job). */
 /** The database does not have this column yet (the minutes before the migration job). */
 function missingColumn(error: { code?: string; message?: string }, column: string): boolean {
   return (error.code === 'PGRST204' || error.code === '42703') && (error.message ?? '').includes(column);
 }
+
+type ReadError = { code?: string; message?: string } | null | undefined;
+
+/** A read that got no answer. No row at all (PGRST116) is an answer: nothing chosen yet. */
+function notRead(error: ReadError): boolean {
+  return !!error && error.code !== 'PGRST116';
+}
+
+/** When to ask again after a read that failed. */
+const RETRY_AFTER_MS = [1_000, 4_000];
 
 function sameModels(a: AppSettings, b: AppSettings): boolean {
   return a.gemini_model === b.gemini_model
@@ -55,10 +64,15 @@ export function useSettings(userId?: string | null) {
   const current = useRef(settings);
   useEffect(() => { current.current = settings; }, [settings]);
 
-  const fetchSettings = useCallback(async () => {
-    if (!userId) return; // No user — keep code defaults, API uses server-side settings
+  // Whether what is shown was read from the database. While it was not, the
+  // values are the code's defaults, and saving them would write them over what
+  // the person (or, for the models, the admin) had chosen.
+  const unread = useRef(false);
+  const readSeq = useRef(0);
 
-    const readOwn = (columns: string) => supabase.from('settings').select(columns).eq('user_id', userId).single();
+  /** Reads both rows once; false when either gave no answer (what was shown stays for that one). */
+  const readOnce = useCallback(async (id: string, seq: number): Promise<boolean> => {
+    const readOwn = (columns: string) => supabase.from('settings').select(columns).eq('user_id', id).single();
     const [first, global] = await Promise.all([
       readOwn('temperature_unit, sketch_style, unit_system'),
       supabase.from('settings').select('gemini_model, task_models, sketch_style').eq('id', GLOBAL_SETTINGS_ID).single(),
@@ -66,26 +80,52 @@ export function useSettings(userId?: string | null) {
     // Before migration 0100 the row has no unit_system: read the rest without it.
     const own = (first.error && missingColumn(first.error, 'unit_system')
       ? await readOwn('temperature_unit, sketch_style')
-      : first) as { data: { temperature_unit?: unknown; sketch_style?: unknown; unit_system?: unknown } | null };
+      : first) as { data: { temperature_unit?: unknown; sketch_style?: unknown; unit_system?: unknown } | null; error?: ReadError };
+    if (seq !== readSeq.current) return true;
+    const ownFailed = notRead(own.error);
+    const globalFailed = notRead(global.error);
     const unit = own.data?.temperature_unit;
     const models = global.data;
 
-    // Either may be missing (no row yet, or a read that failed); each falls
-    // back to the code default on its own, which is also what the server does.
-    setSettings({
-      gemini_model: models?.gemini_model || DEFAULT_MODEL,
-      // jsonb arrives as an object; anything else is treated as "no overrides"
-      // rather than trusted, so a bad value cannot break every AI call.
-      task_models:
-        models?.task_models && typeof models.task_models === 'object' && !Array.isArray(models.task_models)
-          ? models.task_models
-          : {},
-      temperature_unit: unit === 'C' || unit === 'F' ? unit : 'C',
-      unit_system: own.data?.unit_system === 'original' ? 'original' : null,
-      sketch_style: ownSetting(own.data?.sketch_style),
-      default_sketch_style: offeredStyle(models?.sketch_style) ?? DEFAULT_SKETCH_STYLE,
-    });
-  }, [userId]);
+    // A row that is not there falls back to the code default, which is also
+    // what the server does.
+    setSettings((shown) => ({
+      ...(globalFailed
+        ? { gemini_model: shown.gemini_model, task_models: shown.task_models, default_sketch_style: shown.default_sketch_style }
+        : {
+            gemini_model: models?.gemini_model || DEFAULT_MODEL,
+            // jsonb arrives as an object; anything else is treated as "no overrides"
+            // rather than trusted, so a bad value cannot break every AI call.
+            task_models:
+              models?.task_models && typeof models.task_models === 'object' && !Array.isArray(models.task_models)
+                ? models.task_models
+                : {},
+            default_sketch_style: offeredStyle(models?.sketch_style) ?? DEFAULT_SKETCH_STYLE,
+          }),
+      ...(ownFailed
+        ? { temperature_unit: shown.temperature_unit, unit_system: shown.unit_system, sketch_style: shown.sketch_style }
+        : {
+            temperature_unit: unit === 'C' || unit === 'F' ? unit : 'C',
+            unit_system: own.data?.unit_system === 'original' ? 'original' : null,
+            sketch_style: ownSetting(own.data?.sketch_style),
+          }),
+    }));
+    return !ownFailed && !globalFailed;
+  }, []);
+
+  const fetchSettings = useCallback(async () => {
+    if (!userId) return; // No user — keep code defaults, API uses server-side settings
+    const seq = ++readSeq.current;
+    unread.current = true;
+    for (const wait of [0, ...RETRY_AFTER_MS]) {
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      if (seq !== readSeq.current) return;
+      if (await readOnce(userId, seq)) {
+        if (seq === readSeq.current) unread.current = false;
+        return;
+      }
+    }
+  }, [userId, readOnce]);
 
   /**
    * Saves the temperature unit and the style of pictures to the user's own
@@ -105,6 +145,13 @@ export function useSettings(userId?: string | null) {
       try {
         if (!userId) {
           toast.error(t('You must be signed in to save settings.'));
+          return false;
+        }
+        if (unread.current) {
+          // Read them now, so that the next save starts from what is stored.
+          const seq = ++readSeq.current;
+          if (await readOnce(userId, seq)) unread.current = false;
+          toast.error(t('Your settings had not been loaded, so nothing was saved. Check them and save again.'));
           return false;
         }
 
@@ -161,7 +208,7 @@ export function useSettings(userId?: string | null) {
         setIsSavingSettings(false);
       }
     },
-    [userId],
+    [userId, readOnce],
   );
 
   return { settings, isSavingSettings, fetchSettings, saveSettings };

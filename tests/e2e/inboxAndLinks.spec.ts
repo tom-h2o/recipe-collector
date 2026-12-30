@@ -148,6 +148,23 @@ test.describe('the Inbox', () => {
     expect(writes).toEqual([]);
   });
 
+  // The whole list was loaded instead, under filters that still looked chosen.
+  for (const [what, answer] of [['a recipe', 'Add to my recipes'], ['a connection', 'Connect']] as const) {
+    test(`accepting ${what} keeps the vault's filters`, async ({ page }) => {
+      await installPeople(page, what === 'a recipe' ? {} : { links: [link({})], shares: [] });
+      const lists: string[] = [];
+      page.on('request', (r) => { if (r.method() === 'GET' && /\/rest\/v1\/recipes\?/.test(r.url()) && /offset=0/.test(r.url())) lists.push(decodeURIComponent(r.url())); });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Favourites' }).first().click();
+      await expect.poll(() => lists.at(-1) ?? '').toContain('is_favourite=eq.true');
+      await page.getByRole('button', { name: /^Inbox/ }).click();
+      const before = lists.length;
+      await page.getByRole('button', { name: answer, exact: true }).click();
+      await expect.poll(() => lists.length).toBeGreaterThan(before);
+      expect(lists.slice(before).every((url) => url.includes('is_favourite=eq.true'))).toBe(true);
+    });
+  }
+
   test('declining a connection request deletes the invitation', async ({ page }) => {
     const invite = link({});
     const { sent, state } = await installPeople(page, { links: [invite], shares: [] });

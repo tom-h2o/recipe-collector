@@ -3,7 +3,7 @@ import { CalendarOff } from 'lucide-react';
 import { Sheet } from '@/components/Sheet';
 import { DEFAULT_MEAL_TYPE, MEAL_TYPES } from '@/lib/constants';
 import { chipClass } from '@/lib/tags';
-import { localDay } from '@/lib/shoppingMeals';
+import { planDays } from '@/lib/planDays';
 import { dateLocale, useT } from '@/i18n';
 import type { MealPlan } from '@/types';
 
@@ -36,10 +36,7 @@ export function PlanDayPicker({ meal, title, onPick, onClose }: Props) {
 function DayChoices({ meal, onPick }: { meal: MealPlan; onPick: Props['onPick'] }) {
   const t = useT();
   const [mealType, setMealType] = useState<string>(meal.meal_type ?? DEFAULT_MEAL_TYPE);
-  const days = Array.from({ length: DAY_CHOICES }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    const value = localDay(d);
+  const days = planDays(DAY_CHOICES).map(({ value, date: d }, i) => {
     const date = d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' });
     return { value, label: i === 0 ? `${t('Today')} · ${date}` : i === 1 ? `${t('Tomorrow')} · ${date}` : date };
   });

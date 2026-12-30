@@ -237,8 +237,19 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
     setPhotoPreviews(swap);
   }
 
-  /** Writes what was read into the editor's fields. */
-  function applyExtracted(data: Extracted) {
+  /**
+   * Writes what was read into the editor's fields. The pictures of an earlier
+   * try (photos that could not be read, another page's) go: they were saved
+   * with this recipe, and became its cover.
+   */
+  function applyExtracted(kind: ImportKind, data: Extracted) {
+    setImageUrl('');
+    setImageFile(null);
+    setImagePreview(null);
+    if (kind !== 'photo') {
+      setPhotoFiles([]);
+      setPhotoPreviews((prev) => { prev.forEach(URL.revokeObjectURL); return []; });
+    }
     setTitle(data.title || '');
     setDescription(data.description || '');
     setServings(data.servings ? String(data.servings) : '');
@@ -285,7 +296,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
         }
         throw new Error(data.error ? translateMessage(data.error) : t('The recipe could not be read. Please try again.'));
       }
-      applyExtracted(data);
+      applyExtracted(kind, data);
       onRead(data);
       setFilledFrom(from);
       setReadDone(true);
@@ -381,7 +392,8 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
 
       if (photoFiles.length > 0 || imageFile) {
         setIsUploadingImage(true);
-        const toUpload = photoFiles.length > 0 ? photoFiles : [imageFile as File];
+        // A picture picked in the editor comes first: it is the cover.
+        const toUpload = imageFile && !photoFiles.includes(imageFile) ? [imageFile, ...photoFiles] : photoFiles;
         for (const file of toUpload) {
           const { url, storagePath } = await uploadRecipeImage(file);
           gallery.push({ url, storagePath, source: 'upload' });
@@ -416,6 +428,10 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
         source_url: sourceUrl.trim() || null,
         source_name: sourceName.trim() || null,
         original_language: originalLanguage || null,
+        // A picture somebody chose shows the dish, as with "Use as cover". The
+        // check of the old cover stayed on the recipe otherwise, and the
+        // painting that replaced it went on hiding the new picture.
+        ...(editingRecipe && finalImageUrl && finalImageUrl !== editingRecipe.image_url ? { cover_shows_dish: true } : {}),
       };
       const savedId = await onSave(payload, editingRecipe?.id);
 

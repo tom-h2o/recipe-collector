@@ -32,6 +32,7 @@ import { StyleLabel } from '@/components/pictures/StyleLabel';
 import { peopleNames, recipeAsSeen } from '@/lib/pictureStyles';
 import { coverChoice, ownerShowsOf } from '@/lib/coverChoice';
 import { adoptRecipe } from '@/lib/adoptRecipe';
+import { planDays } from '@/lib/planDays';
 import { IngredientTable, NutritionTiles, RecipeColumns, RecipeHero, RecipeTimes, SectionLabel, SourceLink, StepList } from '@/components/recipe/RecipeParts';
 import { useT, tn, dateLocale, translateMessage, getLanguage } from '@/i18n';
 import { yieldWord } from '@/lib/yieldUnits';
@@ -123,6 +124,7 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [aiIngredients, setAiIngredients] = useState<{ amount: string; name: string; details: string }[] | null>(null);
   const [isAiScaling, setIsAiScaling] = useState(false);
+  const aiScaleRequest = useRef<AbortController | null>(null);
   const [isCookMode, setIsCookMode] = useState(false);
   // Cooked history (migration 0097): the reader's own days, never the owner's.
   const cooked = useCookedHistory(recipe?.id ?? '', { last: recipe?.last_cooked ?? null, count: recipe?.cooked_count ?? 0 });
@@ -337,16 +339,16 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
       .eq('recipe_id', recipe.id)
       .eq('language_code', preferredLanguage)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
+        // Not read is not the same as not there: the choice stays.
+        if (error) { setTranslation(null); return; }
         if (data) {
           setTranslation(data as RecipeTranslation);
           onTranslationCached(recipe.id, preferredLanguage, data as RecipeTranslation);
         } else {
           setTranslation(null);
-          // Only the owner can change the saved language; for anyone else the
-          // original is simply what is shown.
-          if (!isLinkedRecipe(recipe, userId)) onLanguageChange(null);
+          onLanguageChange(null);
         }
       });
 
@@ -357,14 +359,10 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   // A translation still on its way when the drawer closes has nowhere to land.
   useEffect(() => () => { translateRequest.current?.abort(); }, []);
 
-  const planDates = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    return {
-      value: d.toISOString().split('T')[0],
-      label: i === 0 ? t('Today') : i === 1 ? t('Tomorrow') : d.toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' }),
-    };
-  });
+  const planDates = planDays(7).map(({ value, date }, i) => ({
+    value,
+    label: i === 0 ? t('Today') : i === 1 ? t('Tomorrow') : date.toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' }),
+  }));
   const [planDate, setPlanDate] = useState(planDates[0].value);
 
   if (!recipe) return null;
@@ -391,10 +389,16 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
   function changeServings(n: number) {
     setScaledServings(n);
     setAiIngredients(null); // math scaling until AI Scale is clicked again
+    // An answer on its way is for the number that was; it must not land here.
+    aiScaleRequest.current?.abort();
+    aiScaleRequest.current = null;
+    setIsAiScaling(false);
   }
 
   async function handleAiScale() {
     if (!recipe) return;
+    const request = new AbortController();
+    aiScaleRequest.current = request;
     setIsAiScaling(true);
     try {
       const res = await apiFetch('/api/scale', {
@@ -406,15 +410,17 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
           currentServings: baseServings,
           targetServings: scaledServings,
         }),
+        signal: request.signal,
       });
       if (!res.ok) throw new Error('Scale request failed');
       const data = await res.json() as { ingredients: { amount: string; name: string; details: string }[]; cached: boolean };
+      if (request.signal.aborted) return;
       setAiIngredients(data.ingredients);
       if (!data.cached) toast.success(t('AI rounded the quantities — looking good!'));
     } catch {
-      toast.error(t('AI scaling failed.'));
+      if (!request.signal.aborted) toast.error(t('AI scaling failed.'));
     } finally {
-      setIsAiScaling(false);
+      if (!request.signal.aborted) setIsAiScaling(false);
     }
   }
 
@@ -502,7 +508,8 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         refreshTranslations();
         onLanguageChange(langCode);
         if (!data.cached) toast.success(t('Recipe translated!'));
-        if (data.detectedSourceLanguage && !recipe.original_language) {
+        // The owner's to write: a reader's attempt only brought an error message.
+        if (data.detectedSourceLanguage && !recipe.original_language && !isLinked) {
           onUpdateRecipe(recipe.id, { original_language: data.detectedSourceLanguage });
         }
       })

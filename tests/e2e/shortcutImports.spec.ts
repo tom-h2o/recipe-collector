@@ -11,10 +11,13 @@ import { openSettings } from './support/nav';
  * and shows the key, and offers both Shortcuts.
  */
 
+/** Still being read: a row older than ten minutes was cut off, and is shown as failed. */
+const JUST_NOW = new Date().toISOString();
+
 const IMPORTS = [
   { id: 'imp-1', status: 'saved', recipe_id: 'recipe-a', error: null, page_count: 2, created_at: '2026-11-22T10:00:00Z' },
   { id: 'imp-2', status: 'saved', recipe_id: 'recipe-b', error: null, page_count: 1, created_at: '2026-11-22T10:01:00Z' },
-  { id: 'imp-3', status: 'processing', recipe_id: null, error: null, page_count: 1, created_at: '2026-11-22T10:02:00Z' },
+  { id: 'imp-3', status: 'processing', recipe_id: null, error: null, page_count: 1, created_at: JUST_NOW },
   { id: 'imp-4', status: 'failed', recipe_id: null, error: 'No recipe could be read from this picture.', page_count: 1, created_at: '2026-11-22T10:03:00Z' },
 ];
 
@@ -75,7 +78,7 @@ test('a page sent from Safari is spoken of as a page', async ({ page }) => {
   await installMockBackend(page);
   await page.route('**/rest/v1/recipe_imports*', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify([
-      { id: 'imp-p1', status: 'processing', source: 'page', recipe_id: null, error: null, page_count: 1, created_at: '2026-11-22T11:00:00Z' },
+      { id: 'imp-p1', status: 'processing', source: 'page', recipe_id: null, error: null, page_count: 1, created_at: JUST_NOW },
       { id: 'imp-p2', status: 'failed', source: 'page', recipe_id: null, error: 'No recipe was found on this page.', page_count: 1, created_at: '2026-11-22T11:01:00Z' },
     ]),
   }));
@@ -90,7 +93,7 @@ test('a link sent from another app is spoken of as a link', async ({ page }) => 
   await installMockBackend(page);
   await page.route('**/rest/v1/recipe_imports*', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify([
-      { id: 'imp-l1', status: 'processing', source: 'link', recipe_id: null, error: null, page_count: 1, created_at: '2026-11-24T11:00:00Z' },
+      { id: 'imp-l1', status: 'processing', source: 'link', recipe_id: null, error: null, page_count: 1, created_at: JUST_NOW },
       { id: 'imp-l2', status: 'failed', source: 'link', recipe_id: null, error: 'No recipe was found in this post\'s caption.', page_count: 1, created_at: '2026-11-24T11:01:00Z' },
     ]),
   }));
@@ -100,6 +103,19 @@ test('a link sent from another app is spoken of as a link', async ({ page }) => 
   await expect(banner).toContainText('A shared link could not be read. No recipe was found in this post\'s caption.');
   await expect(banner).not.toContainText('picture');
   await expect(banner).not.toContainText('Safari');
+});
+
+test('an import whose reading was cut off says so instead of reading for ever', async ({ page }) => {
+  await installMockBackend(page);
+  await page.route('**/rest/v1/recipe_imports*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify([
+      { id: 'imp-old', status: 'processing', source: 'photos', recipe_id: null, error: null, page_count: 1, created_at: '2026-11-22T11:00:00Z' },
+    ]),
+  }));
+  await page.goto('/');
+  const banner = page.getByRole('region', { name: 'Recipes from your iPhone' });
+  await expect(banner).toContainText('Reading was interrupted. Please send it again.');
+  await expect(banner).not.toContainText('Reading a picture');
 });
 
 test('shows nothing when nothing new arrived', async ({ page }) => {

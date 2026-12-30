@@ -203,7 +203,12 @@ function applySearch<T extends RecipeQuery>(query: T, input: string): T {
 }
 
 /** The chosen order, for the first page and the next alike. */
+/** The id last: rows with the same rating or date would otherwise change places between two pages, and one could be on neither. */
 function applySort<T extends RecipeQuery>(query: T, sortBy: string, withCooked = true): T {
+  return sortedBy(query, sortBy, withCooked).order('id') as T;
+}
+
+function sortedBy<T extends RecipeQuery>(query: T, sortBy: string, withCooked: boolean): T {
   switch (sortBy) {
     case 'oldest': return query.order('created_at', { ascending: true }) as T;
     case 'a-z': return query.order('title', { ascending: true }) as T;
@@ -247,6 +252,19 @@ export async function getAdoptedOriginalIds(): Promise<string[]> {
     // untidy rather than wrong — unlike visibility, where failing closed matters.
     return [];
   }
+}
+
+/**
+ * One recipe changed everywhere the store holds it: in the list, and in the
+ * planned dishes, which carry a copy of their own. Those used to keep the old
+ * text, and a recipe opened from the planner, edited and saved wrote it back
+ * over the newer one.
+ */
+function recipeChanged(state: Pick<RecipeState, 'recipes' | 'mealPlans'>, id: string, change: (r: Recipe) => Recipe): Pick<RecipeState, 'recipes' | 'mealPlans'> {
+  return {
+    recipes: state.recipes.map((r) => (r.id === id ? change(r) : r)),
+    mealPlans: state.mealPlans.map((m) => (m.recipe?.id === id ? { ...m, recipe: change(m.recipe) } : m)),
+  };
 }
 
 /**
@@ -415,8 +433,11 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   },
 
   loadMore: async () => {
-    const { page, recipes, currentSearchQuery, currentTagFilter, currentCollectionId, currentMemberships, currentSortBy, currentOwnerFilter } = get();
+    const { page, recipes, fetchSeq, currentSearchQuery, currentTagFilter, currentCollectionId, currentMemberships, currentSortBy, currentOwnerFilter } = get();
     const nextPage = page + 1;
+    // Where the list ends, when recipes were deleted from it since: by the page
+    // number alone, as many further down would be skipped.
+    const from = Math.min(nextPage * PAGE_SIZE, recipes.length);
     const adoptedIds = await getAdoptedOriginalIds();
     const build = (columns: string, withCooked: boolean) => {
       // `columns` is VAULT_SELECT or a part of it; typed as '*' so rows stay loosely typed.
@@ -436,13 +457,19 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       }
 
       query = applySort(query, currentSortBy, withCooked);
-      return query.range(nextPage * PAGE_SIZE, (nextPage + 1) * PAGE_SIZE - 1);
+      return query.range(from, from + PAGE_SIZE - 1);
     };
 
     const { data } = await readWithPainting(build, VAULT_SELECT);
+    // Another search or filter was started while this page was on its way: it
+    // belongs to a list that is no longer shown.
+    if (get().fetchSeq !== fetchSeq) return;
     if (data) {
+      // Added to the list as it is now, which may have changed meanwhile.
+      const shown = get().recipes;
+      const known = new Set(shown.map((r) => r.id));
       set({
-        recipes: [...recipes, ...(data as Recipe[])],
+        recipes: [...shown, ...(data as Recipe[]).filter((r) => !known.has(r.id))],
         hasMore: data.length === PAGE_SIZE,
         page: nextPage,
       });
@@ -491,7 +518,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
         toast.warning(t('Auto-tagging took too long — you can edit tags manually.'), { duration: 5000 });
       }
       if (row) {
-        set({ recipes: get().recipes.map((r) => (r.id === recipeId ? { ...r, ...row } : r)) });
+        set((state) => recipeChanged(state, recipeId, (r) => ({ ...r, ...row })));
       }
     };
 
@@ -564,9 +591,17 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       let { error } = await supabase.from('recipes').update(payload).eq('id', editingId);
       if (missingYieldUnitColumn(error)) ({ error } = await supabase.from('recipes').update(withoutYieldUnit(payload)).eq('id', editingId));
       if (error) throw error;
-      set({
-        recipes: get().recipes.map((r) => (r.id === editingId ? { ...r, ...payload } : r))
-      });
+      set((state) => recipeChanged(state, editingId, (r) => ({ ...r, ...payload })));
+      // A new picture chosen in the editor (the form says so by
+      // cover_shows_dish) is what its owner sees from then on, also when they
+      // had chosen the painting: what "Use as cover" writes (coverChoice()).
+      if (payload.cover_shows_dish === true && userId) {
+        const { data: chosen, error: choiceError } = await supabase.from('recipe_picture_choices')
+          .upsert({ user_id: userId, recipe_id: editingId, painting_over_photo: false, photo_url: null }, { onConflict: 'user_id,recipe_id' })
+          .select('recipe_id');
+        if (choiceError || !chosen?.length) console.warn('The cover choice was not saved:', choiceError?.message);
+        else set((state) => recipeChanged(state, editingId, (r) => ({ ...r, painting_over_photo: false, cover_photo: null })));
+      }
       return editingId;
     } else {
       const withOriginal = { ...payload, original_servings: payload.original_servings ?? payload.servings };
@@ -598,9 +633,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
             .then((r) => r.json())
             .then(async ({ imageUrl }: { imageUrl: string }) => {
               if (!imageUrl) return;
-              set({
-                recipes: get().recipes.map((r) => r.id === savedId ? { ...r, image_url: imageUrl } : r)
-              });
+              set((state) => recipeChanged(state, savedId, (r) => ({ ...r, image_url: imageUrl })));
               const { error: coverError } = await supabase.from('recipes').update({ image_url: imageUrl }).eq('id', savedId);
               if (coverError) throw coverError;
               // Every cover is one of the recipe's photos (0096).
@@ -652,9 +685,11 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       const body = await res.json().catch(() => ({})) as { error?: string };
       throw new Error(body.error || 'Could not delete the recipe.');
     }
-    set({
-      recipes: get().recipes.filter((r) => r.id !== id)
-    });
+    // Its plan entries went with it in the database.
+    set((state) => ({
+      recipes: state.recipes.filter((r) => r.id !== id),
+      mealPlans: state.mealPlans.filter((m) => m.recipe_id !== id),
+    }));
   },
 
   toggleFavourite: async (recipe) => {
@@ -663,9 +698,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
       .update({ is_favourite: !recipe.is_favourite })
       .eq('id', recipe.id);
     if (error) throw error;
-    set({
-      recipes: get().recipes.map((r) => (r.id === recipe.id ? { ...r, is_favourite: !r.is_favourite } : r))
-    });
+    set((state) => recipeChanged(state, recipe.id, (r) => ({ ...r, is_favourite: !recipe.is_favourite })));
   },
 
   updateRecipe: async (id, changes) => {
@@ -683,9 +716,7 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
   },
 
   mergeRecipe: (id, changes) => {
-    set({
-      recipes: get().recipes.map((r) => (r.id === id ? { ...r, ...changes } : r))
-    });
+    set((state) => recipeChanged(state, id, (r) => ({ ...r, ...changes })));
   },
 
   // Meal Plans implementation
