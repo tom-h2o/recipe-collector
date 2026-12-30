@@ -32,6 +32,14 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-11',
+    date: '2026-12-30',
+    title: msg('Shared recipes arrive in your language'),
+    items: [
+      msg('Read a recipe in German and send it to someone: once they accept, it opens in German for them too. They can switch the language at any time, and yours stays as it is.'),
+    ],
+  },
+  {
     id: '2027-02-10',
     date: '2026-12-24',
     title: msg('Snow in the Speisekammer'),

@@ -170,6 +170,9 @@ export function copyOfRecipe(original: Row, userId: string, id?: string): Row {
     source_url: original.source_url,
     source_name: original.source_name,
     original_language: original.original_language,
+    // The copy opens in the language the sender reads the recipe in: its
+    // translation is copied too. From then on it is the recipient's own choice.
+    preferred_language: original.preferred_language ?? null,
     user_id: userId,
     ...(typeof original.yield_unit === 'string' ? { yield_unit: original.yield_unit } : {}),
     ...(typeof original.search_keywords === 'string' ? { search_keywords: original.search_keywords } : {}),

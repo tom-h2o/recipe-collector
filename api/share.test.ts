@@ -184,6 +184,24 @@ describe('/api/share — accept', () => {
     expect(calls.indexOf(claim)).toBeLessThan(calls.findIndex((c) => c.table === 'recipes'));
   });
 
+  it('opens the copy in the language the sender reads it in, and in the original when they read that', async () => {
+    const copyOf = async (original: Record<string, unknown>) => {
+      const { handler, calls } = await loadHandler(ME, (call) => {
+        if (call.table === 'recipe_shares' && call.verb === 'update') return { data: SHARE };
+        if (call.table === 'recipes' && call.verb === 'select') return { data: original };
+        if (call.table === 'recipes' && call.verb === 'insert') return { data: { id: 'copy-1' } };
+        return { data: [] };
+      });
+      const res = createResponse();
+      await handler(post(accept), res);
+      expect(res.statusCode).toBe(200);
+      return calls.find((c) => c.table === 'recipes' && c.verb === 'insert')!.payload as Record<string, unknown>;
+    };
+
+    expect((await copyOf({ ...ORIGINAL, original_language: 'en', preferred_language: 'de' })).preferred_language).toBe('de');
+    expect((await copyOf({ ...ORIGINAL, original_language: 'en', preferred_language: null })).preferred_language ?? null).toBeNull();
+  });
+
   it('copies the scenes and pictures to the copy, once, as the sender\'s recipe and the accepting person\'s', async () => {
     copyPicturesMock.mockClear();
     const { handler } = await loadHandler(ME, (call) => {
