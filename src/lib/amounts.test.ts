@@ -51,7 +51,7 @@ describe('metricAmount: units nobody uses here, as grams or millilitres', () => 
     expect(metricAmount('2 cups', 'all-purpose flour', 'en')).toBe('≈ 250 g');
     expect(metricAmount('1 cup', 'sugar', 'de')).toBe('≈ 200 g');
     expect(metricAmount('1 cup', 'powdered sugar', 'en')).toBe('≈ 120 g');
-    expect(metricAmount('1/2 cup', 'brown sugar, packed', 'en')).toBe('≈ 105 g');
+    expect(metricAmount('1/2 cup', 'brown sugar, packed', 'en')).toBe('≈ 110 g');
     expect(metricAmount('1 cup', 'butter', 'en')).toBe('≈ 225 g');
     expect(metricAmount('1 cup', 'Mehl', 'de')).toBe('≈ 125 g');
   });
@@ -75,13 +75,13 @@ describe('metricAmount: units nobody uses here, as grams or millilitres', () => 
     expect(metricAmount('1 cup', 'rice noodles', 'en')).toBe('≈ 240 ml');
     expect(metricAmount('1 cup', 'cauliflower rice', 'en')).toBe('≈ 240 ml');
     expect(metricAmount('1 cup', 'cheese tortellini', 'en')).toBe('≈ 240 ml');
-    expect(metricAmount('1 cup', 'cottage cheese', 'en')).toBe('≈ 240 ml');
+    expect(metricAmount('1 cup', 'cottage cheese', 'en')).toBe('≈ 225 g');
   });
 
   it('still weighs the ingredient itself in other words', () => {
     expect(metricAmount('1 cup', 'unsalted butter, softened', 'en')).toBe('≈ 225 g');
-    expect(metricAmount('1 cup', 'jasmine rice', 'en')).toBe('≈ 190 g');
-    expect(metricAmount('1 cup', 'rice flour', 'en')).toBe('≈ 125 g');
+    expect(metricAmount('1 cup', 'jasmine rice', 'en')).toBe('≈ 185 g');
+    expect(metricAmount('1 cup', 'rice flour', 'en')).toBe('≈ 160 g');
     expect(metricAmount('1 cup', 'Kristallzucker', 'de')).toBe('≈ 200 g');
   });
 
@@ -117,6 +117,42 @@ describe('metricAmount: units nobody uses here, as grams or millilitres', () => 
   });
 });
 
+describe('a cup the AI weighed when the recipe was read', () => {
+  const pepper = { original: '1 1/2 cups', translated: null, name: 'red pepper', to: 'en', system: 'metric' as const, cupGrams: 150 };
+
+  it('is shown in grams and marked as an estimate', () => {
+    expect(shownAmount({ ...pepper, scale: 1 })).toEqual({ amount: '≈ 225 g', asWritten: '1 ½ cups', estimated: true });
+  });
+
+  it('scales with the recipe, over both ends of a range', () => {
+    expect(shownAmount({ ...pepper, scale: 2 })).toMatchObject({ amount: '≈ 450 g', estimated: true });
+    expect(shownAmount({ ...pepper, original: '1-2 cups', scale: 1 })).toMatchObject({ amount: '≈ 150–300 g', estimated: true });
+  });
+
+  it('counts a Polish glass as 250 ml', () => {
+    expect(shownAmount({ ...pepper, original: '1 szklanka', cupGrams: 96, scale: 1 })).toMatchObject({ amount: '≈ 100 g', estimated: true });
+  });
+
+  it('never overrules the list, neither its weights nor what it measures', () => {
+    expect(shownAmount({ ...pepper, original: '1 cup', name: 'flour', cupGrams: 300, scale: 1 })).toEqual({ amount: '≈ 125 g', asWritten: '1 cup' });
+    expect(shownAmount({ ...pepper, original: '1 cup', name: 'milk', cupGrams: 245, scale: 1 })).toEqual({ amount: '≈ 240 ml', asWritten: '1 cup' });
+  });
+
+  it('is not used for anything but cups', () => {
+    expect(shownAmount({ ...pepper, original: '2 tbsp', scale: 1 })).toEqual({ amount: '2 tbsp' });
+    expect(shownAmount({ ...pepper, original: '8 oz', scale: 1 })).toEqual({ amount: '≈ 225 g', asWritten: '8 oz' });
+    expect(shownAmount({ ...pepper, original: '200 g', scale: 1 })).toEqual({ amount: '200 g' });
+  });
+
+  it('is not shown when the recipe\'s own units are', () => {
+    expect(shownAmount({ ...pepper, system: 'original', scale: 1 })).toEqual({ amount: '1 ½ cups' });
+  });
+
+  it('without an estimate the cup is measured, as before', () => {
+    expect(shownAmount({ ...pepper, cupGrams: null, scale: 1 })).toEqual({ amount: '≈ 360 ml', asWritten: '1 ½ cups' });
+  });
+});
+
 describe('shownAmount', () => {
   it('marks a converted amount and keeps what the recipe writes', () => {
     expect(shownAmount({ original: '2 cups', translated: '2 Tassen', name: 'flour', scale: 1, to: 'de', system: 'metric' }))
@@ -143,6 +179,10 @@ describe('withAsWritten: one line for paper, the chat copy and cook mode', () =>
   it('puts what the recipe writes in brackets after a converted amount', () => {
     expect(withAsWritten({ amount: '≈ 250 g', asWritten: '2 cups' })).toBe('≈ 250 g (2 cups)');
     expect(withAsWritten({ amount: '2 EL' })).toBe('2 EL');
+  });
+
+  it('says there too that a weight is the AI\'s estimate', () => {
+    expect(withAsWritten({ amount: '≈ 150 g', asWritten: '1 cup', estimated: true })).toBe('≈ 150 g (1 cup, AI estimate)');
   });
 });
 

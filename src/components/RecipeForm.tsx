@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { parseIngredients } from '@/lib/recipeUtils';
+import { keepCupEstimates } from '@/lib/cupWeights';
 import { apiFetch } from '@/lib/api';
 import { LANGUAGES } from '@/lib/constants';
 import { MAX_EXTRACT_PHOTOS, encodePhotosForExtraction } from '@/lib/imageUtils';
@@ -139,6 +140,9 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  // The rows as they came in: an estimated cup weight is saved only with the
+  // ingredient it was made for (keepCupEstimates).
+  const loadedRows = useRef<Ingredient[]>([]);
   const [steps, setSteps] = useState<string[]>(['']);
   // Saving was tried without a step; said until there is one.
   const [stepsMissing, setStepsMissing] = useState(false);
@@ -164,7 +168,8 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
     if (editingRecipe) {
       setTitle(editingRecipe.title);
       setDescription(editingRecipe.description || '');
-      setIngredients(parseIngredients(editingRecipe.ingredients));
+      loadedRows.current = parseIngredients(editingRecipe.ingredients);
+      setIngredients(loadedRows.current);
       setSteps(toSteps(editingRecipe.instructions));
       setImageUrl(editingRecipe.image_url || '');
       setServings(editingRecipe.servings ? String(editingRecipe.servings) : '');
@@ -175,6 +180,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
       setSourceName(editingRecipe.source_name || '');
       setOriginalLanguage(editingRecipe.original_language || null);
     } else {
+      loadedRows.current = [];
       setTitle(''); setDescription(''); setIngredients([]);
       setSteps(['']); setImageUrl(''); setServings(''); setYieldUnit(null);
       setPrepTime(''); setCookTime('');
@@ -258,7 +264,10 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
     setCookTime(data.cook_time_mins ? String(data.cook_time_mins) : '');
     setSteps(toSteps(data.instructions));
     setOriginalLanguage(data.original_language && data.original_language.length === 2 ? data.original_language : null);
-    if (Array.isArray(data.ingredients)) setIngredients(parseIngredients(data.ingredients));
+    if (Array.isArray(data.ingredients)) {
+      loadedRows.current = parseIngredients(data.ingredients);
+      setIngredients(loadedRows.current);
+    }
   }
 
   /**
@@ -404,7 +413,7 @@ export function RecipeForm({ isOpen, editingRecipe, onClose, onSave, userId }: P
       }
 
       // A part is kept trimmed, and left out of the row when there is none.
-      const ingredientsList = ingredients
+      const ingredientsList = keepCupEstimates(ingredients, loadedRows.current)
         .filter((i) => i.name.trim())
         .map(({ group, ...rest }) => (group?.trim() ? { ...rest, group: group.trim() } : rest));
       const payload: RecipePayload = {

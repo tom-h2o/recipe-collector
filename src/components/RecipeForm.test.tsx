@@ -133,3 +133,34 @@ describe('RecipeForm: a new picture for a recipe there is', () => {
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('cover_shows_dish');
   });
 });
+
+/** What a cup weighs, as the AI estimated it while reading, belongs to one ingredient. */
+describe('RecipeForm: the estimate of what a cup weighs', () => {
+  const PEPPER = { amount: '1 cup', name: 'red pepper', details: 'diced', cup_grams: 150 };
+
+  it('is saved with a recipe that was read in', async () => {
+    open();
+    fireEvent.click(submitButton(/^From a website/));
+    fireEvent.change(document.querySelector('input[type=url]')!, { target: { value: 'https://site.example/peperonata' } });
+    apiFetch.mockResolvedValueOnce(answer(true, { ...READ, ingredients: [PEPPER], image_url: '' }));
+    fireEvent.click(submitButton(/^Read recipe/));
+    await editorOpen();
+    fireEvent.change(screen.getByLabelText('Amount for ingredient 1'), { target: { value: '2 cups' } });
+    fireEvent.click(submitButton(/^Save Recipe/));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].ingredients).toEqual([{ ...PEPPER, amount: '2 cups' }]);
+  });
+
+  it('goes when the row becomes another ingredient, and the others keep theirs', async () => {
+    open({ ...stored, ingredients: [PEPPER, { ...PEPPER, name: 'courgette', cup_grams: 125 }] } as unknown as Recipe);
+    await editorOpen();
+    fireEvent.change(screen.getByLabelText('Ingredient 1'), { target: { value: 'spinach' } });
+    fireEvent.click(submitButton(/^Update Recipe/));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const saved = onSave.mock.calls[0][0].ingredients;
+    expect(saved[0]).not.toHaveProperty('cup_grams');
+    expect(saved[1].cup_grams).toBe(125);
+  });
+});

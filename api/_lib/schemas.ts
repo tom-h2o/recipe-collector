@@ -130,6 +130,18 @@ export const ingredientGroup = z.preprocess(
   z.string().transform((group) => group.trim().replace(/\s*:+$/, '').trim().slice(0, MAX_INGREDIENT_GROUP)),
 );
 
+/**
+ * What a US cup of an ingredient may weigh: dill sprigs are 9 g, honey 340 g.
+ * Anything outside is a mistake (the weight of the whole amount, a word) and
+ * is dropped rather than refused: the cup is then shown in millilitres.
+ */
+export const MIN_CUP_GRAMS = 5;
+export const MAX_CUP_GRAMS = 400;
+export const cupGrams = z.unknown().transform((value): number | undefined => {
+  const grams = Math.round(typeof value === 'string' && value.trim() ? Number(value) : typeof value === 'number' ? value : NaN);
+  return grams >= MIN_CUP_GRAMS && grams <= MAX_CUP_GRAMS ? grams : undefined;
+});
+
 export const extractedRecipeSchema = z.object({
   title: z.string().min(1),
   description: z.string().default(''),
@@ -146,6 +158,7 @@ export const extractedRecipeSchema = z.object({
       name: z.string().min(1),
       details: z.string().default(''),
       group: ingredientGroup,
+      cup_grams: cupGrams.optional(),
     }),
   ).min(1),
   instructions: z.string().min(1),

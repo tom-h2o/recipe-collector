@@ -30,6 +30,8 @@ export interface ExtractedIngredient {
   details: string;
   /** The part of the dish ("Teig"); schema.org data has none, the model reads it off the page. */
   group?: string;
+  /** What a US cup of it weighs, the model's estimate (CUP_WEIGHT_RULE). */
+  cup_grams?: number;
 }
 
 export interface ExtractedRecipe {

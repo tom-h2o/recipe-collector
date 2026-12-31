@@ -158,6 +158,8 @@ const account: Record<string, string> = {
   'Cups, ounces and pounds are shown as the recipe writes them.': 'Cups, Unzen und Pfund werden so angezeigt, wie sie im Rezept stehen.',
   'Cups, ounces and pounds are shown in grams or millilitres, marked with ≈. Spoons stay spoons.':
     'Cups, Unzen und Pfund werden in Gramm oder Millilitern angezeigt, mit ≈ markiert. Löffel bleiben Löffel.',
+  '“AI estimate” marks a weight the AI estimated when the recipe was read: take it as a rough guide.':
+    '„KI-Schätzung“ steht bei einem Gewicht, das die KI beim Einlesen des Rezepts geschätzt hat: Nimm es als groben Richtwert.',
   'All temperatures in recipes will be displayed in your preferred unit.':
     'Alle Temperaturen in Rezepten werden in deiner bevorzugten Einheit angezeigt.',
   'You are the admin: the AI models below apply to everyone using the app. Nobody else can change them.':

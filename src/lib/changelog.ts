@@ -32,6 +32,15 @@ export interface ReleaseNote {
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: '2027-02-13',
+    date: '2026-12-31',
+    title: msg('Cups in grams, for more ingredients'),
+    items: [
+      msg('When a new recipe is read in, the AI estimates what a cup of diced pepper or sliced mushrooms weighs. You see grams, marked “AI estimate”, so you know it is a rough guide.'),
+      msg('Flour, sugar, rice, cheese, nuts, lentils and many more use a fixed list, now checked against the weights of the US Department of Agriculture. Rice flour, cornstarch and brown sugar were a little too light.'),
+    ],
+  },
+  {
     id: '2027-02-12',
     date: '2026-12-30',
     title: msg('Many small repairs'),

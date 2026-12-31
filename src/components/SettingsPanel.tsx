@@ -231,6 +231,7 @@ export function SettingsPanel({ isOpen, settings, isSaving, onClose, onSave, onS
                     {local.unit_system === 'original'
                       ? t('Cups, ounces and pounds are shown as the recipe writes them.')
                       : t('Cups, ounces and pounds are shown in grams or millilitres, marked with ≈. Spoons stay spoons.')}
+                    {local.unit_system !== 'original' && <> {t('“AI estimate” marks a weight the AI estimated when the recipe was read: take it as a rough guide.')}</>}
                   </p>
                 </div>
 

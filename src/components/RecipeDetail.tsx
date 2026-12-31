@@ -636,10 +636,12 @@ export function RecipeDetail({ recipe, preferredLanguage, temperatureUnit = 'C',
         scale,
         to: shownLanguage,
         system: unitSystem,
+        cupGrams: ing.cup_grams,
       });
     return {
       amount: shown.amount || '',
       ...('asWritten' in shown && shown.asWritten ? { asWritten: shown.asWritten } : {}),
+      ...('estimated' in shown && shown.estimated ? { estimated: true } : {}),
       name,
       details: rawDetails ? convertTemperaturesInText(rawDetails, temperatureUnit) : (rawDetails ?? ''),
       group: withGroupFrom(translatedIng, ing),

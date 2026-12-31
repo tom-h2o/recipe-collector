@@ -159,7 +159,7 @@ export function CookMode({ recipe, isOpen, onClose, shown }: Props) {
                         : <Square className="w-5 h-5 text-white/30 group-hover:text-white/50 shrink-0" />
                       }
                       <span className={`text-base sm:text-sm leading-snug ${checkedIngredients.has(i) ? 'line-through text-white/30' : 'text-white/85'} ${stepIngredients.includes(i) && !checkedIngredients.has(i) ? 'font-semibold text-white' : ''}`}>
-                        {ing.amount && <span className="font-semibold text-sk-primary-fixed">{ing.amount} </span>}
+                        {ing.amount && <span className="font-semibold text-sk-primary-fixed">{withAsWritten(ing)} </span>}
                         {ing.name}
                         {ing.details && <span className="text-white/40">, {ing.details}</span>}
                       </span>

@@ -222,6 +222,11 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Cups in grams, for more ingredients': 'Cups in Gramm, für mehr Zutaten',
+  'When a new recipe is read in, the AI estimates what a cup of diced pepper or sliced mushrooms weighs. You see grams, marked “AI estimate”, so you know it is a rough guide.':
+    'Beim Einlesen eines neuen Rezepts schätzt die KI, was ein Cup gewürfelte Paprika oder Champignons in Scheiben wiegt. Du siehst Gramm mit dem Hinweis „KI-Schätzung“ und weißt so, dass es ein grober Richtwert ist.',
+  'Flour, sugar, rice, cheese, nuts, lentils and many more use a fixed list, now checked against the weights of the US Department of Agriculture. Rice flour, cornstarch and brown sugar were a little too light.':
+    'Mehl, Zucker, Reis, Käse, Nüsse, Linsen und vieles mehr rechnet die App mit einer festen Liste um, die jetzt mit den Gewichten des US-Landwirtschaftsministeriums abgeglichen ist. Reismehl, Speisestärke und brauner Zucker waren etwas zu leicht.',
   'Many small repairs': 'Viele kleine Reparaturen',
   'A recipe from a connected account stays in the language you chose for it, on this device.':
     'Ein Rezept aus einem verbundenen Konto bleibt auf diesem Gerät in der Sprache, die du dafür gewählt hast.',

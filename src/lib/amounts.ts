@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+import { cupWeight } from '@/lib/cupWeights';
 import { scaleAmount } from '@/lib/recipeUtils';
 
 /**
@@ -6,8 +8,10 @@ import { scaleAmount } from '@/lib/recipeUtils';
  * The number shown is always the original's, scaled; a translation only
  * supplies the words around it ("2 EL" for "2 tbsp"). Units nobody uses here
  * (cups, ounces, pounds) are shown as grams or millilitres with "≈", and the
- * amount as the recipe writes it beside them. An amount edited in a
- * translation is written into the original (`carryAmount`).
+ * amount as the recipe writes it beside them. A cup is weighed by the list in
+ * cupWeights.ts; for what is not on it by the AI's estimate, made when the
+ * recipe was read and marked as one. An amount edited in a translation is
+ * written into the original (`carryAmount`).
  */
 
 export type UnitSystem = 'metric' | 'original';
@@ -221,37 +225,6 @@ export function localAmount(original: string, translated: string | null | undefi
   return translateUnit(scaled, lang);
 }
 
-/** What a cup of a dry ingredient weighs, found by its name in any of the app's languages. Most specific first. */
-const GRAMS_PER_CUP: [RegExp, number | null][] = [
-  // Something else with a dry ingredient in its name: butternut squash is not
-  // butter, sugar snap peas not sugar, flour tortillas not flour. null: measured.
-  [/butternut|butternuss|butter ?beans?|butter lettuce|butterkeks|sugar ?snap|snap peas|zuckerschote|zuckererbse|zuckermais|tortilla|tortell?ini|ravioli|noodle|nudel|nouille|fideo|makaron|rice (paper|cakes?|crackers?)|reis(papier|waffel)|cauliflower rice|blumenkohlreis|cottage cheese|hüttenkäse|ricotta/, null],
-  [/cream cheese|frischkäse|queso crema|fromage frais|serek śmietankowy/, 230],
-  // Liquids first: buttermilk is not butter, coconut milk not coconut. null: measured.
-  [/milk|milch|lait|leche|mleko|maślanka|water|wasser|\beau\b|agua|woda|\boil\b|öl\b|huile|aceite|olej|cream|sahne|crème|nata|śmietan|juice|saft|\bjus\b|zumo|\bsok\b|broth|stock|brühe|fond|caldo|bulion|wine|wein|\bvin\b|vino|wino|vinegar|essig|vinaigre|vinagre|ocet|syrup|sirup|sirop|jarabe|honey|honig|\bmiel\b|miód|yog[h]?urt|joghurt|yaourt|jogurt/, null],
-  [/powdered sugar|icing sugar|confectioners|puderzucker|sucre glace|az[uú]car glas|cukier puder/, 120],
-  [/brown sugar|brauner zucker|rohrzucker|cassonade|sucre roux|az[uú]car moren|cukier brązowy|muscovado/, 210],
-  [/sugar|zucker|sucre|az[uú]car|cukier/, 200],
-  [/peanut butter|erdnussbutter|beurre de cacahu|mantequilla de cacahuete|masło orzechowe/, 250],
-  [/butter|beurre|mantequilla|masło/, 227],
-  [/almond flour|almond meal|ground almonds|gemahlene mandeln|mandelmehl|poudre d'amande|amandes en poudre|harina de almendra|almendra molida|mielone migdały/, 100],
-  [/breadcrumb|bread crumb|panko|semmelbrösel|paniermehl|chapelure|pan rallado|bułka tarta/, 110],
-  [/cornstarch|corn starch|cornflour|speisestärke|maisstärke|fécule|ma[iï]zena|almidón de ma[ií]z|skrobia/, 120],
-  [/shredded coconut|desiccated coconut|coconut flakes|kokosraspeln|kokosflocken|noix de coco râpée|coco rallado|wiórki kokosowe/, 85],
-  [/flour|mehl|farine|harina|mąka/, 125],
-  [/\boats\b|oatmeal|haferflocken|flocons d'avoine|avena|płatki owsiane/, 90],
-  [/\brice\b|\breis\b|\briz\b|\barroz\b|\bryż/, 190],
-  [/cocoa|kakao|cacao/, 85],
-  [/chocolate chips|chocolate chunks|schokotropfen|schokoladenstückchen|pépites de chocolat|chispas de chocolate|krople czekoladowe/, 170],
-  [/cheese|käse|parmesan|fromage|queso|\bser\b/, 100],
-  [/walnut|pecan|hazelnut|almond|\bnuts\b|nüsse|mandeln|noix|noisette|amande|nueces|avellana|almendra|orzech/, 120],
-];
-
-function gramsPerCup(name: string): number | null {
-  const lower = name.toLowerCase();
-  return GRAMS_PER_CUP.find(([pattern]) => pattern.test(lower))?.[1] ?? null;
-}
-
 const COMMA_LANGS: readonly Lang[] = ['de', 'fr', 'es', 'pl'];
 
 function rounded(value: number): number {
@@ -271,28 +244,38 @@ function written(values: number[], small: string, big: string, lang: Lang | null
   return `≈ ${numbers.join('–')} ${large ? big : small}`;
 }
 
-/**
- * Cups, ounces, pounds and fluid ounces as grams or millilitres, "≈ 250 g";
- * null when the amount has none of them or already says it in metric.
- * A cup is weighed when the ingredient is a known dry one, else measured.
- */
-export function metricAmount(amount: string, name: string, to: string | null | undefined): string | null {
+/** What `amount` is in grams or millilitres, and whether a cup was weighed by the AI's estimate. */
+function inMetric(amount: string, name: string, to: string | null | undefined, cupGrams?: number | null): { text: string; estimated: boolean } | null {
   if (!amount || /\d\s*(g|kg|ml|l)\b/i.test(amount)) return null;
   const p = parse(amount);
   if (!p?.unit?.to || p.values.length === 0) return null;
   const lang = asLang(to);
-  if ('g' in p.unit.to) return written(p.values.map((v) => v * (p.unit!.to as { g: number }).g), 'g', 'kg', lang);
+  const grams = (perUnit: number) => written(p.values.map((v) => v * perUnit), 'g', 'kg', lang);
+  if ('g' in p.unit.to) return { text: grams(p.unit.to.g), estimated: false };
   const ml = p.unit.to.ml;
-  const isCup = p.unit.id === 'cup' || p.unit.id === 'szklanka';
-  const grams = isCup ? gramsPerCup(name) : null;
-  if (grams !== null) return written(p.values.map((v) => (v * ml * grams) / CUP_ML), 'g', 'kg', lang);
-  return written(p.values.map((v) => v * ml), 'ml', 'l', lang);
+  if (p.unit.id === 'cup' || p.unit.id === 'szklanka') {
+    const listed = cupWeight(name);
+    if (typeof listed === 'number') return { text: grams((ml * listed) / CUP_ML), estimated: false };
+    if (listed === null && cupGrams) return { text: grams((ml * cupGrams) / CUP_ML), estimated: true };
+  }
+  return { text: written(p.values.map((v) => v * ml), 'ml', 'l', lang), estimated: false };
+}
+
+/**
+ * Cups, ounces, pounds and fluid ounces as grams or millilitres, "≈ 250 g";
+ * null when the amount has none of them or already says it in metric.
+ * A cup is weighed when the ingredient is on the list, else measured.
+ */
+export function metricAmount(amount: string, name: string, to: string | null | undefined): string | null {
+  return inMetric(amount, name, to)?.text ?? null;
 }
 
 export interface ShownAmount {
   amount: string;
   /** The amount as the recipe writes it, when `amount` was converted. */
   asWritten?: string;
+  /** The weight rests on the AI's estimate of what a cup weighs. */
+  estimated?: true;
 }
 
 /** What the ingredient table shows for one amount. */
@@ -303,17 +286,21 @@ export function shownAmount(args: {
   scale: number;
   to: string | null | undefined;
   system: UnitSystem;
+  /** The AI's estimate of what a cup of it weighs (`Ingredient.cup_grams`). */
+  cupGrams?: number | null;
 }): ShownAmount {
   const local = localAmount(args.original, args.translated, args.scale, args.to);
   if (args.system === 'original') return { amount: local };
-  const metric = metricAmount(scaleAmount(args.original ?? '', args.scale) || args.original, args.name, args.to);
-  return metric ? { amount: metric, asWritten: local } : { amount: local };
+  const metric = inMetric(scaleAmount(args.original ?? '', args.scale) || args.original, args.name, args.to, args.cupGrams);
+  if (!metric) return { amount: local };
+  return { amount: metric.text, asWritten: local, ...(metric.estimated ? { estimated: true as const } : {}) };
 }
 
-/** One line, for paper, the chat copy and cook mode: "≈ 250 g (2 cups)". */
-export function withAsWritten(ing: { amount?: string | null; asWritten?: string | null }): string {
+/** One line, for paper, the chat copy and cook mode: "≈ 250 g (2 cups)", "≈ 150 g (1 cup, AI estimate)". */
+export function withAsWritten(ing: { amount?: string | null; asWritten?: string | null; estimated?: boolean }): string {
   const amount = ing.amount ?? '';
-  return ing.asWritten ? `${amount} (${ing.asWritten})` : amount;
+  const notes = [ing.asWritten, ing.estimated ? t('AI estimate') : null].filter(Boolean).join(', ');
+  return notes ? `${amount} (${notes})` : amount;
 }
 
 /**

@@ -20,6 +20,13 @@ export interface Ingredient {
    * have none. See src/lib/ingredientGroups.ts.
    */
   group?: string;
+  /**
+   * What a US cup (240 ml) of it weighs, in grams, estimated by the AI when
+   * the recipe was read; only for what is measured in cups. Used where the
+   * app's own list (src/lib/cupWeights.ts) does not know the ingredient, and
+   * always shown as an estimate. A key inside the JSON, like `group`.
+   */
+  cup_grams?: number | null;
 }
 
 export interface Recipe {
@@ -113,6 +120,8 @@ export interface RecipeTranslation {
  */
 export interface ShownIngredient extends Ingredient {
   asWritten?: string;
+  /** The converted weight rests on the AI's estimate (`cup_grams`), and says so. */
+  estimated?: boolean;
 }
 
 export interface CookShown {

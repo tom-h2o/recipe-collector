@@ -88,7 +88,7 @@ function wrappableAmount(amount: string): string {
   return amount.replace(/^(\S+) (\S+)/, '$1\u00A0$2');
 }
 
-type IngredientRow = { amount?: string | null; asWritten?: string | null; name: string; details?: string | null; group?: string | null };
+type IngredientRow = { amount?: string | null; asWritten?: string | null; estimated?: boolean; name: string; details?: string | null; group?: string | null };
 
 /**
  * Ingredients as tonal rows, amount first; no dividers. The amount column is
@@ -97,6 +97,7 @@ type IngredientRow = { amount?: string | null; asWritten?: string | null; name: 
  * rounded card cut them off.
  */
 function IngredientRows({ rows }: { rows: IngredientRow[] }) {
+  const t = useT();
   return (
     <div className="rounded-xl overflow-hidden bg-sk-surface-low dark:bg-muted">
       <table className="w-full table-fixed text-sm">
@@ -108,6 +109,11 @@ function IngredientRows({ rows }: { rows: IngredientRow[] }) {
                 {ing.asWritten && (
                   <span data-as-written className="block text-xs font-normal text-sk-on-surface-variant dark:text-muted-foreground">
                     {ing.asWritten}
+                  </span>
+                )}
+                {ing.estimated && (
+                  <span data-ai-estimate className="block text-xs font-normal italic text-sk-on-surface-variant dark:text-muted-foreground">
+                    {t('AI estimate')}
                   </span>
                 )}
               </td>
