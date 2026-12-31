@@ -207,6 +207,17 @@ export const yieldResultSchema = z.object({
   yield_unit: z.enum(YIELD_UNITS),
 });
 
+/**
+ * What a cup of a saved recipe's ingredients weighs: null is the AI's "cannot
+ * be weighed", undefined a number no cup of food can have.
+ */
+export const cupWeightsResultSchema = z.object({
+  weights: z.array(z.object({
+    n: z.coerce.number().int(),
+    cup_grams: z.null().or(cupGrams),
+  })),
+});
+
 export const nutritionResultSchema = z.object({
   calories: z.coerce.number().int().nonnegative(),
   protein_g: z.coerce.number().int().nonnegative(),

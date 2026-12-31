@@ -7,7 +7,7 @@ import { extractedRecipeResponseSchema, translationResponseSchema } from './resp
 /**
  * What a cup of an ingredient weighs, estimated once while the recipe is read
  * and kept with the ingredient (`cup_grams`), for whatever is not on the app's
- * own list (src/lib/cupWeights.ts).
+ * own list (shared/cupWeights.ts).
  */
 
 const read = (cup_grams: unknown) => extractedRecipeSchema.parse({

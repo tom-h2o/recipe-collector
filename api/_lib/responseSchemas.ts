@@ -136,6 +136,24 @@ export const tagResponseSchema: Schema = {
   propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look', 'sketch_ingredients'],
 };
 
+/** What a cup of a saved recipe's ingredients weighs (the admin's backfill, cupBackfill.ts). */
+export const cupWeightsResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    weights: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: { n: { type: Type.INTEGER }, cup_grams: { type: Type.INTEGER, nullable: true } },
+        required: ['n', 'cup_grams'],
+        propertyOrdering: ['n', 'cup_grams'],
+      },
+    },
+  },
+  required: ['weights'],
+  propertyOrdering: ['weights'],
+};
+
 /** What a saved recipe makes (the admin's backfill, 0088). */
 export const yieldResponseSchema: Schema = {
   type: Type.OBJECT,

@@ -36,12 +36,15 @@ export const INGREDIENT_GROUP_RULE = `- "group" is the part of the dish an ingre
 /**
  * What one cup of an ingredient weighs, estimated while the recipe is read and
  * kept with the ingredient (`cup_grams`). The app has a list of its own for
- * flour, sugar, rice and the like (src/lib/cupWeights.ts), which always wins;
+ * flour, sugar, rice and the like (shared/cupWeights.ts), which always wins;
  * "1 cup diced pepper" depends on the cut, which only the model reads. One
  * cup, not the finished amount, so it still holds when the recipe is scaled.
  */
-export const CUP_WEIGHT_RULE = `- "cup_grams" is only for an ingredient whose amount is in cups ("cup", "cups", "c.", "Tasse", "tasse", "taza", "szklanka"). It is your best estimate of what ONE US cup (240 ml) of that ingredient weighs in grams, prepared the way this recipe asks for it (diced, sliced, grated, whole, packed, cooked), as a whole number: about 150 for "1 cup red pepper, diced", about 90 for the same pepper in slices, about 30 for fresh spinach leaves. Always the weight of one cup, whatever the amount is: "2 cups red pepper, diced" is 150 too, not 300.
-- "cup_grams" is null for liquids and anything poured (milk, water, oil, stock, sauce, yogurt, honey), for every amount that is not in cups, for an ingredient without an amount, and whenever you cannot tell what a cup would weigh.
+const ONE_CUP = `your best estimate of what ONE US cup (240 ml) of that ingredient weighs in grams, prepared the way this recipe asks for it (diced, sliced, grated, whole, packed, cooked), as a whole number: about 150 for "1 cup red pepper, diced", about 90 for the same pepper in slices, about 30 for fresh spinach leaves. Always the weight of one cup, whatever the amount is: "2 cups red pepper, diced" is 150 too, not 300.`;
+const NOT_WEIGHED = 'liquids and anything poured (milk, water, oil, stock, sauce, yogurt, honey)';
+
+export const CUP_WEIGHT_RULE = `- "cup_grams" is only for an ingredient whose amount is in cups ("cup", "cups", "c.", "Tasse", "tasse", "taza", "szklanka"). It is ${ONE_CUP}
+- "cup_grams" is null for ${NOT_WEIGHED}, for every amount that is not in cups, for an ingredient without an amount, and whenever you cannot tell what a cup would weigh.
 - Write "amount" exactly as the source does, in its own units: never convert cups to grams or millilitres there.`;
 
 export const EXTRACT_TEMPLATE = `You are a culinary assistant that extracts recipes from raw extracted webpage text.
@@ -176,6 +179,27 @@ Recipe: ${title}
 Description: ${description}
 Ingredients:
 ${ingredientText}
+Steps (the start):
+${instructionPreview}`;
+}
+
+/**
+ * The same estimate for a recipe that was read before it was asked for
+ * (Admin → System → Estimate missing weights, cupBackfill.ts): only the
+ * ingredients the app's own list does not know, numbered.
+ */
+export function cupWeightsPrompt(title: string, numberedIngredients: string, instructionPreview: string): string {
+  return `You know what foods weigh in a US measuring cup. Below are ingredients of one recipe whose amounts are in cups, numbered, each as: amount | ingredient | how it is prepared.
+
+For every number, "cup_grams" is ${ONE_CUP}
+- "cup_grams" is null for ${NOT_WEIGHED}, and whenever you cannot tell what a cup would weigh.
+- If the preparation is not named, read it from the steps; otherwise take the way it is usually measured for such a dish.
+
+Return ONLY a JSON object: { "weights": [ { "n": the ingredient's number, "cup_grams": an integer or null } ] }, with one entry per number.
+
+Recipe: ${title}
+Ingredients:
+${numberedIngredients}
 Steps (the start):
 ${instructionPreview}`;
 }

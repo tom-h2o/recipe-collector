@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
-import { cupWeight } from '@/lib/cupWeights';
 import { scaleAmount } from '@/lib/recipeUtils';
+import { CUP_WORDS, GLASS_WORDS, QUANTITY, cupWeight, saysMetric } from '../../shared/cupWeights';
 
 /**
  * Amounts belong to the recipe, not to a language (docs/design/2026-12-23-amounts-one-truth.md).
@@ -9,7 +9,7 @@ import { scaleAmount } from '@/lib/recipeUtils';
  * supplies the words around it ("2 EL" for "2 tbsp"). Units nobody uses here
  * (cups, ounces, pounds) are shown as grams or millilitres with "≈", and the
  * amount as the recipe writes it beside them. A cup is weighed by the list in
- * cupWeights.ts; for what is not on it by the AI's estimate, made when the
+ * shared/cupWeights.ts; for what is not on it by the AI's estimate, made when the
  * recipe was read and marked as one. An amount edited in a translation is
  * written into the original (`carryAmount`).
  */
@@ -60,14 +60,14 @@ const UNITS: UnitDef[] = [
   },
   {
     id: 'cup',
-    words: { en: ['cup', 'cups', 'c'], de: ['tasse', 'tassen'], fr: ['tasse', 'tasses'], es: ['taza', 'tazas'] },
+    words: CUP_WORDS,
     show: { en: ['cup', 'cups'], de: ['Tasse', 'Tassen'], fr: ['tasse', 'tasses'], es: ['taza', 'tazas'], pl: ['szklanka', 'szklanki'] },
     to: { ml: CUP_ML },
   },
   {
     // A Polish glass is a cup measure of its own, 250 ml.
     id: 'szklanka',
-    words: { pl: ['szklanka', 'szklanki', 'szklanek'] },
+    words: GLASS_WORDS,
     show: { en: ['cup', 'cups'], de: ['Tasse', 'Tassen'], fr: ['tasse', 'tasses'], es: ['taza', 'tazas'], pl: ['szklanka', 'szklanki'] },
     to: { ml: 250 },
   },
@@ -127,9 +127,8 @@ const ALIASES: { word: string; unit: UnitDef; lang: Lang }[] = UNITS
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const FRACTIONS = '½¼¾⅓⅔⅛⅜⅝⅞';
-const QTY = `\\d+\\s*[${FRACTIONS}]|\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|[${FRACTIONS}]|\\d+(?:[.,]\\d+)?|\\.\\d+`;
-const LEAD_RE = new RegExp(`^\\s*((?:${QTY})(?:\\s*[-–]\\s*(?:${QTY}))?)(\\s*)`);
-const QTY_RE = new RegExp(QTY, 'g');
+const LEAD_RE = new RegExp(`^\\s*((?:${QUANTITY})(?:\\s*[-–]\\s*(?:${QUANTITY}))?)(\\s*)`);
+const QTY_RE = new RegExp(QUANTITY, 'g');
 const UNIT_RE = new RegExp(`^(${ALIASES.map((a) => escape(a.word)).join('|')})\\.?(?=$|[\\s,;:()/])`, 'i');
 const GLYPHS: Record<string, number> = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8 };
 
@@ -245,8 +244,8 @@ function written(values: number[], small: string, big: string, lang: Lang | null
 }
 
 /** What `amount` is in grams or millilitres, and whether a cup was weighed by the AI's estimate. */
-function inMetric(amount: string, name: string, to: string | null | undefined, cupGrams?: number | null): { text: string; estimated: boolean } | null {
-  if (!amount || /\d\s*(g|kg|ml|l)\b/i.test(amount)) return null;
+function inMetric(amount: string, name: string, details: string, to: string | null | undefined, cupGrams?: number | null): { text: string; estimated: boolean } | null {
+  if (!amount || saysMetric(amount)) return null;
   const p = parse(amount);
   if (!p?.unit?.to || p.values.length === 0) return null;
   const lang = asLang(to);
@@ -254,7 +253,7 @@ function inMetric(amount: string, name: string, to: string | null | undefined, c
   if ('g' in p.unit.to) return { text: grams(p.unit.to.g), estimated: false };
   const ml = p.unit.to.ml;
   if (p.unit.id === 'cup' || p.unit.id === 'szklanka') {
-    const listed = cupWeight(name);
+    const listed = cupWeight(name, details);
     if (typeof listed === 'number') return { text: grams((ml * listed) / CUP_ML), estimated: false };
     if (listed === null && cupGrams) return { text: grams((ml * cupGrams) / CUP_ML), estimated: true };
   }
@@ -266,8 +265,8 @@ function inMetric(amount: string, name: string, to: string | null | undefined, c
  * null when the amount has none of them or already says it in metric.
  * A cup is weighed when the ingredient is on the list, else measured.
  */
-export function metricAmount(amount: string, name: string, to: string | null | undefined): string | null {
-  return inMetric(amount, name, to)?.text ?? null;
+export function metricAmount(amount: string, name: string, to: string | null | undefined, details = ''): string | null {
+  return inMetric(amount, name, details, to)?.text ?? null;
 }
 
 export interface ShownAmount {
@@ -283,6 +282,8 @@ export function shownAmount(args: {
   original: string;
   translated?: string | null;
   name: string;
+  /** How it is prepared: ground almonds and cooked rice weigh something else. */
+  details?: string | null;
   scale: number;
   to: string | null | undefined;
   system: UnitSystem;
@@ -291,7 +292,7 @@ export function shownAmount(args: {
 }): ShownAmount {
   const local = localAmount(args.original, args.translated, args.scale, args.to);
   if (args.system === 'original') return { amount: local };
-  const metric = inMetric(scaleAmount(args.original ?? '', args.scale) || args.original, args.name, args.to, args.cupGrams);
+  const metric = inMetric(scaleAmount(args.original ?? '', args.scale) || args.original, args.name, args.details ?? '', args.to, args.cupGrams);
   if (!metric) return { amount: local };
   return { amount: metric.text, asWritten: local, ...(metric.estimated ? { estimated: true as const } : {}) };
 }

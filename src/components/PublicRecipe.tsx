@@ -110,6 +110,7 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
         original: own?.amount ?? i.amount ?? '',
         translated: active ? i.amount : undefined,
         name: `${own?.name ?? ''} ${i.name}`,
+        details: `${own?.details ?? ''} ${i.details ?? ''}`,
         scale,
         to: active?.language_code ?? getLanguage(),
         system: 'metric',

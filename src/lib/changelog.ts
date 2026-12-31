@@ -38,6 +38,7 @@ export const RELEASES: ReleaseNote[] = [
     items: [
       msg('When a new recipe is read in, the AI estimates what a cup of diced pepper or sliced mushrooms weighs. You see grams, marked “AI estimate”, so you know it is a rough guide.'),
       msg('Flour, sugar, rice, cheese, nuts, lentils and many more use a fixed list, now checked against the weights of the US Department of Agriculture. Rice flour, cornstarch and brown sugar were a little too light.'),
+      msg('It also matters how something is prepared: ground almonds weigh less than whole ones, cooked rice less than dry, and chickpea or potato flour is no longer weighed like wheat flour.'),
     ],
   },
   {

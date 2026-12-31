@@ -227,6 +227,8 @@ const admin: Record<string, string> = {
     'Beim Einlesen eines neuen Rezepts schätzt die KI, was ein Cup gewürfelte Paprika oder Champignons in Scheiben wiegt. Du siehst Gramm mit dem Hinweis „KI-Schätzung“ und weißt so, dass es ein grober Richtwert ist.',
   'Flour, sugar, rice, cheese, nuts, lentils and many more use a fixed list, now checked against the weights of the US Department of Agriculture. Rice flour, cornstarch and brown sugar were a little too light.':
     'Mehl, Zucker, Reis, Käse, Nüsse, Linsen und vieles mehr rechnet die App mit einer festen Liste um, die jetzt mit den Gewichten des US-Landwirtschaftsministeriums abgeglichen ist. Reismehl, Speisestärke und brauner Zucker waren etwas zu leicht.',
+  'It also matters how something is prepared: ground almonds weigh less than whole ones, cooked rice less than dry, and chickpea or potato flour is no longer weighed like wheat flour.':
+    'Auch die Zubereitung zählt: Gemahlene Mandeln wiegen weniger als ganze, gekochter Reis weniger als trockener, und Kichererbsen- oder Kartoffelmehl wird nicht mehr wie Weizenmehl gewogen.',
   'Many small repairs': 'Viele kleine Reparaturen',
   'A recipe from a connected account stays in the language you chose for it, on this device.':
     'Ein Rezept aus einem verbundenen Konto bleibt auf diesem Gerät in der Sprache, die du dafür gewählt hast.',

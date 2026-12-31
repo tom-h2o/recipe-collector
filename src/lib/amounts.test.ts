@@ -153,6 +153,18 @@ describe('a cup the AI weighed when the recipe was read', () => {
   });
 });
 
+describe('how an ingredient is prepared, which its details say', () => {
+  it('changes what a cup of it weighs', () => {
+    expect(metricAmount('1 cup', 'almonds', 'en')).toBe('≈ 145 g');
+    expect(metricAmount('1 cup', 'almonds', 'en', 'ground')).toBe('≈ 95 g');
+    expect(metricAmount('1 cup', 'Reis', 'de', 'gekocht')).toBe('≈ 160 g');
+  });
+
+  it('reaches the amount a recipe shows', () => {
+    expect(shownAmount({ original: '1 cup', translated: null, name: 'almonds', details: 'ground', scale: 1, to: 'en', system: 'metric' }).amount).toBe('≈ 95 g');
+  });
+});
+
 describe('shownAmount', () => {
   it('marks a converted amount and keeps what the recipe writes', () => {
     expect(shownAmount({ original: '2 cups', translated: '2 Tassen', name: 'flour', scale: 1, to: 'de', system: 'metric' }))

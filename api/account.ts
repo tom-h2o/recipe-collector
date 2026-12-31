@@ -14,6 +14,7 @@ import { getGeminiClient } from './_lib/gemini.js';
 import { configReport, reasoningReport, runLiveCheck, EXPECTED_SCHEMA, type UsageRow } from './_lib/systemCheck.js';
 import { hashShortcutKey, newShortcutKey } from './_lib/shortcutImport.js';
 import { addSearchWordsAndQuestions, addYieldUnit } from './_lib/enrich.js';
+import { cupBackfillStep } from './_lib/cupBackfill.js';
 import { deletePhotoAndFile, deleteRecipeAndFiles } from './_lib/recipeFiles.js';
 
 /** A recipe the backfill still has to read: no search words (0080), no questions (0083) or no look of the dish (0084). */
@@ -89,6 +90,9 @@ const sketchesSchema = z.object({
   limit: z.number().int().min(1).max(BACKFILL_LIMIT.max).default(BACKFILL_LIMIT.default),
   skip: z.array(z.string().uuid()).max(200).default([]),
 }).strict();
+
+/** The cup weights backfill: the recipe the last step stopped at. */
+const cupWeightsSchema = z.object({ after: z.string().uuid().nullable().optional() }).strict();
 
 /** The one-time shrink of stored paintings: where the last step stopped. */
 const shrinkPicturesSchema = z.object({ after: z.string().max(500).nullable().optional() }).strict();
@@ -946,6 +950,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const after = await missing();
       if (after.error) throw after.error;
       return res.status(200).json({ done: results.length - failed.length, changed, failed, remaining: Math.max(0, (after.count ?? 0) - failed.length) });
+    }
+
+    // ── POST /api/account?action=cup-weights — admin: what a cup weighs ───────
+    // Recipes read before the AI was asked for it have no estimate for what
+    // the app's own list does not know ("1 cup red pepper, diced"), which is
+    // then shown in millilitres. Each request looks on from `after`, asks
+    // about a few recipes (one small AI call each, logged as cup-weights, from
+    // no one's allowance) and says where it stopped (`next`, null at the end).
+    if (req.method === 'POST' && queryParam(req, 'action') === 'cup-weights') {
+      const adminId = await assertAdmin(auth);
+      const parsed = cupWeightsSchema.safeParse(req.body ?? {});
+      if (!parsed.success) return res.status(400).json({ error: 'Invalid request' });
+      const supabase = getServerSupabase();
+      const settings = await getSettings(supabase, adminId);
+      const apiKey = resolveApiKey(settings);
+      if (!apiKey) return res.status(503).json({ error: 'GEMINI_API_KEY is not configured.' });
+      const ctx = { supabase, client: getGeminiClient(apiKey), settings, userId: adminId };
+      return res.status(200).json(await cupBackfillStep(ctx, parsed.data.after ?? null));
     }
 
     // ── Pictures (0093): a person's taps on a recipe's scenes ────────────────

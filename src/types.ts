@@ -23,7 +23,7 @@ export interface Ingredient {
   /**
    * What a US cup (240 ml) of it weighs, in grams, estimated by the AI when
    * the recipe was read; only for what is measured in cups. Used where the
-   * app's own list (src/lib/cupWeights.ts) does not know the ingredient, and
+   * app's own list (shared/cupWeights.ts) does not know the ingredient, and
    * always shown as an estimate. A key inside the JSON, like `group`.
    */
   cup_grams?: number | null;

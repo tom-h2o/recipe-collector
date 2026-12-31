@@ -152,6 +152,7 @@ async function peperonata(page: Page, locale: 'en' | 'de' = 'en') {
       { amount: '1 cup', name: 'red pepper', details: 'diced', cup_grams: 150 },
       { amount: '1 cup', name: 'flour', details: '' },
       { amount: '1 cup', name: 'courgette', details: 'sliced' },
+      { amount: '1 cup', name: 'almonds', details: 'ground' },
     ] as Record<string, unknown>[],
   };
   const patches: Request[] = [];
@@ -184,6 +185,8 @@ test('a cup the AI weighed is in grams and says that it is an estimate', async (
   await expect(amountOf(page, 1)).toContainText('≈ 125 g');
   await expect(amountOf(page, 1).locator('[data-ai-estimate]')).toHaveCount(0);
   await expect(amountOf(page, 2)).toContainText('≈ 240 ml');
+  // How it is prepared counts: whole almonds would be 145 g.
+  await expect(amountOf(page, 3)).toContainText('≈ 95 g');
   // The mark fits the narrow amount column of a small phone.
   const fits = await amountOf(page, 0).evaluate((cell) => cell.scrollWidth <= cell.clientWidth);
   expect(fits).toBe(true);

@@ -1,4 +1,4 @@
-import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, scenePrompt, surprisePrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
+import { NUTRITION_TEMPLATE, TAG_TEMPLATE, coverCheckPrompt, cupWeightsPrompt, scenePrompt, surprisePrompt, yieldPrompt, repairJsonPrompt, scalePrompt, shoppingPrompt, suggestPrompt, translatePrompt } from './prompts.js';
 import { pdfPrompt, photoPrompt, textPrompt } from './photoExtraction.js';
 import { pageTemplate, urlExtractionPrompt } from './pageExtraction.js';
 import { buildNutritionPrompt, buildTagPrompt } from './enrich.js';
@@ -137,13 +137,19 @@ export function promptCatalog(settings: Settings): PromptEntry[] {
       runs: [run('suggest')],
       text: suggestPrompt([slot('the ingredients the person typed')], slot('up to 30 recipes, one per line: ID | Title | Ingredients')),
     },
-    // Sent with the cover picture, before a drawing is made (migration 0085).
+    {
+      id: 'cup-weights',
+      endpoints: ['cup-weights'],
+      runs: [run('tag')],
+      text: cupWeightsPrompt(slot('title'), slot('the ingredients in cups that the list does not know, numbered: amount | ingredient | preparation'), slot('the first 1,000 characters of the steps')),
+    },
     {
       id: 'yield-unit',
       endpoints: ['yield-unit'],
       runs: [run('tag')],
       text: yieldPrompt(slot('title'), slot('description'), slot('the number stored, or "no number"'), slot('ingredients, one per line'), slot('the first 1,000 characters of the steps')),
     },
+    // Sent with the cover picture, before a drawing is made (migration 0085).
     { id: 'cover-check', endpoints: ['cover-check'], runs: [run('tag')], text: coverCheckPrompt() },
     ...picturePrompts(),
     {
