@@ -1,0 +1,422 @@
+{
+  "chocolateChips": {
+    "food": "Candies, semisweet chocolate, made with butter",
+    "measure": "cup chips (6 oz package)",
+    "grams": 170.0
+  },
+  "powderedSugar": {
+    "food": "Sugars, powdered",
+    "measure": "cup unsifted",
+    "grams": 120.0
+  },
+  "brownSugar": {
+    "food": "Sugars, brown",
+    "measure": "cup packed",
+    "grams": 220.0
+  },
+  "sugar": {
+    "food": "Sugars, granulated",
+    "measure": "cup",
+    "grams": 200.0
+  },
+  "peanutButter": {
+    "food": "Peanut butter, smooth style, without salt",
+    "measure": "cup",
+    "grams": 258.0
+  },
+  "nutButter": {
+    "food": "Nuts, almond butter, plain, without salt added",
+    "measure": "cup",
+    "grams": 250.0
+  },
+  "butter": {
+    "food": "Butter, without salt",
+    "measure": "cup",
+    "grams": 227.0
+  },
+  "margarine": {
+    "food": "Margarine, regular, 80% fat, composite, stick, with salt",
+    "measure": "cup",
+    "grams": 227.0
+  },
+  "lard": {
+    "food": "Lard",
+    "measure": "cup",
+    "grams": 205.0
+  },
+  "breadcrumbs": {
+    "food": "Bread, crumbs, dry, grated, plain",
+    "measure": "cup",
+    "grams": 108.0
+  },
+  "breadcrumbs.fresh": {
+    "food": "Bread, white, commercially prepared (includes soft bread crumbs)",
+    "measure": "cup, crumbs",
+    "grams": 45.0
+  },
+  "cornstarch": {
+    "food": "Cornstarch",
+    "measure": "cup",
+    "grams": 128.0
+  },
+  "coconut": {
+    "food": "Nuts, coconut meat, dried (desiccated), sweetened, flaked, packaged",
+    "measure": "cup",
+    "grams": 85.0
+  },
+  "flour": {
+    "food": "Wheat flour, white, all-purpose, enriched, unbleached",
+    "measure": "cup",
+    "grams": 125.0
+  },
+  "riceFlour": {
+    "food": "Rice flour, white, unenriched",
+    "measure": "cup",
+    "grams": 158.0
+  },
+  "ryeFlour": {
+    "food": "Rye flour, medium",
+    "measure": "cup",
+    "grams": 102.0
+  },
+  "darkRyeFlour": {
+    "food": "Rye flour, dark",
+    "measure": "cup",
+    "grams": 128.0
+  },
+  "wholeCornmeal": {
+    "food": "Cornmeal, whole-grain, yellow",
+    "measure": "cup",
+    "grams": 122.0
+  },
+  "brownRice": {
+    "food": "Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup",
+    "grams": 185.0
+  },
+  "brownRice.cooked": {
+    "food": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup",
+    "grams": 202.0
+  },
+  "peas.cooked": {
+    "food": "Peas, green, frozen, cooked, boiled, drained, without salt",
+    "measure": "cup",
+    "grams": 160.0
+  },
+  "oatFlour": {
+    "food": "Oat flour, partially debranned",
+    "measure": "cup",
+    "grams": 104.0
+  },
+  "chickpeaFlour": {
+    "food": "Chickpea flour (besan)",
+    "measure": "cup",
+    "grams": 92.0
+  },
+  "potatoFlour": {
+    "food": "Potato flour",
+    "measure": "cup",
+    "grams": 160.0
+  },
+  "soyFlour": {
+    "food": "Soy flour, full-fat, raw",
+    "measure": "cup, stirred",
+    "grams": 84.0
+  },
+  "barleyFlour": {
+    "food": "Barley flour or meal",
+    "measure": "cup",
+    "grams": 148.0
+  },
+  "cornFlour": {
+    "food": "Corn flour, whole-grain, yellow",
+    "measure": "cup",
+    "grams": 117.0
+  },
+  "cornmeal": {
+    "food": "Cornmeal, degermed, enriched, yellow",
+    "measure": "cup",
+    "grams": 157.0
+  },
+  "semolina": {
+    "food": "Semolina, enriched",
+    "measure": "cup",
+    "grams": 167.0
+  },
+  "cocoa": {
+    "food": "Cocoa, dry powder, unsweetened",
+    "measure": "cup",
+    "grams": 86.0
+  },
+  "steelCutOats": {
+    "food": "Oats (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup",
+    "grams": 156.0
+  },
+  "oats": {
+    "food": "Cereals, oats, regular and quick, not fortified, dry",
+    "measure": "cup",
+    "grams": 81.0
+  },
+  "puddingRice": {
+    "food": "Rice, white, short-grain, raw, unenriched",
+    "measure": "cup",
+    "grams": 200.0
+  },
+  "puddingRice.cooked": {
+    "food": "Rice, white, short-grain, enriched, cooked",
+    "measure": "cup",
+    "grams": 186.0
+  },
+  "wildRice": {
+    "food": "Wild rice, raw",
+    "measure": "cup",
+    "grams": 160.0
+  },
+  "wildRice.cooked": {
+    "food": "Wild rice, cooked",
+    "measure": "cup",
+    "grams": 164.0
+  },
+  "rice": {
+    "food": "Rice, white, long-grain, regular, raw, enriched",
+    "measure": "cup",
+    "grams": 185.0
+  },
+  "rice.cooked": {
+    "food": "Rice, white, long-grain, regular, enriched, cooked",
+    "measure": "cup",
+    "grams": 158.0
+  },
+  "lentils": {
+    "food": "Lentils, raw",
+    "measure": "cup",
+    "grams": 192.0
+  },
+  "lentils.cooked": {
+    "food": "Lentils, mature seeds, cooked, boiled, without salt",
+    "measure": "cup",
+    "grams": 198.0
+  },
+  "quinoa": {
+    "food": "Quinoa, uncooked",
+    "measure": "cup",
+    "grams": 170.0
+  },
+  "quinoa.cooked": {
+    "food": "Quinoa, cooked",
+    "measure": "cup",
+    "grams": 185.0
+  },
+  "couscous": {
+    "food": "Couscous, dry",
+    "measure": "cup",
+    "grams": 173.0
+  },
+  "couscous.cooked": {
+    "food": "Couscous, cooked",
+    "measure": "cup, cooked",
+    "grams": 157.0
+  },
+  "bulgur": {
+    "food": "Bulgur, dry",
+    "measure": "cup",
+    "grams": 140.0
+  },
+  "bulgur.cooked": {
+    "food": "Bulgur, cooked",
+    "measure": "cup",
+    "grams": 182.0
+  },
+  "creamCheese": {
+    "food": "Cheese, cream",
+    "measure": "cup",
+    "grams": 232.0
+  },
+  "cottageCheese": {
+    "food": "Cheese, cottage, creamed, large or small curd",
+    "measure": "cup, small curd (not packed)",
+    "grams": 225.0
+  },
+  "ricotta": {
+    "food": "Cheese, ricotta, whole milk",
+    "measure": "cup",
+    "grams": 246.0
+  },
+  "parmesan": {
+    "food": "Cheese, parmesan, grated",
+    "measure": "cup",
+    "grams": 100.0
+  },
+  "feta": {
+    "food": "Cheese, feta",
+    "measure": "cup, crumbled",
+    "grams": 150.0
+  },
+  "blueCheese": {
+    "food": "Cheese, blue",
+    "measure": "cup, crumbled, not packed",
+    "grams": 135.0
+  },
+  "cheese": {
+    "food": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup, shredded",
+    "grams": 113.0
+  },
+  "cheese.diced": {
+    "food": "Cheese, cheddar (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup, diced",
+    "grams": 132.0
+  },
+  "almonds": {
+    "food": "Nuts, almonds",
+    "measure": "cup, whole",
+    "grams": 143.0
+  },
+  "almonds.sliced": {
+    "food": "Nuts, almonds",
+    "measure": "cup, sliced",
+    "grams": 92.0
+  },
+  "almonds.slivered": {
+    "food": "Nuts, almonds",
+    "measure": "cup, slivered",
+    "grams": 108.0
+  },
+  "almonds.ground": {
+    "food": "Nuts, almonds",
+    "measure": "cup, ground",
+    "grams": 95.0
+  },
+  "walnuts": {
+    "food": "Nuts, walnuts, english",
+    "measure": "cup, chopped",
+    "grams": 117.0
+  },
+  "walnuts.halves": {
+    "food": "Nuts, walnuts, english",
+    "measure": "cup shelled (50 halves)",
+    "grams": 100.0
+  },
+  "walnuts.ground": {
+    "food": "Nuts, walnuts, english",
+    "measure": "cup, ground",
+    "grams": 80.0
+  },
+  "pecans": {
+    "food": "Nuts, pecans",
+    "measure": "cup, chopped",
+    "grams": 109.0
+  },
+  "pecans.halves": {
+    "food": "Nuts, pecans",
+    "measure": "cup, halves",
+    "grams": 99.0
+  },
+  "hazelnuts": {
+    "food": "Nuts, hazelnuts or filberts",
+    "measure": "cup, whole",
+    "grams": 135.0
+  },
+  "hazelnuts.chopped": {
+    "food": "Nuts, hazelnuts or filberts",
+    "measure": "cup, chopped",
+    "grams": 115.0
+  },
+  "hazelnuts.ground": {
+    "food": "Nuts, hazelnuts or filberts",
+    "measure": "cup, ground",
+    "grams": 75.0
+  },
+  "peanuts": {
+    "food": "Peanuts, all types, raw",
+    "measure": "cup",
+    "grams": 146.0
+  },
+  "cashews": {
+    "food": "Nuts, cashew nuts, dry roasted, without salt added",
+    "measure": "cup, halves and whole",
+    "grams": 137.0
+  },
+  "pineNuts": {
+    "food": "Nuts, pine nuts, dried",
+    "measure": "cup",
+    "grams": 135.0
+  },
+  "pistachios": {
+    "food": "Nuts, pistachio nuts, raw",
+    "measure": "cup",
+    "grams": 123.0
+  },
+  "macadamias": {
+    "food": "Nuts, macadamia nuts, raw",
+    "measure": "cup, whole or halves",
+    "grams": 134.0
+  },
+  "brazilNuts": {
+    "food": "Nuts, brazilnuts, dried, unblanched",
+    "measure": "cup, whole",
+    "grams": 133.0
+  },
+  "nuts": {
+    "food": "Nuts, walnuts, english",
+    "measure": "cup, chopped",
+    "grams": 117.0
+  },
+  "nuts.ground": {
+    "food": "Nuts, hazelnuts or filberts",
+    "measure": "cup, ground",
+    "grams": 75.0
+  },
+  "sesame": {
+    "food": "Seeds, sesame seeds, whole, dried",
+    "measure": "cup",
+    "grams": 144.0
+  },
+  "sunflowerSeeds": {
+    "food": "Seeds, sunflower seed kernels, dried",
+    "measure": "cup",
+    "grams": 140.0
+  },
+  "pumpkinSeeds": {
+    "food": "Seeds, pumpkin and squash seed kernels, dried",
+    "measure": "cup",
+    "grams": 129.0
+  },
+  "raisins": {
+    "food": "Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup (not packed)",
+    "grams": 145.0
+  },
+  "blueberries": {
+    "food": "Blueberries, raw",
+    "measure": "cup",
+    "grams": 148.0
+  },
+  "raspberries": {
+    "food": "Raspberries, raw",
+    "measure": "cup",
+    "grams": 123.0
+  },
+  "blackberries": {
+    "food": "Blackberries, raw",
+    "measure": "cup",
+    "grams": 144.0
+  },
+  "strawberries": {
+    "food": "Strawberries, raw",
+    "measure": "cup, halves",
+    "grams": 152.0
+  },
+  "strawberries.sliced": {
+    "food": "Strawberries, raw",
+    "measure": "cup, sliced",
+    "grams": 166.0
+  },
+  "peas": {
+    "food": "Peas, green, frozen, unprepared (Includes foods for USDA's Food Distribution Program)",
+    "measure": "cup",
+    "grams": 134.0
+  }
+}

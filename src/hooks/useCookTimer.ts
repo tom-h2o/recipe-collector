@@ -27,12 +27,29 @@ export interface CookTimer {
   dismiss: () => void;
 }
 
-/** A short double beep, synthesised so no audio asset has to ship or load. */
-function playAlarm(): void {
+/**
+ * The alarm's AudioContext, made and resumed in the tap that starts the timer.
+ * An iPhone keeps a context silent until it is resumed from a tap; made only
+ * when the timer ran out, as it used to be, it never made a sound there.
+ */
+function unlockAudio(existing: AudioContext | null): AudioContext | null {
   try {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-    const ctx = new Ctor();
+    if (!Ctor) return null;
+    const ctx = existing && existing.state !== 'closed' ? existing : new Ctor();
+    void ctx.resume().catch(() => {});
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+/** A short double beep, synthesised so no audio asset has to ship or load. */
+function playAlarm(ctx: AudioContext | null): void {
+  if (!ctx) return;
+  try {
+    // Paused by the phone since the tap (another app in front): ask again.
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {});
     const now = ctx.currentTime;
 
     for (const offset of [0, 0.45]) {
@@ -48,7 +65,6 @@ function playAlarm(): void {
       osc.start(now + offset);
       osc.stop(now + offset + 0.4);
     }
-    window.setTimeout(() => void ctx.close().catch(() => {}), 1200);
   } catch {
     // Audio is a nicety; a blocked or unavailable AudioContext must never stop
     // the visual alarm from showing.
@@ -72,6 +88,12 @@ export function useCookTimer(): CookTimer {
   /** Absolute ms timestamp the countdown ends at; null while paused or idle. */
   const endsAt = useRef<number | null>(null);
   const alarmed = useRef(false);
+  const audio = useRef<AudioContext | null>(null);
+
+  useEffect(() => () => {
+    void audio.current?.close().catch(() => {});
+    audio.current = null;
+  }, []);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -83,7 +105,7 @@ export function useCookTimer(): CookTimer {
       if (left === 0 && !alarmed.current) {
         alarmed.current = true;
         setIsRunning(false);
-        playAlarm();
+        playAlarm(audio.current);
         vibrate();
       }
     };
@@ -103,6 +125,7 @@ export function useCookTimer(): CookTimer {
 
   const start = useCallback((seconds: number) => {
     if (seconds <= 0) return;
+    audio.current = unlockAudio(audio.current);
     alarmed.current = false;
     endsAt.current = Date.now() + seconds * 1000;
     setTotal(seconds);
@@ -119,6 +142,7 @@ export function useCookTimer(): CookTimer {
   }, []);
 
   const resume = useCallback(() => {
+    audio.current = unlockAudio(audio.current);
     setRemaining((left) => {
       if (left <= 0) return left;
       endsAt.current = Date.now() + left * 1000;

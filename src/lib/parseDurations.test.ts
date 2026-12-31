@@ -31,6 +31,21 @@ describe('parseDurations', () => {
     expect(parseDurations('cook 1.5 hours')).toEqual([{ label: '1 hr 30 min', seconds: 5400 }]);
   });
 
+  it('reads fractions of an hour, however they are written', () => {
+    // "3/4 Stunde" used to offer 4 hours, "1/2 hour" 2 hours.
+    expect(parseDurations('eine 3/4 Stunde ruhen lassen')).toEqual([{ label: '45 min', seconds: 2700 }]);
+    expect(parseDurations('Simmer for 1/2 hour')).toEqual([{ label: '30 min', seconds: 1800 }]);
+    expect(parseDurations('Simmer for 1 1/2 hours')).toEqual([{ label: '1 hr 30 min', seconds: 5400 }]);
+    expect(parseDurations('1½ Stunden backen')).toEqual([{ label: '1 hr 30 min', seconds: 5400 }]);
+    expect(parseDurations('½ Stunde quellen')).toEqual([{ label: '30 min', seconds: 1800 }]);
+    expect(parseDurations('1 ½ bis 2 Stunden').map((d) => d.seconds)).toEqual([5400, 7200]);
+    expect(parseDurations('1/2-1 hour').map((d) => d.seconds)).toEqual([1800, 3600]);
+  });
+
+  it('offers nothing for a fraction it cannot read', () => {
+    expect(parseDurations('1/0 hours')).toEqual([]);
+  });
+
   it('ignores numbers that are not durations', () => {
     // The unit is mandatory precisely so an oven temperature never becomes a timer.
     expect(parseDurations('Preheat the oven to 180°C')).toEqual([]);

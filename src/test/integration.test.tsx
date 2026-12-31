@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { useRecipeStore } from '@/store/recipeStore';
+import type { Recipe } from '@/types';
 import { useRecipes } from '@/hooks/useRecipes';
 import { supabase } from '@/lib/supabase';
 
@@ -100,6 +102,12 @@ describe('useRecipes Integration Tests', () => {
     // Trigger initial load (page 0)
     await act(async () => {
       await result.current.fetchRecipes('');
+    });
+
+    // A full first page, which is when there is a next one: it starts where
+    // the list ends.
+    act(() => {
+      useRecipeStore.setState({ recipes: Array.from({ length: 24 }, (_, i) => ({ id: `r${i}`, title: `Recipe ${i}` }) as Recipe) });
     });
 
     // Trigger next page (page 1)

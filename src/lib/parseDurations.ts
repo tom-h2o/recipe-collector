@@ -24,12 +24,26 @@ const UNITS: { pattern: string; seconds: number }[] = [
 
 const UNIT_ALTERNATION = UNITS.map((u) => u.pattern).join('|');
 
+const GLYPHS: Record<string, number> = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3 };
+const GLYPH_CLASS = Object.keys(GLYPHS).join('');
+
+/** "1 1/2", "3/4", "1½", "½", "1.5", "20", most specific first: "3/4 Stunde" is not 4 hours. */
+const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d*\s*[${GLYPH_CLASS}]|\d+(?:[.,]\d+)?`;
+
+function valueOf(written: string): number {
+  const glyph = written.match(new RegExp(`^(\\d*)\\s*([${GLYPH_CLASS}])$`));
+  if (glyph) return Number(glyph[1] || 0) + GLYPHS[glyph[2]];
+  const fraction = written.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+  if (fraction) return Number(fraction[1] ?? 0) + Number(fraction[2]) / Number(fraction[3]);
+  return Number(written.replace(',', '.'));
+}
+
 /**
  * A number, optionally a range ("20-30", "20 to 30", "20 bis 30"), then a unit.
  * The unit is mandatory: without it "180" in "heat to 180" would become a timer.
  */
 const DURATION = new RegExp(
-  String.raw`(\d+(?:[.,]\d+)?)\s*(?:(?:-|–|—|to|bis|do)\s*(\d+(?:[.,]\d+)?))?\s*(${UNIT_ALTERNATION})\b`,
+  String.raw`(${NUMBER})\s*(?:(?:-|–|—|to|bis|do)\s*(${NUMBER}))?\s*(${UNIT_ALTERNATION})\b`,
   'gi',
 );
 
@@ -90,7 +104,7 @@ export function parseDurations(text: string): ParsedDuration[] {
     // and picking one for the cook would be guessing.
     for (const raw of [match[1], match[2]]) {
       if (!raw) continue;
-      const value = Number(raw.replace(',', '.'));
+      const value = valueOf(raw.trim());
       if (!Number.isFinite(value) || value <= 0) continue;
 
       const seconds = Math.round(value * unitSeconds);

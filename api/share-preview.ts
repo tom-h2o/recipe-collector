@@ -15,7 +15,18 @@ import { yieldInEnglish, yieldUnitOf } from '../shared/yieldUnits.js';
  * user agents that are known preview bots, and everyone else falls through to
  * the SPA. That keeps the page itself a pure client-side render and means a
  * fault here cannot stop a person opening the link.
+ *
+ * The list holds robots only, never an app's name on its own: the browsers
+ * inside LINE, Snapchat or Pinterest name the app too, and their readers got
+ * this bare page instead of the recipe. Whoever is caught by it anyway gets
+ * past it with `?open=1` (`missing` in vercel.json), which every way on from
+ * here carries: without it the page's link and the redirects led back here.
  */
+
+/** The real page's address, past the rule that leads here. */
+function pastTheRule(pageUrl: string): string {
+  return `${pageUrl}?open=1`;
+}
 
 /** Escapes text for use inside a double-quoted HTML attribute. */
 export function escapeAttribute(value: string): string {
@@ -95,7 +106,7 @@ ${image ? `<meta property="og:image" content="${image}" />\n<meta name="twitter:
 <body>
 <h1>${title}</h1>
 <p>${description}</p>
-<p><a href="${url}">Open this recipe</a></p>
+<p><a href="${escapeAttribute(pastTheRule(canonicalUrl))}">Open this recipe</a></p>
 </body>
 </html>`;
 }
@@ -122,7 +133,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const row = Array.isArray(data) ? data[0] : null;
 
     if (error || !row) {
-      res.setHeader('Location', canonical);
+      res.setHeader('Location', pastTheRule(canonical));
       return res.status(302).end();
     }
 
@@ -132,7 +143,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, must-revalidate');
     return res.status(200).send(buildPreviewHtml(row as PreviewRecipe, canonical, APP_NAME));
   } catch {
-    res.setHeader('Location', canonical);
+    res.setHeader('Location', pastTheRule(canonical));
     return res.status(302).end();
   }
 }

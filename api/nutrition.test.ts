@@ -16,8 +16,8 @@ function createResponse() {
 
 async function loadHandler(generated: unknown) {
   vi.resetModules();
-  const secondEq = vi.fn().mockResolvedValue({ error: null });
-  const firstEq = vi.fn(() => ({ eq: secondEq }));
+  const secondEq = vi.fn();
+  const firstEq = vi.fn(() => Object.assign(Promise.resolve({ error: null }), { eq: secondEq }));
   const update = vi.fn(() => ({ eq: firstEq }));
   const canEditRecipe = vi.fn().mockResolvedValue(true);
   vi.doMock('./_lib/supabase.js', () => ({
@@ -72,6 +72,17 @@ describe('/api/nutrition', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ nutrition: { calories: 450, protein_g: 12, carbs_g: 40, fat_g: 18, fiber_g: 3 } });
+  });
+
+  // canEditRecipe has decided. The caller's own id used to be asked for again
+  // in the write, so the admin's Regenerate stored nothing and said it had.
+  it('stores it on the recipe itself, whoever may edit it', async () => {
+    const { handler, firstEq, secondEq } = await loadHandler({ calories: 450, protein_g: 12, carbs_g: 40, fat_g: 18, fiber_g: 3 });
+    const res = createResponse();
+    await handler({ method: 'POST', headers: {}, body: { recipeId: '550e8400-e29b-41d4-a716-446655440000', title: 'Cake', ingredients: ['cream'] } } as VercelRequest, res);
+    expect(res.statusCode).toBe(200);
+    expect(firstEq).toHaveBeenCalledWith('id', '550e8400-e29b-41d4-a716-446655440000');
+    expect(secondEq).not.toHaveBeenCalled();
   });
 
   it('rejects recipes the user may not edit', async () => {

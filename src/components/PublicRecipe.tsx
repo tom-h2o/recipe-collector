@@ -110,15 +110,18 @@ export function PublicRecipe({ recipe, shareToken }: Props) {
         original: own?.amount ?? i.amount ?? '',
         translated: active ? i.amount : undefined,
         name: `${own?.name ?? ''} ${i.name}`,
+        details: `${own?.details ?? ''} ${i.details ?? ''}`,
         scale,
         to: active?.language_code ?? getLanguage(),
         system: 'metric',
+        cupGrams: own?.cup_grams,
       });
       return {
         ...i,
         group: own ? withGroupFrom(i, own) : (i.group ?? ''),
         amount: shown.amount,
         ...(shown.asWritten ? { asWritten: shown.asWritten } : {}),
+        ...(shown.estimated ? { estimated: true } : {}),
         details: i.details ? convertTemperaturesInText(i.details, unit) : i.details,
       };
     });

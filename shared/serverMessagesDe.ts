@@ -69,6 +69,10 @@ const server: Record<string, string> = {
     'Diese Seite gibt es auf {site} nicht (mehr). Prüfe den Link.',
   '{site} did not send the page (error {status}). Try again later, or paste the recipe as text.':
     '{site} hat die Seite nicht geschickt (Fehler {status}). Versuche es später noch einmal oder füge das Rezept als Text ein.',
+  'The page on {site} is too large to read. Paste the recipe as text instead.':
+    'Die Seite auf {site} ist zu groß zum Lesen. Füge das Rezept stattdessen als Text ein.',
+  'Reading was interrupted. Please send it again.':
+    'Das Lesen wurde unterbrochen. Bitte sende es noch einmal.',
   '{site} did not answer in time. Try again later, or paste the recipe as text.':
     '{site} hat nicht rechtzeitig geantwortet. Versuche es später noch einmal oder füge das Rezept als Text ein.',
   'Instagram did not show this post to Speisekammer: it may be private, or Instagram asked for a login.':

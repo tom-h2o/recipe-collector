@@ -83,7 +83,7 @@ async function loadHandler(generated: unknown) {
     generateJson: vi.fn().mockResolvedValue(generated),
   }));
   const mod = await import('./suggest');
-  return { handler: mod.default, fallbackUsersIn, finalUsersIn };
+  return { handler: mod.default, fallbackUsersIn, finalUsersIn, finalIdIn, fallbackLimit };
 }
 
 describe('/api/suggest', () => {
@@ -100,6 +100,23 @@ describe('/api/suggest', () => {
     // scoped to the visible set — the caller plus any linked accounts
     expect(fallbackUsersIn).toHaveBeenCalledWith('user_id', ['user-1']);
     expect(finalUsersIn).toHaveBeenCalledWith('user_id', ['user-1']);
+  });
+
+  it('keeps the order the AI put them in, best first', async () => {
+    const { handler, finalIdIn, fallbackLimit } = await loadHandler([otherId, recipeId]);
+    fallbackLimit.mockResolvedValue({ data: [{ id: recipeId, title: 'Cake', ingredients: [] }, { id: otherId, title: 'Soup', ingredients: [] }] });
+    finalIdIn.mockResolvedValue({ data: [{ id: recipeId, title: 'Cake' }, { id: otherId, title: 'Soup' }] });
+    const res = createResponse();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['cream'] } } as VercelRequest, res);
+    expect((res.body as { suggestions: { id: string }[] }).suggestions.map((r) => r.id)).toEqual([otherId, recipeId]);
+  });
+
+  it('says it failed when the recipes could not be read, not that nothing fits', async () => {
+    const { handler, finalIdIn } = await loadHandler([recipeId]);
+    finalIdIn.mockResolvedValue({ data: null, error: { message: 'connection lost' } });
+    const res = createResponse();
+    await handler({ method: 'POST', headers: {}, body: { ingredients: ['cream'] } } as VercelRequest, res);
+    expect(res.statusCode).toBe(500);
   });
 
   it('rejects non-uuid suggested ids', async () => {

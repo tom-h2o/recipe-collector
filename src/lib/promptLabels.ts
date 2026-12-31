@@ -57,6 +57,10 @@ export const PROMPT_LABELS: Record<string, { title: string; when: string }> = {
     title: msg('What can I cook?'),
     when: msg('The ingredients a person typed and up to 30 of their recipes.'),
   },
+  'cup-weights': {
+    title: msg('What a cup weighs'),
+    when: msg('Only for Admin → System → Estimate missing weights: recipes read before the AI was asked for them.'),
+  },
   'yield-unit': {
     title: msg('What a recipe makes'),
     when: msg('Only for Admin → System → Check what recipes make: recipes saved before the unit existed.'),

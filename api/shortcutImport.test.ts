@@ -249,6 +249,17 @@ describe('one recipe across several pages', () => {
     expect(h.db.imports).toEqual([expect.objectContaining({ user_id: 'user-1', status: 'saved', page_count: 2, recipe_id: 'recipe-1' })]);
   });
 
+  // A function cut off while tagging left the recipe in the vault and the
+  // import "reading" for ever.
+  it('is recorded as saved as soon as it is, before the tags and figures', async () => {
+    const seen: unknown[] = [];
+    h.tag.mockImplementation(async () => { seen.push(h.db.imports[0].status, h.db.imports[0].recipe_id); return []; });
+    await send({ images: [CAMERA_JPEG] });
+    expect(seen).toEqual(['saved', 'recipe-1']);
+    await send({ page: JSON.stringify({ url: 'https://www.rewe.de/rezepte/x/', html: `<html><body>${'Kürbissuppe '.repeat(20)}</body></html>` }) });
+    expect(h.db.imports[1]).toMatchObject({ status: 'saved', recipe_id: 'recipe-2' });
+  });
+
   it('reads screenshots as screenshots: the faster model', async () => {
     await send({ images: [DEVICE_JPEG, SCREEN_PNG] });
     expect(h.extract.mock.calls[0][0]).toMatchObject({ kind: 'screenshot' });

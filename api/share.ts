@@ -5,7 +5,8 @@ import { getAuthenticatedUser, getServerSupabase } from './_lib/supabase.js';
 import { captureException } from './_lib/sentry.js';
 import { shareSchema } from './_lib/schemas.js';
 import { isOwnPhotoUrl } from '../shared/photoUrl.js';
-import { acceptCollectionShare, copyOfRecipe, MAX_COLLECTION_SHARE, prepareCollectionShare } from './_lib/collectionShare.js';
+import { acceptCollectionShare, MAX_COLLECTION_SHARE, prepareCollectionShare } from './_lib/collectionShare.js';
+import { copyOfRecipe } from '../shared/copyOfRecipe.js';
 import { copyGallery, copyPictures } from './_lib/pictureCopies.js';
 import { recordExchange, recordSent } from './_lib/contacts.js';
 
@@ -136,7 +137,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // recipe in the database this way (migration 0074 took that right away;
       // this check stands on its own).
       const { data: original, error: origErr } = await supabase.from('recipes').select('*').eq('id', share.recipe_id).eq('user_id', share.sender_id).maybeSingle();
-      if (origErr) throw origErr;
+      if (origErr) {
+        await giveBack();
+        throw origErr;
+      }
       if (!original) return res.status(404).json({ error: 'The original recipe no longer exists.' });
       const { data: newRecipe, error: copyErr } = await supabase.from('recipes').insert(copyOfRecipe(original, user.id)).select('id').single();
       if (copyErr || !newRecipe) {

@@ -1,5 +1,7 @@
 /** German: see index.ts for which part of the app this file covers. */
 const recipe: Record<string, string> = {
+  // An ingredient's converted amount (src/lib/amounts.ts)
+  'AI estimate': 'KI-Schätzung',
   // ── The recipe drawer: actions ─────────────────────────────────────────────
   'Translate recipe': 'Rezept übersetzen',
   'Add to meal plan': 'In den Plan',

@@ -9,6 +9,7 @@
  *   create   adding a recipe, suggestions, Plan, Einkauf, the public pages
  *   account  sign-in, the account menu, Settings, feedback, load failures
  *   admin    the admin dashboard and the release notes
+ *   cups     Admin → System → What a cup weighs: the card and the names on the list
  *   facts    the jar's food facts and greetings
  *   server   messages the server writes in English (errors, import failures)
  *
@@ -22,11 +23,12 @@ import cooked from './cooked';
 import create from './create';
 import account from './account';
 import admin from './admin';
+import cups from './cups';
 import server from './server';
 import facts from './facts';
 
 export const fragments: Record<string, Record<string, string>> = {
-  vault, recipe, cooked, pictures, create, account, admin, facts, server, common,
+  vault, recipe, cooked, pictures, create, account, admin, cups, facts, server, common,
 };
 
 export const de: Record<string, string> = Object.assign({}, ...Object.values(fragments));

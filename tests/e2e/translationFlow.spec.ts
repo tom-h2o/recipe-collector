@@ -228,3 +228,44 @@ test('there is nothing to delete while the original is on screen', async ({ page
   await expect(chip(page, 'Deutsch')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Delete this translation' })).toHaveCount(0);
 });
+
+/**
+ * Someone else's recipe (a connected account's): the display language is saved
+ * with the recipe, which only its owner may write. The reader's choice was
+ * refused, with "This recipe belongs to someone else", and the translation
+ * just made was never shown.
+ */
+test('a connected account\'s recipe opens in the language its reader chose', async ({ page }) => {
+  const backend = await withBackend(page, {});
+  const refused: unknown[] = [];
+  await page.route('**/rest/v1/recipes**', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      refused.push(route.request().postDataJSON());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    }
+    const recipes = MOCK_RECIPES.map((r) => r.id === 'recipe-a' ? { ...r, user_id: 'someone-else', preferred_language: null } : r);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(recipes) });
+  });
+  await page.route('**/api/translate', async (route) => {
+    backend.stored.add('de');
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...GERMAN, cached: false, detectedSourceLanguage: 'en' }) });
+  });
+
+  await openRecipe(page);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByTitle('Translate recipe').click();
+  await chip(page, 'Deutsch').click();
+  await expect(dialog.getByRole('heading', { name: 'Klassische Pizza Margherita' })).toBeVisible();
+  expect(refused).toEqual([]);
+  await expect(page.getByText(/belongs to someone else/)).toHaveCount(0);
+
+  // Still German the next time, on the card too, and the original can be chosen again.
+  await page.reload();
+  await expect(page.locator('.recipe-card').filter({ hasText: 'Klassische Pizza Margherita' })).toBeVisible();
+  await openRecipe(page);
+  await expect(dialog.getByRole('heading', { name: 'Klassische Pizza Margherita' })).toBeVisible();
+  await dialog.getByTitle('Translate recipe').click();
+  await chip(page, 'English').click();
+  await expect(dialog.getByRole('heading', { name: 'Classic Margherita Pizza' })).toBeVisible();
+  expect(refused).toEqual([]);
+});

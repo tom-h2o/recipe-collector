@@ -53,6 +53,23 @@ describe('PublicRecipe', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 
+  it('marks a weight that rests on the AI\'s estimate, and only that', () => {
+    render(<PublicRecipe recipe={{ ...recipe, ingredients: [
+      { amount: '1 cup', name: 'red pepper', details: 'diced', cup_grams: 150 },
+      { amount: '1 cup', name: 'flour', details: '' },
+    ] }} />);
+    const [pepper, flour] = screen.getAllByRole('row');
+    expect(within(pepper).getByText('≈ 150 g')).toBeInTheDocument();
+    expect(within(pepper).getByText('AI estimate')).toBeInTheDocument();
+    expect(within(flour).getByText('≈ 125 g')).toBeInTheDocument();
+    expect(within(flour).queryByText('AI estimate')).toBeNull();
+  });
+
+  it('weighs an ingredient the way it is prepared', () => {
+    render(<PublicRecipe recipe={{ ...recipe, ingredients: [{ amount: '1 cup', name: 'almonds', details: 'ground' }] }} />);
+    expect(screen.getByText('≈ 95 g')).toBeInTheDocument();
+  });
+
   it('will not scale below one serving', () => {
     render(<PublicRecipe recipe={recipe} />);
     const fewer = screen.getByLabelText('Fewer servings');

@@ -723,6 +723,7 @@ describe('cooked history in the list', () => {
     expect(first).toEqual([
       ['last_cooked', { ascending: false, nullsFirst: false }],
       ['created_at', { ascending: false }],
+      ['id'],
     ]);
     calls.length = 0;
     queueResult([]);
@@ -738,12 +739,129 @@ describe('cooked history in the list', () => {
     const second = calls.slice(calls.findLastIndex((c) => c.op === 'select'));
     expect(second.find((c) => c.op === 'select')?.args[0]).toBe('*, painting, painting_over_photo, cover_photo');
     expect(second.some((c) => c.op === 'is' && c.args[0] === 'last_cooked')).toBe(false);
-    expect(second.filter((c) => c.op === 'order').map((c) => c.args[0])).toEqual(['created_at']);
+    expect(second.filter((c) => c.op === 'order').map((c) => c.args[0])).toEqual(['created_at', 'id']);
   });
 
   it('a realtime row keeps the reader\'s cooked fields', () => {
     useRecipeStore.setState({ recipes: [recipe({ id: 'r1', last_cooked: '2026-12-01', cooked_count: 3 })] });
     useRecipeStore.getState().mergeRecipe('r1', { last_cooked: '2026-12-19', cooked_count: 4 });
     expect(useRecipeStore.getState().recipes[0]).toMatchObject({ last_cooked: '2026-12-19', cooked_count: 4 });
+  });
+});
+
+describe('a planned dish carries its recipe, and follows it', () => {
+  const plan = (id: string, r: Recipe) => ({ id, date: '2026-12-30', meal_type: 'Dinner', recipe_id: r.id, recipe: r }) as unknown as import('@/types').MealPlan;
+  const planned = () => useRecipeStore.getState().mealPlans[0].recipe!;
+
+  beforeEach(() => {
+    useRecipeStore.setState({
+      recipes: [recipe({ id: 'a', title: 'Old' }), recipe({ id: 'b' })],
+      mealPlans: [plan('p1', recipe({ id: 'a', title: 'Old' })), plan('p2', recipe({ id: 'b' }))],
+    });
+  });
+
+  // Opened from the planner, the old copy filled the editor, and saving it
+  // wrote the old text over the newer one.
+  it('shows an edited recipe as it was saved', async () => {
+    queueResult(null);
+    await useRecipeStore.getState().saveRecipe({ title: 'New' } as never, 'u1', 'a');
+    expect(planned().title).toBe('New');
+    expect(useRecipeStore.getState().mealPlans[1].recipe!.title).toBe('Pasta');
+  });
+
+  it('takes any other change to the recipe too', async () => {
+    queueResult([{ id: 'a' }]);
+    await useRecipeStore.getState().updateRecipe('a', { notes: 'More salt' });
+    expect(planned().notes).toBe('More salt');
+    queueResult(null);
+    await useRecipeStore.getState().toggleFavourite(useRecipeStore.getState().recipes[0]);
+    expect(planned().is_favourite).toBe(true);
+  });
+
+  it('leaves the plan with a deleted recipe, as in the database', async () => {
+    const { apiFetch } = await import('@/lib/api');
+    vi.mocked(apiFetch).mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as unknown as Response);
+    await useRecipeStore.getState().deleteRecipe('a');
+    expect(useRecipeStore.getState().mealPlans.map((m) => m.id)).toEqual(['p2']);
+  });
+});
+
+describe('a new picture chosen in the editor', () => {
+  const seen = () => useRecipeStore.getState().recipes[0];
+  beforeEach(() => useRecipeStore.setState({
+    recipes: [recipe({ id: 'a', image_url: 'https://x/old.jpg', painting: 'https://x/p.jpg', painting_over_photo: true })],
+  }));
+
+  it('is what the owner sees from then on, as with Use as cover', async () => {
+    queueResult(null);
+    queueResult([{ recipe_id: 'a' }]);
+    await useRecipeStore.getState().saveRecipe({ image_url: 'https://x/new.jpg', cover_shows_dish: true } as never, 'u1', 'a');
+    expect(calls.find((c) => c.table === 'recipe_picture_choices' && c.op === 'upsert')?.args).toEqual([
+      { user_id: 'u1', recipe_id: 'a', painting_over_photo: false, photo_url: null }, { onConflict: 'user_id,recipe_id' },
+    ]);
+    expect(seen()).toMatchObject({ image_url: 'https://x/new.jpg', painting_over_photo: false, cover_photo: null });
+  });
+
+  it('leaves the choice alone when the picture stayed', async () => {
+    queueResult(null);
+    await useRecipeStore.getState().saveRecipe({ title: 'New' } as never, 'u1', 'a');
+    expect(calls.some((c) => c.table === 'recipe_picture_choices')).toBe(false);
+    expect(seen().painting_over_photo).toBe(true);
+  });
+
+  it('keeps the save when the choice cannot be written', async () => {
+    queueResult(null);
+    queueResult(null, { message: 'denied' });
+    expect(await useRecipeStore.getState().saveRecipe({ image_url: 'https://x/new.jpg', cover_shows_dish: true } as never, 'u1', 'a')).toBe('a');
+    expect(seen()).toMatchObject({ image_url: 'https://x/new.jpg', painting_over_photo: true });
+  });
+});
+
+describe('loadMore', () => {
+  const rows = (from: number, n: number) => Array.from({ length: n }, (_, i) => recipe({ id: `r${from + i}` }));
+
+  it('drops a page that arrives after a newer search or filter', async () => {
+    useRecipeStore.setState({ recipes: rows(0, 24), page: 0, hasMore: true });
+    let release = () => {};
+    results.push({ data: rows(24, 24), error: null, wait: new Promise<void>((r) => { release = r; }) });
+    const late = useRecipeStore.getState().loadMore();
+    await vi.waitFor(() => expect(calls.some((c) => c.op === 'range')).toBe(true));
+    queueResult([recipe({ id: 'veg' })]);
+    await useRecipeStore.getState().fetchRecipes('', ['Vegetarian']);
+    release();
+    await late;
+    expect(useRecipeStore.getState().recipes.map((r) => r.id)).toEqual(['veg']);
+    expect(useRecipeStore.getState().page).toBe(0);
+  });
+
+  it('adds to the list as it is now, and shows no recipe twice', async () => {
+    useRecipeStore.setState({ recipes: rows(0, 24), page: 0, hasMore: true });
+    let release = () => {};
+    results.push({ data: [recipe({ id: 'r23' }), recipe({ id: 'r24' })], error: null, wait: new Promise<void>((r) => { release = r; }) });
+    const loading = useRecipeStore.getState().loadMore();
+    await vi.waitFor(() => expect(calls.some((c) => c.op === 'range')).toBe(true));
+    useRecipeStore.getState().mergeRecipe('r0', { is_favourite: true });
+    release();
+    await loading;
+    const list = useRecipeStore.getState().recipes;
+    expect(list).toHaveLength(25);
+    expect(list[0].is_favourite).toBe(true);
+    expect(list.filter((r) => r.id === 'r23')).toHaveLength(1);
+  });
+
+  it('starts where the list ends after a recipe was deleted, so none is skipped', async () => {
+    useRecipeStore.setState({ recipes: rows(1, 23), page: 0, hasMore: true });
+    queueResult([]);
+    await useRecipeStore.getState().loadMore();
+    expect(calls.find((c) => c.op === 'range')?.args).toEqual([23, 46]);
+  });
+
+  it('sorts by the id last, so equal values keep one order across pages', async () => {
+    for (const sort of ['newest', 'oldest', 'a-z', 'z-a', 'rating', 'favourites', 'cooked']) {
+      calls.length = 0;
+      queueResult([]);
+      await useRecipeStore.getState().fetchRecipes('', null, null, [], sort);
+      expect(calls.filter((c) => c.op === 'order').at(-1)?.payload).toBe('id');
+    }
   });
 });

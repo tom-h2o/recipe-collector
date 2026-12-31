@@ -51,6 +51,18 @@ const groupedIngredientItem: Schema = {
   propertyOrdering: ['amount', 'name', 'details', 'group'],
 };
 
+/**
+ * An ingredient as a recipe is read: also what a cup of it weighs, when it is
+ * measured in cups (CUP_WEIGHT_RULE). Not asked for when translating: amounts
+ * belong to the recipe, not to a language.
+ */
+const readIngredientItem: Schema = {
+  ...groupedIngredientItem,
+  properties: { ...groupedIngredientItem.properties, cup_grams: { type: Type.INTEGER, nullable: true } },
+  required: ['amount', 'name', 'details', 'group', 'cup_grams'],
+  propertyOrdering: ['amount', 'name', 'details', 'group', 'cup_grams'],
+};
+
 export const extractedRecipeResponseSchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -63,7 +75,7 @@ export const extractedRecipeResponseSchema: Schema = {
     yield_unit: { type: Type.STRING, enum: [...YIELD_UNITS], nullable: true },
     prep_time_mins: { type: Type.INTEGER, nullable: true },
     cook_time_mins: { type: Type.INTEGER, nullable: true },
-    ingredients: { type: Type.ARRAY, items: groupedIngredientItem },
+    ingredients: { type: Type.ARRAY, items: readIngredientItem },
     instructions: { type: Type.STRING },
     image_url: { type: Type.STRING },
     source_name: { type: Type.STRING },
@@ -122,6 +134,24 @@ export const tagResponseSchema: Schema = {
   },
   required: ['tags', 'search_words', 'ask_questions', 'dish_look', 'sketch_ingredients'],
   propertyOrdering: ['tags', 'search_words', 'ask_questions', 'dish_look', 'sketch_ingredients'],
+};
+
+/** What a cup of a saved recipe's ingredients weighs (the admin's backfill, cupBackfill.ts). */
+export const cupWeightsResponseSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    weights: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: { n: { type: Type.INTEGER }, cup_grams: { type: Type.INTEGER, nullable: true } },
+        required: ['n', 'cup_grams'],
+        propertyOrdering: ['n', 'cup_grams'],
+      },
+    },
+  },
+  required: ['weights'],
+  propertyOrdering: ['weights'],
 };
 
 /** What a saved recipe makes (the admin's backfill, 0088). */

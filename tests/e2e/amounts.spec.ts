@@ -141,3 +141,74 @@ test('a row emptied in the translation is not saved, and no amount moves to anot
   await expect(editor).toHaveCount(0);
   expect(recipePatches).toHaveLength(0);
 });
+
+/** A cup of something the app's own list does not know, weighed by the AI when the recipe was read. */
+async function peperonata(page: Page, locale: 'en' | 'de' = 'en') {
+  await installMockBackend(page);
+  if (locale === 'de') await page.addInitScript(() => localStorage.setItem('sk-language', 'de'));
+  let recipe = {
+    ...PIZZA,
+    ingredients: [
+      { amount: '1 cup', name: 'red pepper', details: 'diced', cup_grams: 150 },
+      { amount: '1 cup', name: 'flour', details: '' },
+      { amount: '1 cup', name: 'courgette', details: 'sliced' },
+      { amount: '1 cup', name: 'almonds', details: 'ground' },
+    ] as Record<string, unknown>[],
+  };
+  const patches: Request[] = [];
+  await page.route('**/rest/v1/recipes**', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches.push(route.request());
+      recipe = { ...recipe, ...route.request().postDataJSON() };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: recipe.id }]) });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(MOCK_RECIPES.map((r) => (r.id === recipe.id ? recipe : r))),
+    });
+  });
+  await page.goto('/');
+  await page.locator('.recipe-card').filter({ hasText: /Margherita/ }).click();
+  return { patches };
+}
+
+const amountOf = (page: Page, row: number) => page.getByRole('dialog').locator('table tr').nth(row).locator('td').first();
+
+test('a cup the AI weighed is in grams and says that it is an estimate', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await peperonata(page);
+  await expect(amountOf(page, 0)).toContainText('≈ 150 g');
+  await expect(amountOf(page, 0).locator('[data-as-written]')).toHaveText('1 cup');
+  await expect(amountOf(page, 0).locator('[data-ai-estimate]')).toHaveText('AI estimate');
+  // The list's own weight carries no such mark, and what nobody weighed is measured.
+  await expect(amountOf(page, 1)).toContainText('≈ 125 g');
+  await expect(amountOf(page, 1).locator('[data-ai-estimate]')).toHaveCount(0);
+  await expect(amountOf(page, 2)).toContainText('≈ 240 ml');
+  // How it is prepared counts: whole almonds would be 145 g.
+  await expect(amountOf(page, 3)).toContainText('≈ 95 g');
+  // The mark fits the narrow amount column of a small phone.
+  const fits = await amountOf(page, 0).evaluate((cell) => cell.scrollWidth <= cell.clientWidth);
+  expect(fits).toBe(true);
+});
+
+test('cook mode and paper say it too, in German as well', async ({ page }) => {
+  await peperonata(page, 'de');
+  await expect(amountOf(page, 0).locator('[data-ai-estimate]')).toHaveText('KI-Schätzung');
+  await expect(page.locator('.print-sheet-ingredients li').first()).toContainText('≈ 150 g (1 cup, KI-Schätzung) red pepper');
+  await page.getByRole('dialog').getByRole('button', { name: 'Backen', exact: true }).click();
+  await page.getByRole('button', { name: 'Zutaten' }).filter({ visible: true }).last().click();
+  await expect(page.getByText('≈ 150 g (1 cup, KI-Schätzung)').filter({ visible: true }).first()).toBeVisible();
+});
+
+test('an ingredient typed over loses the weight that was estimated for the old one', async ({ page }) => {
+  const { patches } = await peperonata(page);
+  await page.getByRole('dialog').getByTitle('More options').click();
+  await page.getByRole('button', { name: 'Edit recipe' }).click();
+  await page.getByLabel('Ingredient 1', { exact: true }).fill('mangetout');
+  await page.getByRole('button', { name: 'Update Recipe' }).click();
+  await expect(amountOf(page, 0)).toContainText('≈ 240 ml');
+  await expect(amountOf(page, 0).locator('[data-ai-estimate]')).toHaveCount(0);
+  const saved = patches.map((p) => p.postDataJSON() as { ingredients?: Record<string, unknown>[] }).find((b) => b.ingredients)!;
+  expect(saved.ingredients![0]).not.toHaveProperty('cup_grams');
+});

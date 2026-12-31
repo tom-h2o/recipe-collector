@@ -22,6 +22,7 @@ import { writeScene } from './scenes.js';
 import { generateFromParts } from './gemini.js';
 import { createScene, firstScene, paintNow, promptFor, storePicture, type SceneRow } from './painting';
 import { queueStyles } from './pictureBatch.js';
+import { FIRST_SCENE_DAILY_LIMIT } from '../../shared/usage';
 import { legacySetting, picturePrompt, PICTURE_STYLE_IDS } from '../../shared/sketchPrompt';
 
 const PROJECT = 'https://proj.supabase.co';
@@ -34,12 +35,13 @@ type Row = Record<string, unknown>;
 /** Just enough of the tables, the bucket and picture_view() for one recipe's first scene. */
 function fakeDatabase(
   tables: Record<string, Row[]>,
-  { ownStyle = 'cezanne' as string | null, failUpsert, failRemove = false }: { ownStyle?: string | null; failUpsert?: string; failRemove?: boolean } = {},
+  { ownStyle = 'cezanne' as string | null, failUpsert, failRemove = false, scenesLeft = 99 as number | null }: { ownStyle?: string | null; failUpsert?: string; failRemove?: boolean; scenesLeft?: number | null } = {},
 ) {
   const uploads: string[] = [];
   const uploaded: { path: string; bytes: Uint8Array; contentType?: string }[] = [];
   const removedFiles: string[] = [];
   const logs: Row[] = [];
+  const taken: Row[] = [];
   let counter = 0;
   const from = (table: string) => {
     const filters: ((r: Row) => boolean)[] = [];
@@ -82,7 +84,8 @@ function fakeDatabase(
   };
   const supabase = {
     from,
-    rpc: async () => ({ data: ownStyle ? { own_style: ownStyle } : null, error: ownStyle ? null : { message: 'nope' } }),
+    // The day's first scenes left (consume_ai_call), and the owner's style (picture_view).
+    rpc: async (name: string, args: Row) => name === 'consume_ai_call' ? (taken.push(args), scenesLeft === null ? { data: null, error: { code: 'XX000', message: 'down' } } : { data: [{ allowed: scenesLeft-- > 0, used: 1 }], error: null }) : ({ data: ownStyle ? { own_style: ownStyle } : null, error: ownStyle ? null : { message: 'nope' } }),
     storage: {
       from: () => ({
         upload: async (path: string, bytes: Uint8Array, opts?: { contentType?: string }) => { uploads.push(path); uploaded.push({ path, bytes, contentType: opts?.contentType }); return { error: null }; },
@@ -95,7 +98,7 @@ function fakeDatabase(
       }),
     },
   };
-  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, uploaded, removedFiles, logs };
+  return { supabase: supabase as unknown as SupabaseClient, tables, uploads, uploaded, removedFiles, logs, taken };
 }
 
 function imageClient(answer: () => Promise<unknown>) {
@@ -294,6 +297,32 @@ describe('firstScene', () => {
     expect(queued.styles).toEqual(PICTURE_STYLE_IDS.filter((s) => s !== 'baroque'));
     expect(queued.styles).toHaveLength(6);
     expect(queued.model).toBe(MODEL);
+  });
+
+  // Saving a recipe costs nothing once its tags are cached, and each save
+  // brought a painting and six more in a batch, without any limit.
+  it('stops for the day once a person has had their first scenes, and says nothing', async () => {
+    const db = fakeDatabase({ recipes: [recipe(), recipe({ id: 'r2' })], recipe_scenes: [], scene_pictures: [], recipe_images: [] }, { scenesLeft: 1 });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await firstScene(db.supabase, 'r1', { model: MODEL, client })).toMatchObject({ outcome: 'painted' });
+    expect(await firstScene(db.supabase, 'r2', { model: MODEL, client })).toEqual({ outcome: 'limit' });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+    expect(queueStyles).toHaveBeenCalledTimes(1);
+    expect(db.taken[0]).toMatchObject({ p_user_id: 'u1', p_bucket: 'first-scene', p_limit: FIRST_SCENE_DAILY_LIMIT });
+  });
+
+  it('counts before looking at a photo, which is a paid call too', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JPEG)));
+    const db = fakeDatabase({ recipes: [recipe({ image_url: OWN('card.jpg') })], recipe_scenes: [] }, { scenesLeft: 0 });
+    expect(await firstScene(db.supabase, 'r1', { model: MODEL, client: imageClient(drawing).client })).toEqual({ outcome: 'limit' });
+    expect(generateFromParts).not.toHaveBeenCalled();
+  });
+
+  it('paints nothing when the count cannot be made, and does not throw', async () => {
+    const db = fakeDatabase({ recipes: [recipe()], recipe_scenes: [] }, { scenesLeft: null });
+    const { client, generateContent } = imageClient(drawing);
+    expect(await firstScene(db.supabase, 'r1', { model: MODEL, client })).toMatchObject({ outcome: 'failed' });
+    expect(generateContent).not.toHaveBeenCalled();
   });
 
   it('paints in the default style when the owner\'s own cannot be read', async () => {

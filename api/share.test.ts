@@ -202,6 +202,16 @@ describe('/api/share — accept', () => {
     expect((await copyOf({ ...ORIGINAL, original_language: 'en', preferred_language: null })).preferred_language ?? null).toBeNull();
   });
 
+  it('takes the embedding along, or the copy is never suggested', async () => {
+    const { handler, calls } = await loadHandler(ME, (call) => {
+      if (call.table === 'recipe_shares') return { data: [SHARE] };
+      if (call.table === 'recipes') return { data: call.verb === 'insert' ? { id: 'copy-1' } : { ...ORIGINAL, embedding: '[0.1,0.2]' } };
+      return {};
+    });
+    await handler(post({ action: 'accept', shareId: SHARE.id }), createResponse());
+    expect(calls.find((c) => c.table === 'recipes' && c.verb === 'insert')!.payload).toMatchObject({ embedding: '[0.1,0.2]' });
+  });
+
   it('copies the scenes and pictures to the copy, once, as the sender\'s recipe and the accepting person\'s', async () => {
     copyPicturesMock.mockClear();
     const { handler } = await loadHandler(ME, (call) => {
@@ -293,6 +303,19 @@ describe('/api/share — accept', () => {
     expect(res.body).toEqual({ error: 'Failed to process share request.' });
     const updates = calls.filter((c) => c.table === 'recipe_shares' && c.verb === 'update');
     expect(updates.map((u) => u.payload)).toEqual([{ status: 'accepted' }, { status: 'pending' }]);
+  });
+
+  it('gives the share back when the original could not be read', async () => {
+    const { handler, calls } = await loadHandler(ME, (call) => {
+      if (call.table === 'recipe_shares') return { data: [SHARE] };
+      if (call.table === 'recipes' && call.verb === 'select') return { error: { message: 'connection lost' } };
+      return {};
+    });
+    const res = createResponse();
+    await handler(post({ action: 'accept', shareId: SHARE.id }), res);
+    expect(res.statusCode).toBe(500);
+    const back = calls.filter((c) => c.table === 'recipe_shares' && c.verb === 'update').at(-1)!;
+    expect(back.payload).toEqual({ status: 'pending' });
   });
 
   it('refuses an account whose email address was never confirmed', async () => {

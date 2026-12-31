@@ -20,3 +20,14 @@ export const NON_AI_ENDPOINTS = ['find-image', 'health-check'] as const;
  */
 export const PICTURE_DAILY_LIMIT = 20;
 export const PICTURE_BUCKET = 'sketch';
+
+/**
+ * First scenes a person's recipes are given by themselves in a day, after
+ * tagging. They cost nobody's allowance, but each is a painting now and six in
+ * a batch, and saving a recipe whose tags are cached costs nothing at all, so
+ * without a number one person could have painted without end. Past it a recipe
+ * simply has no picture yet: "Create a picture" and the admin's backfill still
+ * make one. Counted in ai_usage under FIRST_SCENE_BUCKET.
+ */
+export const FIRST_SCENE_DAILY_LIMIT = 20;
+export const FIRST_SCENE_BUCKET = 'first-scene';

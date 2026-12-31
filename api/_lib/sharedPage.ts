@@ -92,13 +92,39 @@ export function noRecipeOnPage(url: string): string {
 
 export const INSTAGRAM_HIDDEN = 'Instagram did not show this post to Speisekammer: it may be private, or Instagram asked for a login.';
 
+/** A recipe page is well under this, with all its scripts; the whole of it is held in memory. */
+const MAX_FETCHED_PAGE = 8_000_000;
+
+/** The page's text, or null once it goes past the limit; the rest is not read. */
+async function readPage(response: Response): Promise<string | null> {
+  if (!response.body) return response.text();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > MAX_FETCHED_PAGE) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /** The page behind a link, or why there is none. Not checked: whether it holds a recipe. */
 export async function fetchPage(url: string): Promise<{ page: SharedPage } | { refusal: PageRefusal }> {
   try {
     const response = await fetchPublicUrl(url, { headers: PAGE_REQUEST_HEADERS, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) });
     // No AI call has been made, so nothing is logged or counted.
     if (!response.ok) return { refusal: describePageRefusal(url, response.status, response.headers) };
-    const html = await response.text();
+    const html = await readPage(response);
+    if (html === null) {
+      const site = siteName(url);
+      return { refusal: { code: 'page_unavailable', site, error: `The page on ${site} is too large to read. Paste the recipe as text instead.` } };
+    }
     if (isInstagramUrl(url) && instagramHidesPost(html)) {
       return { refusal: { code: 'site_blocked', site: 'instagram.com', error: INSTAGRAM_HIDDEN } };
     }

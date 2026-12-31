@@ -122,7 +122,9 @@ jobs:
 
   migrate-production:
     name: Production Database Migration
-    needs: validate
+    # rls too: it runs the row level security tests on the very migrations this
+    # job applies to the live database (tests/unit/migrationWaitsForTests.test.ts).
+    needs: [validate, rls]
     # Pinned, not `latest`. GitHub moved `ubuntu-latest` to 26.04 and Playwright
     # 1.60 refuses to install on it ("does not support chromium on
     # ubuntu26.04-x64"), turning Validation red on an unrelated pull request —

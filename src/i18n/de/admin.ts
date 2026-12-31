@@ -222,6 +222,22 @@ const admin: Record<string, string> = {
   'Got it##dismiss': 'Verstanden',
 
   // Release notes (src/lib/changelog.ts), newest first: each title, then its items
+  'Cups in grams, for more ingredients': 'Cups in Gramm, für mehr Zutaten',
+  'When a new recipe is read in, the AI estimates what a cup of diced pepper or sliced mushrooms weighs. You see grams, marked “AI estimate”, so you know it is a rough guide.':
+    'Beim Einlesen eines neuen Rezepts schätzt die KI, was ein Cup gewürfelte Paprika oder Champignons in Scheiben wiegt. Du siehst Gramm mit dem Hinweis „KI-Schätzung“ und weißt so, dass es ein grober Richtwert ist.',
+  'Flour, sugar, rice, cheese, nuts, lentils and many more use a fixed list, now checked against the weights of the US Department of Agriculture. Rice flour, cornstarch and brown sugar were a little too light.':
+    'Mehl, Zucker, Reis, Käse, Nüsse, Linsen und vieles mehr rechnet die App mit einer festen Liste um, die jetzt mit den Gewichten des US-Landwirtschaftsministeriums abgeglichen ist. Reismehl, Speisestärke und brauner Zucker waren etwas zu leicht.',
+  'It also matters how something is prepared: ground almonds weigh less than whole ones, cooked rice less than dry, and chickpea or potato flour is no longer weighed like wheat flour.':
+    'Auch die Zubereitung zählt: Gemahlene Mandeln wiegen weniger als ganze, gekochter Reis weniger als trockener, und Kichererbsen- oder Kartoffelmehl wird nicht mehr wie Weizenmehl gewogen.',
+  'Many small repairs': 'Viele kleine Reparaturen',
+  'A recipe from a connected account stays in the language you chose for it, on this device.':
+    'Ein Rezept aus einem verbundenen Konto bleibt auf diesem Gerät in der Sprache, die du dafür gewählt hast.',
+  'Amounts with thousands, fractions and ranges are scaled and converted correctly, and cook mode reads times like “1½ hours”.':
+    'Mengen mit Tausendern, Brüchen und Spannen werden richtig umgerechnet, und der Kochmodus erkennt Zeiten wie „1½ Stunden“.',
+  'The app no longer reloads for an update while you are writing or cooking.':
+    'Die App lädt für ein Update nicht mehr neu, während du schreibst oder kochst.',
+  'A new photo chosen while editing a recipe becomes its cover, and a recipe edited in the list is up to date in the planner too.':
+    'Ein neues Foto, das du beim Bearbeiten wählst, wird das Titelbild, und ein in der Liste geändertes Rezept ist auch im Plan aktuell.',
   'Shared recipes arrive in your language': 'Geteilte Rezepte kommen in deiner Sprache an',
   'Read a recipe in German and send it to someone: once they accept, it opens in German for them too. They can switch the language at any time, and yours stays as it is.':
     'Du liest ein Rezept auf Deutsch und schickst es jemandem: Nach dem Annehmen öffnet es sich auch dort auf Deutsch. Die Sprache lässt sich dort jederzeit umstellen, deine bleibt, wie sie ist.',

@@ -14,6 +14,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   tag: msg('Tags, after saving'),
   'search-words': msg('Search words and questions for existing recipes'),
   'yield-unit': msg('What existing recipes make'),
+  'cup-weights': msg('What a cup weighs, for existing recipes'),
   nutrition: msg('Nutrition, after saving'),
   translate: msg('Translation'),
   scale: msg('Scaling'),

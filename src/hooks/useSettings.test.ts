@@ -303,3 +303,82 @@ describe('Random (migration 0095)', () => {
     expect(upsert).toHaveBeenCalledTimes(1);
   });
 });
+
+// A read that failed used to look like "nothing chosen": the app showed the
+// defaults, and saving any one of them wrote all the others over what was stored.
+describe('when the settings could not be read', () => {
+  const lost = { data: null, error: { code: '', message: 'TypeError: Load failed' } };
+
+  it('writes nothing over them, reads them again, and says so', async () => {
+    vi.useFakeTimers();
+    try {
+      ownRow.mockResolvedValue(lost);
+      globalRow.mockResolvedValue({ data: { gemini_model: DEFAULT_MODEL, task_models: { tag: 'claude-haiku-5-5' } } });
+      const { result } = renderHook(() => useSettings('u1'));
+      await act(async () => {
+        const reading = result.current.fetchSettings();
+        await vi.advanceTimersByTimeAsync(60_000);
+        await reading;
+      });
+
+      ownRow.mockResolvedValue({ data: { temperature_unit: 'F', sketch_style: 'cubism' } });
+      let saved: boolean | undefined;
+      await act(async () => { saved = await result.current.saveSettings({ ...result.current.settings, unit_system: 'original' }); });
+      expect(saved).toBe(false);
+      expect(upsert).not.toHaveBeenCalled();
+      expect(toastError).toHaveBeenCalled();
+      // Now read, so the next save starts from what is stored.
+      expect(result.current.settings).toMatchObject({ temperature_unit: 'F', sketch_style: 'cubism' });
+      await act(async () => { saved = await result.current.saveSettings({ ...result.current.settings, unit_system: 'original' }); });
+      expect(saved).toBe(true);
+      expect(upsert.mock.calls[0][0]).toMatchObject({ temperature_unit: 'F', sketch_style: 'cubism', unit_system: 'original' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never sends the default models over the admin\'s when only the global row failed', async () => {
+    vi.useFakeTimers();
+    try {
+      ownRow.mockResolvedValue({ data: { temperature_unit: 'F' } });
+      globalRow.mockResolvedValue(lost);
+      const { result } = renderHook(() => useSettings('u1'));
+      await act(async () => {
+        const reading = result.current.fetchSettings();
+        await vi.advanceTimersByTimeAsync(60_000);
+        await reading;
+      });
+      await act(async () => { await result.current.saveSettings({ ...result.current.settings, task_models: { tag: 'claude-opus-5-6' } }); });
+      expect(apiFetch).not.toHaveBeenCalled();
+      expect(upsert).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks again by itself after a moment', async () => {
+    vi.useFakeTimers();
+    try {
+      ownRow.mockResolvedValueOnce(lost).mockResolvedValue({ data: { temperature_unit: 'F' } });
+      const { result } = renderHook(() => useSettings('u1'));
+      await act(async () => {
+        const reading = result.current.fetchSettings();
+        await vi.advanceTimersByTimeAsync(10_000);
+        await reading;
+      });
+      expect(result.current.settings.temperature_unit).toBe('F');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a person with no row yet has simply not chosen', async () => {
+    ownRow.mockResolvedValue({ data: null, error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' } });
+    const { result } = renderHook(() => useSettings('u1'));
+    await act(async () => { await result.current.fetchSettings(); });
+    expect(ownRow).toHaveBeenCalledTimes(1);
+    let saved: boolean | undefined;
+    await act(async () => { saved = await result.current.saveSettings({ ...result.current.settings, temperature_unit: 'F' }); });
+    expect(saved).toBe(true);
+  });
+});

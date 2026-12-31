@@ -76,6 +76,20 @@ describe('adoptRecipe', () => {
     expect(rows.map((r) => r.created_at)).toEqual(['1', '2']);
   });
 
+  it('takes everything the recipe knows about itself, and nothing that is its owner\'s', async () => {
+    const id = await adoptRecipe({
+      ...ORIGINAL, yield_unit: 'pieces', servings: 50, original_servings: 50, embedding: '[0.1,0.2]', search_keywords: 'suppe soup',
+      ask_questions: [{ en: {}, de: {} }], dish_look: 'A red soup.', sketch_ingredients: ['a carrot'], cover_shows_dish: true, preferred_language: 'de',
+      notes: 'private', rating: 5, is_favourite: true, public_share_token: 'secret',
+    }, ME);
+    const copy = state.tables.recipes.find((r) => r.id === id)!;
+    expect(copy).toMatchObject({
+      user_id: ME, copied_from_recipe_id: 'orig', yield_unit: 'pieces', servings: 50, embedding: '[0.1,0.2]', search_keywords: 'suppe soup',
+      ask_questions: [{ en: {}, de: {} }], dish_look: 'A red soup.', sketch_ingredients: ['a carrot'], cover_shows_dish: true, preferred_language: 'de',
+    });
+    for (const own of ['notes', 'rating', 'is_favourite', 'public_share_token']) expect(copy).not.toHaveProperty(own);
+  });
+
   it('adds the copy\'s cover as a row when no copied row names it, as website for another site', async () => {
     const id = await adoptRecipe({ ...ORIGINAL, image_url: 'https://site.example/cover.jpg' }, ME);
     expect(addCover).toHaveBeenCalledWith(id, ME, 'https://site.example/cover.jpg', 'website');

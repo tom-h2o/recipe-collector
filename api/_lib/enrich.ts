@@ -296,9 +296,14 @@ async function readTags(
  * search words and the questions for "Ask about this recipe", and returns the
  * tags. A cached answer costs none of the allowance; otherwise throws
  * DailyLimitError when the allowance is used up.
+ *
+ * Writes with the service key and does not ask whose recipe it is, like
+ * estimateNutrition(): the caller has checked who may edit it (canEditRecipe).
+ * The admin may edit anyone's, and a filter on the caller's own id here made
+ * their Regenerate store nothing without a word.
  */
 export async function tagRecipe(ctx: EnrichContext, recipe: RecipeText): Promise<string[]> {
-  const { supabase, client, userId } = ctx;
+  const { supabase, client } = ctx;
   const ingredientText = ingredientLines(recipe.ingredients).join(', ');
   const answer = await readTags(ctx, recipe, ingredientText, { endpoint: 'tag', charge: true });
   const embedding = await embed(supabase, client, recipe, ingredientText, '');
@@ -311,7 +316,7 @@ export async function tagRecipe(ctx: EnrichContext, recipe: RecipeText): Promise
   payload.ask_questions = answer.askQuestions;
   payload.dish_look = answer.dishLook;
   payload.sketch_ingredients = answer.sketchIngredients;
-  await updateWithoutMissingColumns(supabase, recipe.id, payload, userId);
+  await updateWithoutMissingColumns(supabase, recipe.id, payload);
   return answer.tags;
 }
 
@@ -324,11 +329,9 @@ const LATER_COLUMNS = ['search_keywords', 'ask_questions', 'dish_look', 'sketch_
  * it again without that column: the tags must still be stored, or every new
  * recipe would keep its spinner.
  */
-async function updateWithoutMissingColumns(supabase: SupabaseClient, recipeId: string, payload: Record<string, unknown>, userId?: string) {
+async function updateWithoutMissingColumns(supabase: SupabaseClient, recipeId: string, payload: Record<string, unknown>) {
   for (;;) {
-    let query = supabase.from('recipes').update(payload).eq('id', recipeId);
-    if (userId) query = query.eq('user_id', userId);
-    const { error } = await query;
+    const { error } = await supabase.from('recipes').update(payload).eq('id', recipeId);
     if (!error) return;
     const missing = missingColumn(error, payload);
     if (!missing) throw error;
@@ -380,18 +383,16 @@ export async function addSearchWordsAndQuestions(
 export async function estimateNutrition(
   { supabase, client, settings, userId }: EnrichContext,
   recipe: RecipeText,
-  // The admin's yield backfill estimates again for anyone's recipe, outside
-  // the allowance: maintenance, not something a person asked for.
-  { charge = true, anyOwner = false }: { charge?: boolean; anyOwner?: boolean } = {},
+  // The admin's yield backfill estimates again outside the allowance:
+  // maintenance, not something a person asked for.
+  { charge = true }: { charge?: boolean } = {},
 ) {
   const ingredientText = ingredientLines(recipe.ingredients).join('\n');
   const unit = yieldUnitOf(recipe.yield_unit);
   const prompt = buildNutritionPrompt(NUTRITION_TEMPLATE, recipe.title ?? '', ingredientText, nutritionServings(recipe.servings ?? null, unit));
 
   const store = async (nutrition: ReturnType<typeof parseNutritionResult>) => {
-    let query = supabase.from('recipes').update({ nutrition }).eq('id', recipe.id);
-    if (!anyOwner) query = query.eq('user_id', userId);
-    const { error: updateError } = await query;
+    const { error: updateError } = await supabase.from('recipes').update({ nutrition }).eq('id', recipe.id);
     if (updateError) throw updateError;
   };
 
@@ -472,7 +473,7 @@ export async function addYieldUnit(
   let nutritionRedone = false;
   if (count !== written && count != null && recipe.nutrition != null) {
     try {
-      await estimateNutrition(ctx, { ...recipe, servings: count, yield_unit: unit }, { charge: false, anyOwner: true });
+      await estimateNutrition(ctx, { ...recipe, servings: count, yield_unit: unit }, { charge: false });
       nutritionRedone = true;
     } catch (err) {
       // The unit and number are stored; the old figures stay until the next try.

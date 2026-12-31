@@ -18,7 +18,13 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|Slackbot|Slack-ImgProxy|TelegramBot|Discordbot|LinkedInBot|SkypeUriPreview|redditbot|Applebot|iMessageBot|Googlebot|bingbot|Pinterest|vkShare|W3C_Validator|SignalBot|Mastodon|Synapse|Element|embedly|quora link preview|outbrain|nuzzel|Viber|Line|Snapchat|XING|Flipboard|Yahoo Link Preview).*"
+          "value": "(?i)(Viber/.*|.*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|Slackbot|Slack-ImgProxy|TelegramBot|Discordbot|LinkedInBot|SkypeUriPreview|redditbot|Applebot|iMessageBot|Googlebot|bingbot|Pinterestbot|Pinterest/0|vkShare|W3C_Validator|SignalBot|Mastodon|Synapse|embedly|quora link preview|outbrain|nuzzel|Snap URL Preview|XING-contenttabreceiver|FlipboardProxy|Yahoo Link Preview).*)"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "open"
         }
       ],
       "destination": "/api/share-preview?token=$1"

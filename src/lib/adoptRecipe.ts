@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { addCoverToGallery } from '@/hooks/useRecipeImages';
+import { copyOfRecipe } from '../../shared/copyOfRecipe';
 import { isOwnPhotoUrl } from '../../shared/photoUrl';
 
 /**
@@ -20,24 +21,7 @@ export async function adoptRecipe(recipe: Record<string, unknown>, userId: strin
 
   const { data: copy, error } = await supabase
     .from('recipes')
-    .insert({
-      title: recipe.title,
-      description: recipe.description,
-      ingredients: recipe.ingredients,
-      instructions: recipe.instructions,
-      image_url: recipe.image_url,
-      servings: recipe.servings,
-      original_servings: recipe.original_servings,
-      prep_time_mins: recipe.prep_time_mins,
-      cook_time_mins: recipe.cook_time_mins,
-      tags: recipe.tags,
-      nutrition: recipe.nutrition,
-      source_url: recipe.source_url,
-      source_name: recipe.source_name,
-      original_language: recipe.original_language,
-      user_id: userId,
-      copied_from_recipe_id: originalId,
-    })
+    .insert({ ...copyOfRecipe(recipe, userId), copied_from_recipe_id: originalId })
     .select('id')
     .single();
   if (error || !copy) throw new Error(error?.message ?? 'Could not save the recipe.');

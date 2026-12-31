@@ -158,6 +158,8 @@ const account: Record<string, string> = {
   'Cups, ounces and pounds are shown as the recipe writes them.': 'Cups, Unzen und Pfund werden so angezeigt, wie sie im Rezept stehen.',
   'Cups, ounces and pounds are shown in grams or millilitres, marked with ≈. Spoons stay spoons.':
     'Cups, Unzen und Pfund werden in Gramm oder Millilitern angezeigt, mit ≈ markiert. Löffel bleiben Löffel.',
+  '“AI estimate” marks a weight the AI estimated when the recipe was read: take it as a rough guide.':
+    '„KI-Schätzung“ steht bei einem Gewicht, das die KI beim Einlesen des Rezepts geschätzt hat: Nimm es als groben Richtwert.',
   'All temperatures in recipes will be displayed in your preferred unit.':
     'Alle Temperaturen in Rezepten werden in deiner bevorzugten Einheit angezeigt.',
   'You are the admin: the AI models below apply to everyone using the app. Nobody else can change them.':
@@ -186,6 +188,7 @@ const account: Record<string, string> = {
   'Saving...': 'Speichert…',
   'Save Settings': 'Einstellungen speichern',
   'You must be signed in to save settings.': 'Du musst angemeldet sein, um Einstellungen zu speichern.',
+  'Your settings had not been loaded, so nothing was saved. Check them and save again.': 'Deine Einstellungen waren noch nicht geladen, deshalb wurde nichts gespeichert. Sieh sie dir an und speichere noch einmal.',
   'Failed to save settings: {message}': 'Die Einstellungen konnten nicht gespeichert werden: {message}',
   'Failed to save the AI models: {message}': 'Die KI-Modelle konnten nicht gespeichert werden: {message}',
   'Settings saved!': 'Einstellungen gespeichert!',

@@ -33,6 +33,20 @@ export const INGREDIENT_GROUP_RULE = `- "group" is the part of the dish an ingre
 - If the source's ingredient list is not divided into parts, "group" is an empty string for every ingredient. An ingredient the source lists under no heading also gets an empty "group". Never invent parts, and never take them from the instructions alone.
 - Do not repeat the part in "details": "für den Teig" belongs in "group" only.`;
 
+/**
+ * What one cup of an ingredient weighs, estimated while the recipe is read and
+ * kept with the ingredient (`cup_grams`). The app has a list of its own for
+ * flour, sugar, rice and the like (shared/cupWeights.ts), which always wins;
+ * "1 cup diced pepper" depends on the cut, which only the model reads. One
+ * cup, not the finished amount, so it still holds when the recipe is scaled.
+ */
+const ONE_CUP = `your best estimate of what ONE US cup (240 ml) of that ingredient weighs in grams, prepared the way this recipe asks for it (diced, sliced, grated, whole, packed, cooked), as a whole number: about 150 for "1 cup red pepper, diced", about 90 for the same pepper in slices, about 30 for fresh spinach leaves. Always the weight of one cup, whatever the amount is: "2 cups red pepper, diced" is 150 too, not 300.`;
+const NOT_WEIGHED = 'liquids and anything poured (milk, water, oil, stock, sauce, yogurt, honey)';
+
+export const CUP_WEIGHT_RULE = `- "cup_grams" is only for an ingredient whose amount is in cups ("cup", "cups", "c.", "Tasse", "tasse", "taza", "szklanka"). It is ${ONE_CUP}
+- "cup_grams" is null for ${NOT_WEIGHED}, for every amount that is not in cups, for an ingredient without an amount, and whenever you cannot tell what a cup would weigh.
+- Write "amount" exactly as the source does, in its own units: never convert cups to grams or millilitres there.`;
+
 export const EXTRACT_TEMPLATE = `You are a culinary assistant that extracts recipes from raw extracted webpage text.
 Your task is to find the recipe within the text below and return it strictly formatted as a JSON object.
 
@@ -52,9 +66,9 @@ The JSON MUST match this EXACT structure, nothing else:
   "prep_time_mins": 15,
   "cook_time_mins": 30,
   "ingredients": [
-    { "amount": "200g", "name": "pasta", "details": "", "group": "" },
-    { "amount": "1", "name": "onion", "details": "finely chopped", "group": "" },
-    { "amount": "", "name": "salt and pepper", "details": "to taste", "group": "" }
+    { "amount": "200g", "name": "pasta", "details": "", "group": "", "cup_grams": null },
+    { "amount": "1", "name": "onion", "details": "finely chopped", "group": "", "cup_grams": null },
+    { "amount": "", "name": "salt and pepper", "details": "to taste", "group": "", "cup_grams": null }
   ],
   "instructions": "Step 1: Do this.\\nStep 2: Do that.",
   "image_url": "a high quality public image URL from the content (prefer og:image), or empty string",
@@ -64,8 +78,9 @@ The JSON MUST match this EXACT structure, nothing else:
 CRITICAL RULES:
 - "original_language" MUST ALWAYS be a 2-letter ISO 639-1 language code detected from the recipe content (e.g. "en", "de", "fr", "es", "pl", "it"). Analyze the recipe title, description, and instructions. If recipe is in English, use "en". If German, use "de". This field MUST be present in every response.
 - Write "title", "description", "instructions", and all ingredient "name"/"details"/"group" values in the detected source language, matching "original_language". Never translate the recipe into English unless the source itself is English.
-- "ingredients" MUST be an array of objects with "amount", "name", "details" and "group" keys.
+- "ingredients" MUST be an array of objects with "amount", "name", "details", "group" and "cup_grams" keys.
 ${INGREDIENT_GROUP_RULE}
+${CUP_WEIGHT_RULE}
 - Extract descriptors like "finely chopped", "room temperature", "roasted at 200°C" into "details". Keep "name" as the pure ingredient base name.
 - If an ingredient has no measurable amount, set "amount" to an empty string.
 - "servings", "prep_time_mins", "cook_time_mins" must be integers or null if not found.
@@ -164,6 +179,27 @@ Recipe: ${title}
 Description: ${description}
 Ingredients:
 ${ingredientText}
+Steps (the start):
+${instructionPreview}`;
+}
+
+/**
+ * The same estimate for a recipe that was read before it was asked for
+ * (Admin → System → Estimate missing weights, cupBackfill.ts): only the
+ * ingredients the app's own list does not know, numbered.
+ */
+export function cupWeightsPrompt(title: string, numberedIngredients: string, instructionPreview: string): string {
+  return `You know what foods weigh in a US measuring cup. Below are ingredients of one recipe whose amounts are in cups, numbered, each as: amount | ingredient | how it is prepared.
+
+For every number, "cup_grams" is ${ONE_CUP}
+- "cup_grams" is null for ${NOT_WEIGHED}, and whenever you cannot tell what a cup would weigh.
+- If the preparation is not named, read it from the steps; otherwise take the way it is usually measured for such a dish.
+
+Return ONLY a JSON object: { "weights": [ { "n": the ingredient's number, "cup_grams": an integer or null } ] }, with one entry per number.
+
+Recipe: ${title}
+Ingredients:
+${numberedIngredients}
 Steps (the start):
 ${instructionPreview}`;
 }

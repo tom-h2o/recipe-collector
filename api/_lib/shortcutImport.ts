@@ -243,9 +243,10 @@ export async function importOne(ctx: ImportContext, pictures: Picture[], importI
     })));
     if (galleryError) console.warn('Shortcut import: gallery rows not saved', galleryError);
 
-    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
-
+    // Before tagging: a function cut off there has still saved the recipe, and
+    // the import would stay "reading" for ever.
     await finish({ status: 'saved', recipe_id: row.id });
+    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
     return { status: 'saved', title: recipe.title, recipeId: row.id as string };
   } catch (err) {
     if (!(err instanceof ZodError) && !(err instanceof DailyLimitError)) captureException(err);
@@ -339,8 +340,8 @@ export async function importPage(ctx: ImportContext, page: SharedPage, importId:
       }
     }
 
-    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
     await finishImport(supabase, importId, { status: 'saved', recipe_id: row.id });
+    await enrichSaved(ctx, { id: row.id as string, title: recipe.title, description: recipe.description, ingredients: recipe.ingredients, instructions: recipe.instructions, servings: recipe.servings, yield_unit: recipe.yield_unit ?? null });
     return { status: 'saved', title: recipe.title, recipeId: row.id as string };
   } catch (err) {
     if (!(err instanceof ZodError) && !(err instanceof DailyLimitError)) captureException(err);
@@ -482,10 +483,10 @@ export async function handleShortcutImport(req: VercelRequest, res: VercelRespon
 
     const body = (req.body ?? {}) as { images?: unknown; mode?: unknown; page?: unknown; html?: unknown; url?: unknown; link?: unknown };
     if (body.images === undefined && (body.page !== undefined || body.html !== undefined)) {
-      return handlePageImport(req, res, supabase, userId, deps);
+      return await handlePageImport(req, res, supabase, userId, deps);
     }
     if (body.images === undefined && (body.url !== undefined || body.link !== undefined)) {
-      return handleLinkImport(req, res, supabase, userId, deps);
+      return await handleLinkImport(req, res, supabase, userId, deps);
     }
     const mode = body.mode === 'each' ? 'each' : 'single';
     const encoded = splitBase64Images(body.images);
